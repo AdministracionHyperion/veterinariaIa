@@ -1,7 +1,8 @@
-import { Body, Controller, ForbiddenException, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post } from '@nestjs/common';
 import { TenantService } from './tenant.service';
 import { CrearOrgDto } from './dto/crear-org.dto';
 import { AsignarMiembroDto } from './dto/asignar-miembro.dto';
+import { BloqueoMiembroDto } from './dto/invitacion.dto';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import { Roles } from '../../common/auth/roles.decorator';
@@ -32,6 +33,31 @@ export class TenantController {
       throw new ForbiddenException('Solo puedes gestionar miembros de tu propia organizacion.');
     }
     return this.tenant.asignarMiembro(orgId, dto.uid, dto.rol);
+  }
+
+  // GET /v1/organizaciones/:orgId/miembros -> listado (admin de la org o superadmin).
+  @Roles('admin')
+  @Get(':orgId/miembros')
+  async miembros(@Param('orgId') orgId: string, @CurrentUser() user: AuthUser) {
+    if (user.rol !== 'superadmin' && user.orgId !== orgId) {
+      throw new ForbiddenException('Solo miembros de tu propia organizacion.');
+    }
+    return this.tenant.listarMiembros(orgId);
+  }
+
+  // PATCH /v1/organizaciones/:orgId/miembros/:uid/bloqueo -> bloquear/desbloquear miembro.
+  @Roles('admin')
+  @Patch(':orgId/miembros/:uid/bloqueo')
+  async bloqueo(
+    @Param('orgId') orgId: string,
+    @Param('uid') uid: string,
+    @Body() dto: BloqueoMiembroDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (user.rol !== 'superadmin' && user.orgId !== orgId) {
+      throw new ForbiddenException('Solo miembros de tu propia organizacion.');
+    }
+    return this.tenant.setBloqueoMiembro(uid, dto.bloqueado);
   }
 
   // GET /v1/organizaciones/me -> devuelve la membresia del usuario actual (util para el front).

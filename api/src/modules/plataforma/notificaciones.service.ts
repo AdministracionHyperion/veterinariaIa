@@ -57,6 +57,25 @@ export class NotificacionesService {
     return soloNoLeidas ? items.filter((n) => n.leida === false) : items;
   }
 
+  // Notifica a todos los admins de una entidad (best-effort): busca miembros admin del orgId
+  // y crea una notificacion para cada uno. Si no hay orgId, no hace nada.
+  async notificarAdminsEntidad(
+    orgId: string | undefined | null,
+    tipo: TipoNotificacion,
+    titulo: string,
+    cuerpo: string,
+  ): Promise<void> {
+    if (!orgId) return;
+    const snap = await this.firebase.firestore
+      .collection(COLLECTIONS.miembros)
+      .where('orgId', '==', orgId)
+      .where('rol', '==', 'admin')
+      .get();
+    await Promise.all(
+      snap.docs.map((d) => this.crear({ destinatarioUid: d.id, orgId, tipo, titulo, cuerpo })),
+    );
+  }
+
   async marcarLeida(id: string, user: AuthUser): Promise<{ ok: true }> {
     const ref = this.col.doc(id);
     const snap = await ref.get();

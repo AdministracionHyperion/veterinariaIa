@@ -66,6 +66,10 @@ export const envSchema = z
 
     // Sesion
     SESSION_INACTIVITY_HOURS: z.coerce.number().positive().default(8),
+
+    // Secreto para firmar tokens de invitacion (enlace unico 48h). En prod, secreto fuerte.
+    INVITE_SECRET: z.string().default('vetia-dev-invite-secret-cambiar-en-prod'),
+    INVITE_TTL_HORAS: z.coerce.number().positive().default(48),
   })
   .superRefine((env, ctx) => {
     // En produccion real (no emulador) exigimos las claves de los proveedores elegidos.

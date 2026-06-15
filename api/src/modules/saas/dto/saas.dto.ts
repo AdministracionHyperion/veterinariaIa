@@ -34,3 +34,7 @@ export class CheckoutDto {
   @IsInt() @Min(100) amountInCents!: number;
   @IsOptional() @IsString() currency?: string;
 }
+
+export class ExtenderTrialDto {
+  @IsOptional() @IsInt() @Min(1) dias?: number;
+}

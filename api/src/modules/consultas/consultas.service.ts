@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
@@ -7,17 +7,19 @@ import { AuthUser } from '../../common/auth/auth-user.interface';
 import { assertAcceso } from '../../common/auth/access';
 import { ConsumoService, EstadoConsumo } from '../saas/consumo.service';
 import { SuscripcionesService } from '../saas/suscripciones.service';
+import { AuditoriaService } from '../plataforma/auditoria.service';
+import { NotificacionesService } from '../plataforma/notificaciones.service';
 
 export interface AprobarResult {
   estado: 'aprobada';
   consumo: EstadoConsumo | null;
 }
 
-// Reglas de la historia (PDF §2.5 / §3.5):
-//  - aprobar: pasa de borrador -> aprobada (solo lectura), propaga peso/talla al paciente y
-//    DESCUENTA 1 del consumo del plan. Una historia ya aprobada es inmutable e idempotente
-//    (re-aprobar NO descuenta de nuevo).
-//  - enmienda: corregir una aprobada NO sobrescribe; crea un documento de enmienda enlazado.
+// Reglas de la historia (PDF 02.5 / 03.5 / 06.D):
+//  - procesar IA: BLOQUEADO si el consumo del plan llego al 100% del periodo.
+//  - aprobar: borrador -> aprobada (solo lectura), propaga peso/talla, DESCUENTA 1 del plan,
+//    audita y notifica al cruzar 80%/100%. Re-aprobar es idempotente (no re-descuenta).
+//  - enmienda: corregir una aprobada NO sobrescribe; crea documento de enmienda enlazado.
 @Injectable()
 export class ConsultasService {
   constructor(
@@ -25,13 +27,31 @@ export class ConsultasService {
     private readonly consultas: ConsultasRepository,
     private readonly consumo: ConsumoService,
     private readonly subs: SuscripcionesService,
+    private readonly auditoria: AuditoriaService,
+    private readonly notificaciones: NotificacionesService,
   ) {}
+
+  // Gate previo a encolar IA: si el plan llego al 100%, no se permite generar (PDF 06.D).
+  // Tambien deja el evento 'soap.inicio' en auditoria (PDF 07.C).
+  async prepararProcesamiento(consultaId: string, user: AuthUser): Promise<void> {
+    const limite = await this.subs.limiteHistoriasMes(user);
+    if (!(await this.consumo.puedeGenerar(user, limite))) {
+      throw new ForbiddenException(
+        'Limite de historias con IA del plan alcanzado para este periodo. Actualiza el plan o espera al reinicio.',
+      );
+    }
+    await this.auditoria.registrar({
+      accion: 'soap.inicio',
+      actorUid: user.uid,
+      orgId: user.orgId ?? null,
+      recurso: consultaId,
+    });
+  }
 
   async aprobar(consultaId: string, user: AuthUser): Promise<AprobarResult> {
     const consulta = await this.consultas.getById(consultaId);
     assertAcceso(user, consulta);
 
-    // idempotencia: si ya esta aprobada, no re-descontamos ni re-escribimos.
     if (consulta.estado === 'aprobada') {
       return { estado: 'aprobada', consumo: null };
     }
@@ -44,9 +64,16 @@ export class ConsultasService {
     await this.consultas.update(consultaId, { estado: 'aprobada' });
     await this.propagarSignos(consultaId, consulta.pacienteId);
 
-    // descuento del plan al aprobar.
     const limite = await this.subs.limiteHistoriasMes(user);
     const consumo = await this.consumo.registrarUso(user, limite);
+
+    await this.auditoria.registrar({
+      accion: 'historia.aprobar',
+      actorUid: user.uid,
+      orgId: user.orgId ?? null,
+      recurso: consultaId,
+    });
+    await this.notificarConsumo(user, consumo);
     return { estado: 'aprobada', consumo };
   }
 
@@ -69,10 +96,41 @@ export class ConsultasService {
       contenido,
       creadoEn: admin.firestore.FieldValue.serverTimestamp(),
     });
+    await this.auditoria.registrar({
+      accion: 'historia.enmienda',
+      actorUid: user.uid,
+      orgId: user.orgId ?? null,
+      recurso: consultaId,
+    });
     return { enmiendaId: ref.id };
   }
 
-  // Propaga peso/talla de los signos vitales de la consulta al paciente (ultimoPeso/ultimaTalla).
+  // Notifica al cruzar EXACTAMENTE el 80% y el 100% (una sola vez, porque el contador
+  // sube de 1 en 1). Destinatario: el veterinario; admins de la entidad best-effort.
+  private async notificarConsumo(user: AuthUser, c: EstadoConsumo): Promise<void> {
+    if (c.limite <= 0) return;
+    const umbral80 = Math.ceil(c.limite * 0.8);
+    if (c.usados === c.limite) {
+      await this.notificaciones.crear({
+        destinatarioUid: user.uid,
+        orgId: user.orgId ?? null,
+        tipo: 'consumo_100',
+        titulo: 'Limite de IA alcanzado',
+        cuerpo: `Llegaste al 100% (${c.usados}/${c.limite}) de historias con IA este periodo.`,
+      });
+      await this.notificaciones.notificarAdminsEntidad(user.orgId, 'consumo_100', 'Entidad al 100% de consumo IA', `La entidad alcanzo el limite de IA (${c.usados}/${c.limite}).`);
+    } else if (c.usados === umbral80) {
+      await this.notificaciones.crear({
+        destinatarioUid: user.uid,
+        orgId: user.orgId ?? null,
+        tipo: 'consumo_80',
+        titulo: 'Consumo de IA al 80%',
+        cuerpo: `Vas en ${c.usados}/${c.limite} historias con IA este periodo.`,
+      });
+      await this.notificaciones.notificarAdminsEntidad(user.orgId, 'consumo_80', 'Entidad al 80% de consumo IA', `La entidad va en ${c.usados}/${c.limite} de IA.`);
+    }
+  }
+
   private async propagarSignos(consultaId: string, pacienteId?: string): Promise<void> {
     if (!pacienteId) return;
     const snap = await this.firebase.firestore.collection(COLLECTIONS.consultas).doc(consultaId).get();

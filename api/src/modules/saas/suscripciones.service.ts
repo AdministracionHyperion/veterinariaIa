@@ -5,10 +5,14 @@ import { COLLECTIONS } from '../../common/firebase/collections';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import { SuscripcionDoc, LIMITE_TRIAL_DEFECTO } from './plan.types';
 import { EstadoSuscripcion, puedeTransicionarSuscripcion } from './suscripcion.state';
+import { AuditoriaService } from '../plataforma/auditoria.service';
 
 @Injectable()
 export class SuscripcionesService {
-  constructor(private readonly firebase: FirebaseService) {}
+  constructor(
+    private readonly firebase: FirebaseService,
+    private readonly auditoria: AuditoriaService,
+  ) {}
 
   private get col(): admin.firestore.CollectionReference {
     return this.firebase.firestore.collection(COLLECTIONS.suscripciones);
@@ -35,7 +39,7 @@ export class SuscripcionesService {
     return sub?.limiteHistoriasMes ?? LIMITE_TRIAL_DEFECTO;
   }
 
-  async cambiarEstado(id: string, nuevo: EstadoSuscripcion): Promise<SuscripcionDoc> {
+  async cambiarEstado(id: string, nuevo: EstadoSuscripcion, actor?: AuthUser): Promise<SuscripcionDoc> {
     const ref = this.col.doc(id);
     const snap = await ref.get();
     if (!snap.exists) throw new NotFoundException(`Suscripcion ${id} no existe.`);
@@ -44,7 +48,37 @@ export class SuscripcionesService {
       throw new BadRequestException(`Transicion de suscripcion invalida: ${actual.estado} -> ${nuevo}.`);
     }
     await ref.set({ estado: nuevo }, { merge: true });
+    const esBloqueo = nuevo === 'bloqueada_mora' || nuevo === 'bloqueado_fin_trial' || nuevo === 'desactivado';
+    await this.auditoria.registrar({
+      accion: esBloqueo ? 'cuenta.bloquear' : 'suscripcion.cambiar',
+      actorUid: actor?.uid ?? 'sistema',
+      orgId: actual.orgId ?? actor?.orgId ?? null,
+      recurso: id,
+      meta: { estado: nuevo },
+    });
     return { ...actual, id, estado: nuevo };
+  }
+
+  // Extiende el trial N dias y reactiva el estado trial (PDF 06.B 'Extender trial').
+  async extenderTrial(id: string, dias: number, actor?: AuthUser): Promise<SuscripcionDoc> {
+    const ref = this.col.doc(id);
+    const snap = await ref.get();
+    if (!snap.exists) throw new NotFoundException(`Suscripcion ${id} no existe.`);
+    const actual = (snap.data() ?? {}) as SuscripcionDoc;
+    const base = actual.trialHasta ? new Date(actual.trialHasta) : new Date();
+    const nuevoHasta = new Date(Math.max(base.getTime(), Date.now()) + dias * 24 * 60 * 60 * 1000);
+    await ref.set(
+      { trialHasta: nuevoHasta.toISOString(), estado: 'trial_activa' },
+      { merge: true },
+    );
+    await this.auditoria.registrar({
+      accion: 'suscripcion.cambiar',
+      actorUid: actor?.uid ?? 'sistema',
+      orgId: actual.orgId ?? actor?.orgId ?? null,
+      recurso: id,
+      meta: { extenderTrialDias: dias },
+    });
+    return { ...actual, id, estado: 'trial_activa', trialHasta: nuevoHasta.toISOString() };
   }
 
   // Asientos: un alta de miembro no puede exceder asientosMax del plan de la entidad.

@@ -68,6 +68,8 @@ export class ConsultasController {
   ): Promise<{ estado: 'procesando' }> {
     const consulta = await this.consultas.getById(id);
     assertAcceso(user, consulta);
+    // gate de consumo (100% bloquea) + auditoria soap.inicio antes de encolar.
+    await this.consultasSvc.prepararProcesamiento(id, user);
     await this.ia.encolarProcesamiento({
       consultaId: id,
       orgId: user.orgId ?? consulta.orgId,

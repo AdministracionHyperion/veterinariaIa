@@ -1,0 +1,43 @@
+import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
+import { AuthUser } from '../../src/common/auth/auth-user.interface';
+import { fakeFirebase } from './saas.fakes';
+
+const admin: AuthUser = { uid: 'a1', orgId: 'orgA', rol: 'admin' };
+
+function build() {
+  const { fb, fs } = fakeFirebase();
+  const auditoria = { registrar: jest.fn().mockResolvedValue({ id: 'log' }) } as never;
+  return { svc: new SuscripcionesService(fb, auditoria), fs };
+}
+
+describe('SuscripcionesService', () => {
+  it('limiteHistoriasMes cae al default de trial sin suscripcion', async () => {
+    const { svc } = build();
+    expect(await svc.limiteHistoriasMes(admin)).toBeGreaterThan(0);
+  });
+
+  it('extenderTrial mueve trialHasta al futuro y deja estado trial_activa', async () => {
+    const { svc, fs } = build();
+    fs.store.set('suscripciones/sub1', { orgId: 'orgA', estado: 'bloqueado_fin_trial' });
+    const res = await svc.extenderTrial('sub1', 10, admin);
+    expect(res.estado).toBe('trial_activa');
+    expect(new Date(res.trialHasta as string).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('cambiarEstado rechaza transicion invalida', async () => {
+    const { svc, fs } = build();
+    fs.store.set('suscripciones/sub2', { orgId: 'orgA', estado: 'cancelada' });
+    await expect(svc.cambiarEstado('sub2', 'activa', admin)).rejects.toBeTruthy();
+  });
+
+  it('asientosDisponibles cuenta miembros de la entidad', async () => {
+    const { svc, fs } = build();
+    fs.store.set('suscripciones/sub3', { orgId: 'orgA', asientosMax: 3 });
+    fs.store.set('miembros/u1', { orgId: 'orgA', rol: 'vet' });
+    fs.store.set('miembros/u2', { orgId: 'orgA', rol: 'admin' });
+    const a = await svc.asientosDisponibles(admin);
+    expect(a.max).toBe(3);
+    expect(a.usados).toBe(2);
+    expect(a.libres).toBe(1);
+  });
+});

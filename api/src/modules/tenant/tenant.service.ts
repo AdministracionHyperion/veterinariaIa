@@ -3,6 +3,7 @@ import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
 import { Rol } from '../../common/auth/auth-user.interface';
+import { NotificacionesService } from '../plataforma/notificaciones.service';
 
 export interface OrganizacionInput {
   nombre: string;
@@ -22,7 +23,10 @@ export interface MiembroDoc {
 export class TenantService {
   private readonly logger = new Logger(TenantService.name);
 
-  constructor(private readonly firebase: FirebaseService) {}
+  constructor(
+    private readonly firebase: FirebaseService,
+    private readonly notificaciones: NotificacionesService,
+  ) {}
 
   // Crea la org y deja al usuario que la crea como admin (onboarding self-service).
   // GUARDA: si el usuario YA pertenece a una org, NO creamos otra ni le pisamos los claims
@@ -67,8 +71,40 @@ export class TenantService {
     const prev = userRecord.customClaims ?? {};
     await this.firebase.auth.setCustomUserClaims(uid, { ...prev, orgId, rol });
 
+    // notificacion de bienvenida al nuevo miembro (canal in-app, Fase 1).
+    await this.notificaciones.crear({
+      destinatarioUid: uid,
+      orgId,
+      tipo: 'bienvenida',
+      titulo: 'Bienvenido a VetIA',
+      cuerpo: 'Tu cuenta quedo activa en la entidad. Ya puedes registrar pacientes y consultas.',
+    });
+
     this.logger.log(`Miembro ${uid} -> org ${orgId} como ${rol}`);
     return { orgId, rol };
+  }
+
+  // Lista los miembros de una organizacion (para el panel del Admin Entidad).
+  async listarMiembros(orgId: string): Promise<Array<{ uid: string; rol: Rol; bloqueado: boolean }>> {
+    const snap = await this.firebase.firestore
+      .collection(COLLECTIONS.miembros)
+      .where('orgId', '==', orgId)
+      .get();
+    return snap.docs.map((d) => {
+      const data = (d.data() ?? {}) as Record<string, unknown>;
+      return { uid: d.id, rol: data.rol as Rol, bloqueado: data.bloqueado === true };
+    });
+  }
+
+  // Bloquea/desbloquea un miembro (cuenta). Deshabilita tambien el usuario en Firebase Auth.
+  async setBloqueoMiembro(uid: string, bloqueado: boolean): Promise<{ uid: string; bloqueado: boolean }> {
+    await this.firebase.firestore.collection(COLLECTIONS.miembros).doc(uid).set({ bloqueado }, { merge: true });
+    try {
+      await this.firebase.auth.updateUser(uid, { disabled: bloqueado });
+    } catch {
+      /* el usuario puede no existir en Auth (datos de prueba); seguimos */
+    }
+    return { uid, bloqueado };
   }
 
   async obtenerMiembro(uid: string): Promise<MiembroDoc | null> {

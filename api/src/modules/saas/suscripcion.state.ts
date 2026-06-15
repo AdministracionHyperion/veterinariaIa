@@ -11,6 +11,8 @@ export type EstadoSuscripcion =
   | 'por_vencer'
   | 'vencida'
   | 'bloqueada_mora'
+  | 'bloqueado_fin_trial'
+  | 'desactivado'
   | 'cancelada';
 
 export const ESTADOS_SUSCRIPCION: EstadoSuscripcion[] = [
@@ -19,15 +21,23 @@ export const ESTADOS_SUSCRIPCION: EstadoSuscripcion[] = [
   'por_vencer',
   'vencida',
   'bloqueada_mora',
+  'bloqueado_fin_trial',
+  'desactivado',
   'cancelada',
 ];
 
 const TRANSICIONES: Record<EstadoSuscripcion, EstadoSuscripcion[]> = {
-  trial_activa: ['activa', 'vencida', 'bloqueada_mora', 'cancelada'],
-  activa: ['por_vencer', 'vencida', 'bloqueada_mora', 'cancelada'],
-  por_vencer: ['activa', 'vencida', 'bloqueada_mora', 'cancelada'],
-  vencida: ['activa', 'bloqueada_mora', 'cancelada'],
-  bloqueada_mora: ['activa', 'cancelada'],
+  // trial puede activarse (pago), vencer, bloquearse por mora, bloquearse por fin de trial,
+  // desactivarse (admin) o cancelarse.
+  trial_activa: ['activa', 'vencida', 'bloqueada_mora', 'bloqueado_fin_trial', 'desactivado', 'cancelada'],
+  activa: ['por_vencer', 'vencida', 'bloqueada_mora', 'desactivado', 'cancelada'],
+  por_vencer: ['activa', 'vencida', 'bloqueada_mora', 'desactivado', 'cancelada'],
+  vencida: ['activa', 'bloqueada_mora', 'desactivado', 'cancelada'],
+  bloqueada_mora: ['activa', 'desactivado', 'cancelada'],
+  // fin de trial: se reactiva con pago, o se extiende el trial (vuelve a trial_activa), o se cancela/desactiva.
+  bloqueado_fin_trial: ['activa', 'trial_activa', 'desactivado', 'cancelada'],
+  // desactivado: reactivable por admin.
+  desactivado: ['activa', 'cancelada'],
   cancelada: [],
 };
 

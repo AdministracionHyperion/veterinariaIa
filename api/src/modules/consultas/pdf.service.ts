@@ -40,13 +40,14 @@ export class PdfService {
       throw new BadRequestException('Solo se pueden exportar historias aprobadas.');
     }
 
-    const [consultaRaw, paciente, vet] = await Promise.all([
+    const [consultaRaw, paciente, vet, entidad] = await Promise.all([
       this.leerDoc(COLLECTIONS.consultas, consultaId),
       this.leerDoc(COLLECTIONS.pacientes, consulta.pacienteId),
       this.leerDoc(COLLECTIONS.veterinarios, consulta.veterinarioId),
+      this.leerDoc(COLLECTIONS.organizaciones, consulta.orgId),
     ]);
 
-    const modelo = this.construirModelo(consultaRaw, paciente, vet);
+    const modelo = this.construirModelo(consultaRaw, paciente, vet, entidad);
     const buffer = await this.render(modelo);
     const tenant = consulta.orgId ?? particionTenant(user, consulta);
     const path = `historiales/${tenant}/${consultaId}.pdf`;
@@ -67,14 +68,20 @@ export class PdfService {
     consulta: Record<string, unknown>,
     paciente: Record<string, unknown>,
     vet: Record<string, unknown>,
+    entidad: Record<string, unknown> = {},
   ): ModeloPdf {
     const str = (v: unknown, def = 'N/A'): string =>
       typeof v === 'string' && v.length > 0 ? v : def;
     const soap = (consulta.soap ?? {}) as Record<string, unknown>;
     const prop = (paciente.propietario ?? {}) as Record<string, unknown>;
+    // encabezado: nombre de la entidad si existe; si no, la veterinaria del perfil del vet.
+    const encabezado =
+      typeof entidad.nombre === 'string' && entidad.nombre.length > 0
+        ? entidad.nombre
+        : str(vet.veterinaria, 'Clínica Veterinaria');
     return {
       numeroHC: str(consulta.numeroHC, 'S/N'),
-      veterinaria: str(vet.veterinaria, 'Clínica Veterinaria'),
+      veterinaria: encabezado,
       paciente: {
         nombre: str(paciente.nombre),
         especie: str(paciente.especie),
@@ -96,6 +103,74 @@ export class PdfService {
       vetNombre: str(vet.nombre, 'Veterinario'),
       matricula: typeof vet.matriculaProfesional === 'string' ? vet.matriculaProfesional : undefined,
     };
+  }
+
+  // Historial completo del paciente: une todas sus consultas APROBADAS en un solo PDF
+  // (PDF 04.D). Auditado. El acceso se valida contra el doc del paciente (tenant).
+  async generarHistorialCompleto(pacienteId: string, user: AuthUser): Promise<{ url: string }> {
+    const paciente = await this.leerDoc(COLLECTIONS.pacientes, pacienteId);
+    assertAcceso(user, paciente as { orgId?: string; veterinarioId?: string });
+
+    const snap = await this.firebase.firestore
+      .collection(COLLECTIONS.consultas)
+      .where('pacienteId', '==', pacienteId)
+      .get();
+    const aprobadas: Record<string, unknown>[] = snap.docs
+      .map((d): Record<string, unknown> => ({ id: d.id, ...(d.data() as Record<string, unknown>) }))
+      .filter((c) => (c as Record<string, unknown>).estado === 'aprobada');
+    if (aprobadas.length === 0) {
+      throw new BadRequestException('El paciente no tiene historias aprobadas para exportar.');
+    }
+
+    const orgId = (paciente.orgId as string | undefined) ?? user.orgId;
+    const [vet, entidad] = await Promise.all([
+      this.leerDoc(COLLECTIONS.veterinarios, (paciente.veterinarioId as string) ?? user.uid),
+      this.leerDoc(COLLECTIONS.organizaciones, orgId),
+    ]);
+    const modelos = aprobadas.map((c) => this.construirModelo(c, paciente, vet, entidad));
+    const buffer = await this.renderHistorial(modelos);
+
+    const tenant = orgId ?? particionTenant(user, paciente as { orgId?: string; veterinarioId?: string });
+    const path = `historiales/${tenant}/paciente-${pacienteId}.pdf`;
+    await this.storage.subirBuffer(path, buffer, 'application/pdf');
+    const url = await this.storage.signedUrl(path);
+
+    await this.auditoria.registrar({
+      accion: 'pdf.exportar',
+      actorUid: user.uid,
+      orgId: orgId ?? null,
+      recurso: `paciente:${pacienteId}`,
+      meta: { historialCompleto: true, consultas: aprobadas.length },
+    });
+    return { url };
+  }
+
+  private renderHistorial(modelos: ModeloPdf[]): Promise<Buffer> {
+    return new Promise<Buffer>((resolve, reject) => {
+      const doc = new PDFDocument({ size: 'A4', margin: 40 });
+      const chunks: Buffer[] = [];
+      doc.on('data', (c: Buffer) => chunks.push(c));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', reject);
+      const cab = modelos[0];
+      doc.fillColor('#0F6E56').fontSize(20).text('VetIA');
+      doc.fillColor('#000').fontSize(14).text(`Historial clínico completo`);
+      doc.fontSize(9).fillColor('#555').text(cab?.veterinaria ?? '');
+      doc.fontSize(10).fillColor('#000').text(`Paciente: ${cab?.paciente.nombre ?? ''}`);
+      doc.moveDown();
+      modelos.forEach((m, i) => {
+        this.seccion(doc, `Consulta ${i + 1} - HC ${m.numeroHC}`);
+        doc.fontSize(10).fillColor('#000');
+        doc.text(`Motivo: ${m.motivo}    Prioridad: ${m.prioridad}`);
+        doc.text(`S: ${m.soap.subjetivo}`);
+        doc.text(`O: ${m.soap.objetivo}`);
+        doc.text(`A: ${m.soap.analisis}`);
+        doc.text(`P: ${m.soap.plan}`);
+        doc.moveDown();
+      });
+      doc.fontSize(7).fillColor('#999').text('Generado por VetIA - Software Clínico Veterinario');
+      doc.end();
+    });
   }
 
   private async leerDoc(col: string, id?: string): Promise<Record<string, unknown>> {

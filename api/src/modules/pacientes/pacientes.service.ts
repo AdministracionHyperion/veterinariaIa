@@ -4,13 +4,17 @@ import { PacienteDoc } from './paciente.types';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import { assertAcceso, particionTenant } from '../../common/auth/access';
 import { CrearPacienteDto, ActualizarPacienteDto } from './dto/paciente.dto';
+import { AuditoriaService } from '../plataforma/auditoria.service';
 
 // Logica de negocio de pacientes: aislamiento por tenant, id legible y soft delete.
 // Regla: un paciente eliminado (deletedAt) NO aparece en listados ni es accesible/
-// exportable, pero SIGUE existiendo en la BD (nunca borrado fisico).
+// exportable, pero SIGUE existiendo en la BD (nunca borrado fisico). Cada accion se audita.
 @Injectable()
 export class PacientesService {
-  constructor(private readonly repo: PacientesRepository) {}
+  constructor(
+    private readonly repo: PacientesRepository,
+    private readonly auditoria: AuditoriaService,
+  ) {}
 
   async crear(dto: CrearPacienteDto, user: AuthUser): Promise<PacienteDoc> {
     const tenant = particionTenant(user);
@@ -19,7 +23,14 @@ export class PacientesService {
       orgId: user.orgId,
       veterinarioId: user.uid,
     };
-    return this.repo.crear(doc, tenant);
+    const creado = await this.repo.crear(doc, tenant);
+    await this.auditoria.registrar({
+      accion: 'paciente.crear',
+      actorUid: user.uid,
+      orgId: user.orgId ?? null,
+      recurso: creado.id,
+    });
+    return creado;
   }
 
   async obtener(id: string, user: AuthUser): Promise<PacienteDoc> {
@@ -38,6 +49,12 @@ export class PacientesService {
   async actualizar(id: string, dto: ActualizarPacienteDto, user: AuthUser): Promise<PacienteDoc> {
     await this.obtener(id, user); // valida acceso + no eliminado
     await this.repo.actualizar(id, dto as Partial<PacienteDoc>);
+    await this.auditoria.registrar({
+      accion: 'paciente.editar',
+      actorUid: user.uid,
+      orgId: user.orgId ?? null,
+      recurso: id,
+    });
     return this.obtener(id, user);
   }
 
@@ -45,6 +62,12 @@ export class PacientesService {
     const p = await this.repo.getById(id);
     assertAcceso(user, p);
     await this.repo.softDelete(id);
+    await this.auditoria.registrar({
+      accion: 'paciente.eliminar',
+      actorUid: user.uid,
+      orgId: user.orgId ?? null,
+      recurso: id,
+    });
     return { eliminado: true };
   }
 }

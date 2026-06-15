@@ -28,7 +28,8 @@ function build(miembroExistente: Record<string, unknown> | null) {
     }),
   };
   const fb = { firestore, auth } as unknown as FirebaseService;
-  return { svc: new TenantService(fb), auth, claims };
+  const notificaciones = { crear: jest.fn().mockResolvedValue({ id: 'n' }) } as never;
+  return { svc: new TenantService(fb, notificaciones), auth, claims };
 }
 
 describe('TenantService.crearOrganizacion (anti-pisado de claims)', () => {

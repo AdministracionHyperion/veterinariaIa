@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
+import { NotificacionesService } from '../plataforma/notificaciones.service';
 
 export interface WompiEvent {
   event: string;
@@ -32,7 +33,10 @@ export interface CheckoutInput {
 export class WompiService {
   private readonly logger = new Logger(WompiService.name);
 
-  constructor(private readonly firebase: FirebaseService) {}
+  constructor(
+    private readonly firebase: FirebaseService,
+    private readonly notificaciones: NotificacionesService,
+  ) {}
 
   private get eventsSecret(): string {
     return process.env.WOMPI_EVENTS_SECRET ?? '';
@@ -66,6 +70,12 @@ export class WompiService {
       publicKey: this.publicKey,
       signature: this.generarIntegridad(input.reference, input.amountInCents, currency),
     };
+  }
+
+  // Lista los pagos/eventos registrados (para el backoffice del Super Admin).
+  async listarPagos(limite = 200): Promise<Record<string, unknown>[]> {
+    const snap = await this.firebase.firestore.collection(COLLECTIONS.pagos).limit(limite).get();
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }));
   }
 
   // Valida la firma del webhook: checksum = SHA256(valores de properties + timestamp + secret).
@@ -123,9 +133,26 @@ export class WompiService {
   private async activarPorReferencia(reference: string): Promise<void> {
     const subRef = this.firebase.firestore.collection(COLLECTIONS.suscripciones).doc(reference);
     const snap = await subRef.get();
-    if (snap.exists) {
-      await subRef.set({ estado: 'activa' }, { merge: true });
-      this.logger.log(`Suscripcion ${reference} activada por pago Wompi.`);
+    if (!snap.exists) return;
+    await subRef.set({ estado: 'activa' }, { merge: true });
+    this.logger.log(`Suscripcion ${reference} activada por pago Wompi.`);
+
+    // notificar pago confirmado al titular (entidad -> admins; independiente -> el vet).
+    const data = (snap.data() ?? {}) as { orgId?: string; veterinarioId?: string };
+    if (data.orgId) {
+      await this.notificaciones.notificarAdminsEntidad(
+        data.orgId,
+        'pago_confirmado',
+        'Pago confirmado',
+        'Tu pago fue confirmado y la suscripcion quedo activa.',
+      );
+    } else if (data.veterinarioId) {
+      await this.notificaciones.crear({
+        destinatarioUid: data.veterinarioId,
+        tipo: 'pago_confirmado',
+        titulo: 'Pago confirmado',
+        cuerpo: 'Tu pago fue confirmado y la suscripcion quedo activa.',
+      });
     }
   }
 

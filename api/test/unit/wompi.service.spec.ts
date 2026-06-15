@@ -3,6 +3,8 @@ import { WompiService, WompiEvent, WompiTransaction } from '../../src/modules/sa
 import { fakeFirebase } from './saas.fakes';
 
 const SECRET = 'test_events_secret';
+const fakeNotis = () =>
+  ({ crear: jest.fn().mockResolvedValue({ id: 'n' }), notificarAdminsEntidad: jest.fn().mockResolvedValue(undefined) }) as never;
 
 function firmar(event: Omit<WompiEvent, 'signature'>, props: string[]): WompiEvent {
   const tx = event.data.transaction as WompiTransaction;
@@ -39,13 +41,13 @@ describe('WompiService', () => {
 
   it('valida una firma correcta', () => {
     const { fb } = fakeFirebase();
-    const svc = new WompiService(fb);
+    const svc = new WompiService(fb, fakeNotis());
     expect(svc.validarFirma(evento('APPROVED'))).toBe(true);
   });
 
   it('rechaza una firma manipulada', () => {
     const { fb } = fakeFirebase();
-    const svc = new WompiService(fb);
+    const svc = new WompiService(fb, fakeNotis());
     const ev = evento('APPROVED');
     ev.signature.checksum = 'deadbeef';
     expect(svc.validarFirma(ev)).toBe(false);
@@ -53,7 +55,7 @@ describe('WompiService', () => {
 
   it('webhook con firma invalida no procesa', async () => {
     const { fb } = fakeFirebase();
-    const svc = new WompiService(fb);
+    const svc = new WompiService(fb, fakeNotis());
     const ev = evento('APPROVED');
     ev.signature.checksum = 'malo';
     const res = await svc.procesarWebhook(ev);
@@ -63,7 +65,7 @@ describe('WompiService', () => {
   it('APPROVED valido activa la suscripcion y es idempotente', async () => {
     const { fb, fs } = fakeFirebase();
     fs.store.set('suscripciones/sub-1', { estado: 'vencida', orgId: 'orgA' });
-    const svc = new WompiService(fb);
+    const svc = new WompiService(fb, fakeNotis());
 
     const r1 = await svc.procesarWebhook(evento('APPROVED', 'sub-1'));
     expect(r1.procesado).toBe(true);
@@ -76,7 +78,7 @@ describe('WompiService', () => {
 
   it('genera firma de integridad para el checkout', () => {
     const { fb } = fakeFirebase();
-    const svc = new WompiService(fb);
+    const svc = new WompiService(fb, fakeNotis());
     const out = svc.crearCheckout({ reference: 'ref-1', amountInCents: 99000 });
     const esperado = createHash('sha256').update('ref-199000COPpriv').digest('hex');
     expect(out.signature).toBe(esperado);

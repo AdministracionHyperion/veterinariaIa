@@ -14,6 +14,6 @@ import { PlataformaModule } from '../plataforma/plataforma.module';
   imports: [EmailModule, StorageModule, IaModule, SaasModule, PlataformaModule],
   controllers: [ConsultasController],
   providers: [ConsultasRepository, ConsultasService, HcService, PdfService],
-  exports: [ConsultasRepository],
+  exports: [ConsultasRepository, PdfService],
 })
 export class ConsultasModule {}

@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { PacientesService } from './pacientes.service';
 import { HistorialService } from './historial.service';
+import { PdfService } from '../consultas/pdf.service';
 import { CrearPacienteDto, ActualizarPacienteDto } from './dto/paciente.dto';
 import { PacienteDoc } from './paciente.types';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
@@ -20,6 +21,7 @@ export class PacientesController {
   constructor(
     private readonly pacientes: PacientesService,
     private readonly historial: HistorialService,
+    private readonly pdf: PdfService,
   ) {}
 
   @Get()
@@ -43,6 +45,15 @@ export class PacientesController {
   @Get(':id/historial')
   async historialClinico(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.historial.consolidar(id, user);
+  }
+
+  // PDF del historial completo del paciente (todas las consultas aprobadas).
+  @Post(':id/historial-pdf')
+  async historialPdf(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<{ url: string }> {
+    return this.pdf.generarHistorialCompleto(id, user);
   }
 
   @Patch(':id')

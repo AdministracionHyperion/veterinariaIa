@@ -8,6 +8,7 @@ import {
   ActualizarPlanDto,
   CambiarEstadoSuscripcionDto,
   CheckoutDto,
+  ExtenderTrialDto,
 } from './dto/saas.dto';
 import { PlanDoc } from './plan.types';
 import { Roles } from '../../common/auth/roles.decorator';
@@ -27,14 +28,18 @@ export class PlanesController {
 
   @Roles('superadmin')
   @Post()
-  crear(@Body() dto: CrearPlanDto): Promise<PlanDoc> {
-    return this.planes.crear(dto);
+  crear(@Body() dto: CrearPlanDto, @CurrentUser() user: AuthUser): Promise<PlanDoc> {
+    return this.planes.crear(dto, user);
   }
 
   @Roles('superadmin')
   @Patch(':id')
-  actualizar(@Param('id') id: string, @Body() dto: ActualizarPlanDto): Promise<PlanDoc> {
-    return this.planes.actualizar(id, dto);
+  actualizar(
+    @Param('id') id: string,
+    @Body() dto: ActualizarPlanDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<PlanDoc> {
+    return this.planes.actualizar(id, dto, user);
   }
 }
 
@@ -56,8 +61,24 @@ export class SuscripcionesController {
   // cambiar estado: admin de la entidad o superadmin.
   @Roles('admin')
   @Patch(':id/estado')
-  cambiarEstado(@Param('id') id: string, @Body() dto: CambiarEstadoSuscripcionDto) {
-    return this.subs.cambiarEstado(id, dto.estado);
+  cambiarEstado(
+    @Param('id') id: string,
+    @Body() dto: CambiarEstadoSuscripcionDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.subs.cambiarEstado(id, dto.estado, user);
+  }
+
+  // extender trial N dias (PDF 06.B). admin de la entidad o superadmin.
+  @Roles('admin')
+  @Post(':id/extender-trial')
+  @HttpCode(200)
+  extenderTrial(
+    @Param('id') id: string,
+    @Body() dto: ExtenderTrialDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.subs.extenderTrial(id, dto.dias ?? 7, user);
   }
 }
 
@@ -79,6 +100,13 @@ export class ConsumoController {
 @Controller('pagos')
 export class PagosController {
   constructor(private readonly wompi: WompiService) {}
+
+  // Listado de eventos/pagos Wompi para Super Admin (PDF 03 'consulta eventos Wompi').
+  @Roles('superadmin')
+  @Get()
+  listar() {
+    return this.wompi.listarPagos();
+  }
 
   @Post('checkout')
   @HttpCode(200)

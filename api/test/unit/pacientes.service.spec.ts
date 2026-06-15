@@ -42,7 +42,11 @@ const otro: AuthUser = { uid: 'u2', orgId: 'orgB', rol: 'vet' };
 
 function svcWith(): { svc: PacientesService; repo: FakeRepo } {
   const repo = new FakeRepo();
-  const svc = new PacientesService(repo as unknown as PacientesRepository);
+  const auditoria = { registrar: jest.fn().mockResolvedValue({ id: 'log' }) };
+  const svc = new PacientesService(
+    repo as unknown as PacientesRepository,
+    auditoria as never,
+  );
   return { svc, repo };
 }
 

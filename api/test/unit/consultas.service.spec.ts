@@ -23,10 +23,25 @@ function build(consulta: ConsultaDoc) {
       Object.assign(repoState, data);
     }),
   } as unknown as ConsultasRepository;
-  const consumo = { registrarUso: jest.fn(async () => ({ usados: 1 })) } as unknown as ConsumoService;
+  const consumo = {
+    registrarUso: jest.fn(async () => ({ usados: 1, limite: 10, alcanzo80: false, bloqueado: false })),
+    puedeGenerar: jest.fn(async () => true),
+  } as unknown as ConsumoService;
   const subs = { limiteHistoriasMes: jest.fn(async () => 10) } as unknown as SuscripcionesService;
-  const svc = new ConsultasService(fb, repo, consumo, subs);
-  return { svc, repo, consumo, subs, fs, repoState };
+  const auditoria = { registrar: jest.fn().mockResolvedValue({ id: 'log' }) };
+  const notificaciones = {
+    crear: jest.fn().mockResolvedValue({ id: 'n' }),
+    notificarAdminsEntidad: jest.fn().mockResolvedValue(undefined),
+  };
+  const svc = new ConsultasService(
+    fb,
+    repo,
+    consumo,
+    subs,
+    auditoria as never,
+    notificaciones as never,
+  );
+  return { svc, repo, consumo, subs, fs, repoState, auditoria, notificaciones };
 }
 
 describe('ConsultasService.aprobar', () => {
@@ -49,6 +64,44 @@ describe('ConsultasService.aprobar', () => {
   it('no se puede aprobar una consulta en procesando/error', async () => {
     const { svc } = build({ id: 'c1', estado: 'procesando', pacienteId: 'p1', orgId: 'orgA' });
     await expect(svc.aprobar('c1', user)).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('ConsultasService.prepararProcesamiento (gate consumo 100%)', () => {
+  it('lanza 403 si el consumo esta bloqueado (limite alcanzado)', async () => {
+    const { svc, consumo } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    (consumo.puedeGenerar as jest.Mock).mockResolvedValue(false);
+    await expect(svc.prepararProcesamiento('c1', user)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('permite y audita soap.inicio cuando hay cupo', async () => {
+    const { svc, consumo, auditoria } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    (consumo.puedeGenerar as jest.Mock).mockResolvedValue(true);
+    await svc.prepararProcesamiento('c1', user);
+    expect(auditoria.registrar).toHaveBeenCalledWith(expect.objectContaining({ accion: 'soap.inicio' }));
+  });
+});
+
+describe('ConsultasService notificaciones de consumo', () => {
+  it('al cruzar 100% notifica consumo_100 al vet', async () => {
+    const { svc, consumo, notificaciones } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    (consumo.registrarUso as jest.Mock).mockResolvedValue({ usados: 10, limite: 10, alcanzo80: true, bloqueado: true });
+    await svc.aprobar('c1', user);
+    expect(notificaciones.crear).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'consumo_100', destinatarioUid: 'u1' }));
+  });
+
+  it('al cruzar 80% exacto notifica consumo_80', async () => {
+    const { svc, consumo, notificaciones } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    (consumo.registrarUso as jest.Mock).mockResolvedValue({ usados: 8, limite: 10, alcanzo80: true, bloqueado: false });
+    await svc.aprobar('c1', user);
+    expect(notificaciones.crear).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'consumo_80' }));
+  });
+
+  it('por debajo del 80% no notifica', async () => {
+    const { svc, consumo, notificaciones } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    (consumo.registrarUso as jest.Mock).mockResolvedValue({ usados: 3, limite: 10, alcanzo80: false, bloqueado: false });
+    await svc.aprobar('c1', user);
+    expect(notificaciones.crear).not.toHaveBeenCalled();
   });
 });
 
