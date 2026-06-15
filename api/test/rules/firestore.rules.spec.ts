@@ -50,6 +50,11 @@ describeIf('firestore.rules - aislamiento por tenant', () => {
         veterinarioId: 'vetLegacy',
         nombre: 'Firulais',
       });
+      await setDoc(doc(db, 'planes/plan-pro'), { nombre: 'Pro', precioMensual: 99000 });
+      await setDoc(doc(db, 'suscripciones/sub-orgA'), { orgId: 'orgA', estado: 'activa' });
+      await setDoc(doc(db, 'auditoria/log1'), { orgId: 'orgA', accion: 'login', actorUid: 'vetA' });
+      await setDoc(doc(db, 'vacunas/vac-orgA'), { orgId: 'orgA', veterinarioId: 'vetA', nombre: 'Rabia' });
+      await setDoc(doc(db, 'notificaciones/n1'), { orgId: 'orgA', destinatarioUid: 'vetA', leida: false });
     });
   });
 
@@ -92,5 +97,41 @@ describeIf('firestore.rules - aislamiento por tenant', () => {
     const { deleteDoc } = await import('firebase/firestore');
     const db = ctxOrg('adminA', 'orgA', 'admin').firestore();
     await assertSucceeds(deleteDoc(doc(db, 'consultas/c-orgA')));
+  });
+
+  // ── colecciones nuevas del MVP ──
+  it('planes: lectura permitida a logueado, escritura denegada al cliente', async () => {
+    const db = ctxOrg('vetA', 'orgA', 'vet').firestore();
+    await assertSucceeds(getDoc(doc(db, 'planes/plan-pro')));
+    await assertFails(setDoc(doc(db, 'planes/plan-pro'), { precioMensual: 1 }));
+  });
+
+  it('suscripciones: lee su org, otro tenant DENY, escritura cliente DENY', async () => {
+    const propio = ctxOrg('adminA', 'orgA', 'admin').firestore();
+    await assertSucceeds(getDoc(doc(propio, 'suscripciones/sub-orgA')));
+    const ajeno = ctxOrg('adminB', 'orgB', 'admin').firestore();
+    await assertFails(getDoc(doc(ajeno, 'suscripciones/sub-orgA')));
+    await assertFails(setDoc(doc(propio, 'suscripciones/sub-orgA'), { estado: 'activa' }));
+  });
+
+  it('auditoria: admin de la org lee, vet NO, escritura cliente DENY', async () => {
+    const admin = ctxOrg('adminA', 'orgA', 'admin').firestore();
+    await assertSucceeds(getDoc(doc(admin, 'auditoria/log1')));
+    const vet = ctxOrg('vetA', 'orgA', 'vet').firestore();
+    await assertFails(getDoc(doc(vet, 'auditoria/log1')));
+    await assertFails(setDoc(doc(admin, 'auditoria/x'), { orgId: 'orgA' }));
+  });
+
+  it('notificaciones: el destinatario lee la suya; otro usuario NO', async () => {
+    const dueno = ctxOrg('vetA', 'orgA', 'vet').firestore();
+    await assertSucceeds(getDoc(doc(dueno, 'notificaciones/n1')));
+    const otro = ctxOrg('vetX', 'orgA', 'vet').firestore();
+    await assertFails(getDoc(doc(otro, 'notificaciones/n1')));
+  });
+
+  it('superadmin lee recursos de cualquier tenant', async () => {
+    const su = testEnv.authenticatedContext('root', { rol: 'superadmin' }).firestore();
+    await assertSucceeds(getDoc(doc(su, 'consultas/c-orgA')));
+    await assertSucceeds(getDoc(doc(su, 'suscripciones/sub-orgA')));
   });
 });

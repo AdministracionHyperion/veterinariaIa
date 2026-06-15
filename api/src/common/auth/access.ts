@@ -1,13 +1,20 @@
 import { ForbiddenException } from '@nestjs/common';
 import { AuthUser } from './auth-user.interface';
 
+// El dueño de VetIA (superadmin) tiene supervision cross-tenant.
+export function esSuperadmin(user: AuthUser): boolean {
+  return user.rol === 'superadmin';
+}
+
 // Misma logica que firestore.rules pero del lado de la API (que usa Admin SDK y se
-// salta las reglas, asi que el chequeo lo hacemos a mano). Regla: si el usuario tiene
-// orgId, debe coincidir con el del doc; si no (legacy), cae a veterinarioId == uid.
+// salta las reglas, asi que el chequeo lo hacemos a mano). Regla: superadmin pasa
+// siempre; si el usuario tiene orgId, debe coincidir con el del doc; si no (legacy),
+// cae a veterinarioId == uid.
 export function puedeAccederDoc(
   user: AuthUser,
   doc: { orgId?: string; veterinarioId?: string },
 ): boolean {
+  if (esSuperadmin(user)) return true;
   if (user.orgId && doc.orgId) {
     return user.orgId === doc.orgId;
   }

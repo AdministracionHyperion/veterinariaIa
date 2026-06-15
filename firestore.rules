@@ -33,19 +33,31 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return rol() == 'admin';
+      return rol() == 'admin' || rol() == 'superadmin';
     }
 
-    // Acceso a un doc existente con veterinarioId: mismo tenant, o dueño legacy.
+    // El dueño de VetIA: supervision cross-tenant.
+    function isSuperadmin() {
+      return rol() == 'superadmin';
+    }
+
+    // Acceso a un doc existente con veterinarioId: superadmin, mismo tenant, o dueño legacy.
     function ownsByVet(data) {
-      return (hasOrgClaim() && 'orgId' in data && data.orgId == tokenOrg())
+      return isSuperadmin()
+             || (hasOrgClaim() && 'orgId' in data && data.orgId == tokenOrg())
              || (!('orgId' in data) && data.veterinarioId == uid());
     }
 
     // Igual que arriba pero para brigadas, que reparten varios vets en un array.
     function ownsByVetList(data) {
-      return (hasOrgClaim() && 'orgId' in data && data.orgId == tokenOrg())
+      return isSuperadmin()
+             || (hasOrgClaim() && 'orgId' in data && data.orgId == tokenOrg())
              || (!('orgId' in data) && uid() in data.veterinarioIds);
+    }
+
+    // Acceso por tenant para docs que solo tienen orgId (sin veterinarioId).
+    function ownsByOrg(data) {
+      return isSuperadmin() || (hasOrgClaim() && 'orgId' in data && data.orgId == tokenOrg());
     }
 
     // En creates validamos el payload entrante (request.resource), no el doc viejo.
@@ -113,6 +125,65 @@ service cloud.firestore {
       allow update: if isSignedIn() && ownsByVet(resource.data)
                     && ownsByVet(request.resource.data);
       allow delete: if isSignedIn() && ownsByVet(resource.data);
+    }
+
+    // ── vacunas ────────────────────────────────────────────────
+    match /vacunas/{vacunaId} {
+      allow read: if isSignedIn() && ownsByVet(resource.data);
+      allow create: if isSignedIn() && createOrgOk(request.resource.data);
+      allow update: if isSignedIn() && ownsByVet(resource.data)
+                    && ownsByVet(request.resource.data);
+      allow delete: if isSignedIn() && ownsByVet(resource.data);
+    }
+
+    // ── enmiendas (correcciones de historias aprobadas) ─────────
+    match /enmiendas/{enmiendaId} {
+      allow read: if isSignedIn() && ownsByVet(resource.data);
+      allow create: if isSignedIn() && createOrgOk(request.resource.data);
+      // una enmienda es inmutable una vez creada (trazabilidad). Solo el backend la toca.
+      allow update, delete: if false;
+    }
+
+    // ── planes (catalogo comercial) ─────────────────────────────
+    // Lectura para cualquier logueado (para mostrar precios/limites); escritura solo
+    // del backend (Admin SDK). Superadmin gestiona via API.
+    match /planes/{planId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    // ── suscripciones / consumos / pagos ────────────────────────
+    // El cliente puede LEER lo de su tenant; la escritura la maneja SIEMPRE el backend
+    // (activacion por webhook, contador de consumo, cambios de estado). Nunca el cliente.
+    match /suscripciones/{subId} {
+      allow read: if isSignedIn() && ownsByOrg(resource.data);
+      allow write: if false;
+    }
+    match /consumos/{consumoId} {
+      allow read: if isSignedIn() && ownsByOrg(resource.data);
+      allow write: if false;
+    }
+    match /pagos/{pagoId} {
+      allow read: if isSignedIn() && ownsByOrg(resource.data);
+      allow write: if false;
+    }
+
+    // ── notificaciones ──────────────────────────────────────────
+    // Cada quien lee las suyas (destinatarioUid) o un admin las de su org. El cliente
+    // solo puede marcar como leida (update); la creacion la hace el backend.
+    match /notificaciones/{notifId} {
+      allow read: if isSignedIn()
+                  && (resource.data.destinatarioUid == uid()
+                      || (isAdmin() && ownsByOrg(resource.data)));
+      allow update: if isSignedIn() && resource.data.destinatarioUid == uid();
+      allow create, delete: if false;
+    }
+
+    // ── auditoria ───────────────────────────────────────────────
+    // Solo lectura para admin del tenant o superadmin. Append-only desde el backend.
+    match /auditoria/{logId} {
+      allow read: if isSignedIn() && isAdmin() && ownsByOrg(resource.data);
+      allow write: if false;
     }
 
     // ── brigadas ───────────────────────────────────────────────
