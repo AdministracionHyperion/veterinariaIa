@@ -48,21 +48,37 @@ test.describe('E2E local IA mock', () => {
     // 2) Dashboard visible
     await expect(page.getByRole('link', { name: /Nuevo Paciente/i }).first()).toBeVisible();
 
-    // 3) Crear paciente
+    // 3) Crear paciente (tenant: POST /v1/pacientes con claims orgId del seed)
     await page.goto('/pacientes/nuevo');
     await page.locator('#nombre').fill('Max E2E');
     await page.locator('#propietarioNombre').fill('Dueño E2E');
     await page.locator('#propietarioTelefono').fill('3001234567');
     await page.locator('#propietarioEmail').fill('dueno-e2e@example.com');
+    const pacienteApiPromise = page.waitForResponse(
+      (r) => r.url().includes('/v1/pacientes') && r.request().method() === 'POST',
+      { timeout: 30_000 },
+    );
     await page.getByRole('button', { name: /Guardar Paciente/i }).click();
+    const pacienteApi = await pacienteApiPromise;
+    expect(pacienteApi.ok()).toBeTruthy();
+    const pacienteBody = (await pacienteApi.json()) as { id?: string; nombre?: string };
+    expect(pacienteBody.id).toBeTruthy();
+    expect(pacienteBody.nombre).toBe('Max E2E');
+    await expect(page).toHaveURL(new RegExp(`/pacientes/${pacienteBody.id}`), { timeout: 15_000 });
     await expect(page.locator('h1', { hasText: 'Max E2E' })).toBeVisible({ timeout: 15_000 });
     await page.screenshot({ path: 'e2e-screenshots/01-paciente-creado.png', fullPage: true });
 
-    // 4) Nueva consulta + IA mock (desde detalle, auth ya cargado)
+    // 4) Nueva consulta + IA mock (tenant: POST /v1/consultas al grabar audio)
     await page.getByRole('link', { name: /Nueva Consulta/i }).click();
     await expect(page.getByText(/Nueva Consulta Automática/i)).toBeVisible({ timeout: 15_000 });
+    const consultaApiPromise = page.waitForResponse(
+      (r) => r.url().includes('/v1/consultas') && r.request().method() === 'POST' && !r.url().includes('/hc'),
+      { timeout: 30_000 },
+    );
     await page.getByTitle('Iniciar grabación').click();
     await page.getByTitle('Detener grabación').click();
+    const consultaApi = await consultaApiPromise;
+    expect(consultaApi.ok()).toBeTruthy();
 
     // IA mock puede completar muy rápido; validamos resultado en detalle de consulta
     await expect(page.getByText(/Nota Médica SOAP/i)).toBeVisible({ timeout: 90_000 });

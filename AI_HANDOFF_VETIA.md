@@ -19,11 +19,21 @@
 | Archivo | Flags clave |
 |---------|-------------|
 | `api/.env` | `IA_MOCK=true`, `EMAIL_MOCK=true`, emuladores, `PORT=8081` |
-| `frontend/.env.local` | `VITE_USE_API_IA/HC/DOCS=true`, emuladores Firebase |
+| `frontend/.env.local` | `VITE_USE_API_IA/HC/DOCS/CRUD=true`, emuladores Firebase |
 
-## Seed E2E
+## Seed E2E (tenant)
 
 `cd api && npm run seed:e2e-local` → `vet@vetia.local` / `VetIA-Local-2026!`
+
+Crea usuario Auth + `org-e2e-local` + miembro + custom claims `{ orgId, rol: 'vet' }`.
+Requiere emuladores Auth/Firestore activos.
+
+## Playwright tenant E2E
+
+`cd frontend && npm run e2e` levanta Vite en **:5174** con flags tenant inyectados
+(`VITE_USE_API_CRUD=true`, emuladores, API IA/HC/DOCS). Spec: `e2e/ia-mock-local.spec.ts`.
+
+Prerrequisitos: emuladores Firebase, API `:8081` (`IA_MOCK`, `EMAIL_MOCK`), seed E2E.
 
 ## Validaciones verdes
 
@@ -54,8 +64,8 @@
 
 ## Siguiente paso
 
-Commit opcional con tests/docs WhatsApp (R48) o integración real email/WhatsApp en staging.
+Migrar `actualizarConsultaDoc` a `PATCH /v1/consultas/:id` (strangler fig). Brigadas/perfil fuera de alcance.
 
 ---
 
-_Última actualización: 2026-06-15_
+_Última actualización: 2026-06-15 (tenant CRUD E2E)_

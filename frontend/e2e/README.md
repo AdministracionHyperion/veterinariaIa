@@ -8,21 +8,21 @@ Los e2e viven acá (fuera de `src/`) y los corre Playwright, no Vitest.
 # 1) Instalar los navegadores (una sola vez). Necesita espacio en disco y red.
 npm run e2e:install
 
-# 2) Correr los e2e (levanta solo el dev server de Vite automáticamente)
+# 2) Infra local (emuladores Firebase + API :8081 + seed tenant)
+#    cd ../api && npm run seed:e2e-local
+
+# 3) Correr e2e (levanta Vite en :5174 con VITE_USE_API_CRUD=true y demás flags)
 npm run e2e
 ```
 
+Playwright inyecta al `webServer` los flags tenant (`VITE_USE_API_CRUD`, emuladores,
+API IA/HC/DOCS). Usa puerto **5174** para no chocar con `npm run dev` en 5173.
+
 ## Specs
 
-- `smoke.spec.ts`: **ejecutable sin backend**. Verifica que la app redirige a
-  `/login` y renderiza la pantalla de acceso. No necesita Firebase ni Gemini.
-- `flujo-principal.spec.ts`: flujo completo (login → crear paciente → consulta con
-  audio → aprobar → PDF). Está marcado como `test.fixme` porque necesita infra:
-  - Emulador de Firebase (Auth + Firestore + Storage) y apuntar el front a él.
-  - Bypass del popup de Google (usuario de prueba / `signInWithCustomToken`).
-  - Mock de Gemini con `page.route('**/generativelanguage.googleapis.com/**', ...)`.
-
-  Cuando esa infra esté disponible, quitar el `.fixme` para activarlo.
+- `smoke.spec.ts`: **ejecutable sin backend**. Verifica login UI (no requiere emuladores).
+- `ia-mock-local.spec.ts`: flujo tenant completo (login seed → paciente API → consulta API
+  → IA mock → SOAP → aprobar → PDF/email/WhatsApp). Requiere emuladores + API + seed.
 
 ## Notas del entorno
 

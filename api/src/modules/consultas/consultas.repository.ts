@@ -79,6 +79,16 @@ export class ConsultasRepository {
   ): ConsultaDoc {
     const d = (snap.data() ?? {}) as Record<string, unknown>;
     const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+    const soapRaw = d.soap;
+    const soap =
+      soapRaw && typeof soapRaw === 'object'
+        ? (soapRaw as ConsultaDoc['soap'])
+        : undefined;
+    const signosRaw = d.signosVitales;
+    const signosVitales =
+      signosRaw && typeof signosRaw === 'object'
+        ? (signosRaw as ConsultaDoc['signosVitales'])
+        : undefined;
     return {
       id: snap.id,
       numeroHC: str(d.numeroHC),
@@ -89,6 +99,10 @@ export class ConsultasRepository {
       audioUrl: str(d.audioUrl),
       audioPath: str(d.audioPath),
       transcripcion: str(d.transcripcion),
+      motivo: str(d.motivo),
+      prioridad: str(d.prioridad) as ConsultaDoc['prioridad'],
+      signosVitales,
+      soap,
       fechaHora: d.fechaHora,
       creadoEn: d.creadoEn,
     };

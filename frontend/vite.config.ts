@@ -47,4 +47,13 @@ export default defineConfig({
       devOptions: { enabled: false },
     }),
   ],
+  server: {
+    // Dev/E2E: mismo origen evita CORS cuando VITE_API_BASE_URL está vacío.
+    proxy: {
+      '/v1': {
+        target: 'http://127.0.0.1:8081',
+        changeOrigin: true,
+      },
+    },
+  },
 })
