@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Mic, Square, AlertCircle, RefreshCw } from 'lucide-react';
+import { pickSupportedAudioMime } from '../lib/audioMime';
 
 interface AudioRecorderProps {
   onAudioRecorded: (blob: Blob) => void;
@@ -51,19 +52,9 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({ onAudioRecorded, isProces
       }
 
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      
-      // Select supported mime type
-      let mimeType = 'audio/webm';
-      if (!MediaRecorder.isTypeSupported(mimeType)) {
-        mimeType = 'audio/ogg';
-      }
-      if (!MediaRecorder.isTypeSupported(mimeType)) {
-        mimeType = 'audio/mp4';
-      }
-      if (!MediaRecorder.isTypeSupported(mimeType)) {
-        mimeType = ''; // fallback
-      }
 
+      // mimeType real soportado por ESTE navegador (webm/ogg/mp4 segun corresponda).
+      const mimeType = pickSupportedAudioMime();
       const options = mimeType ? { mimeType } : undefined;
       const mediaRecorder = new MediaRecorder(stream, options);
       mediaRecorderRef.current = mediaRecorder;
