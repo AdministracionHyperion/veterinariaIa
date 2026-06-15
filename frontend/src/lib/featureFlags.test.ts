@@ -5,6 +5,10 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe('getFeatureFlags', () => {
   it('por defecto TODO apagado (comportamiento legacy)', () => {
+    vi.stubEnv('VITE_USE_API_HC', '');
+    vi.stubEnv('VITE_USE_API_IA', '');
+    vi.stubEnv('VITE_USE_API_DOCS', '');
+    vi.stubEnv('VITE_USE_API_CRUD', '');
     expect(getFeatureFlags()).toEqual({
       useApiHC: false,
       useApiIA: false,

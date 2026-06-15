@@ -11,12 +11,14 @@ import {
   deleteDoc,
 } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { apiClient } from '../../lib/apiClient';
+import { getFeatureFlags } from '../../lib/featureFlags';
 import { toDate } from '../../lib/mappers';
 import { AppError } from '../../lib/errors';
 import type { Consulta } from '../../types';
 
 // Acceso a datos de consultas (Firestore). La parte de IA/HC/docs (con feature flags)
-// vive en api.ts; esto es solo CRUD puro de la coleccion 'consultas'.
+// vive en api.ts; CRUD puro respeta VITE_USE_API_CRUD para multi-tenant (orgId).
 
 const mapConsulta = (id: string, data: Record<string, unknown>): Consulta =>
   ({
@@ -30,6 +32,14 @@ export const listarConsultasPorPaciente = async (
   uid: string,
   pacienteId: string
 ): Promise<Consulta[]> => {
+  if (getFeatureFlags().useApiCRUD) {
+    const res = await apiClient.get<Consulta[]>(`/v1/consultas?pacienteId=${encodeURIComponent(pacienteId)}`);
+    return (res.data ?? []).map((c) => ({
+      ...c,
+      fechaHora: toDate(c.fechaHora),
+      creadoEn: toDate(c.creadoEn),
+    }));
+  }
   const q = query(
     collection(db, 'consultas'),
     where('pacienteId', '==', pacienteId),
@@ -41,6 +51,14 @@ export const listarConsultasPorPaciente = async (
 };
 
 export const listarTodasConsultas = async (uid: string): Promise<Consulta[]> => {
+  if (getFeatureFlags().useApiCRUD) {
+    const res = await apiClient.get<Consulta[]>('/v1/consultas');
+    return (res.data ?? []).map((c) => ({
+      ...c,
+      fechaHora: toDate(c.fechaHora),
+      creadoEn: toDate(c.creadoEn),
+    }));
+  }
   const q = query(
     collection(db, 'consultas'),
     where('veterinarioId', '==', uid),
@@ -51,6 +69,20 @@ export const listarTodasConsultas = async (uid: string): Promise<Consulta[]> => 
 };
 
 export const obtenerConsulta = async (id: string, uid: string): Promise<Consulta | null> => {
+  if (getFeatureFlags().useApiCRUD) {
+    try {
+      const res = await apiClient.get<Consulta>(`/v1/consultas/${id}`);
+      const c = res.data;
+      if (!c) return null;
+      return {
+        ...c,
+        fechaHora: toDate(c.fechaHora),
+        creadoEn: toDate(c.creadoEn),
+      };
+    } catch {
+      return null;
+    }
+  }
   const snap = await getDoc(doc(db, 'consultas', id));
   if (!snap.exists()) return null;
   const data = snap.data();
@@ -65,6 +97,12 @@ export const crearConsultaDoc = async (
   pacienteId: string,
   numeroHC?: string
 ): Promise<string> => {
+  if (getFeatureFlags().useApiCRUD) {
+    const body: { pacienteId: string; numeroHC?: string } = { pacienteId };
+    if (numeroHC) body.numeroHC = numeroHC;
+    const res = await apiClient.post<Consulta>('/v1/consultas', body);
+    return res.data?.id ?? '';
+  }
   const nuevaConsulta: Omit<Consulta, 'id'> = {
     pacienteId,
     veterinarioId: uid,
