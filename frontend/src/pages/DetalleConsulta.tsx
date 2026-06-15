@@ -10,6 +10,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { getErrorMessage } from '../lib/errors';
 import { getFeatureFlags } from '../lib/featureFlags';
+import { obtenerMe } from '../features/tenant/api';
 import { apiClient } from '../lib/apiClient';
 import {
   renderHistoriaClinicaPDF,
@@ -57,8 +58,21 @@ const DetalleConsulta: React.FC = () => {
     const fetchVet = async () => {
       if (!user?.uid) return;
       try {
-        const vDoc = await getDoc(doc(db, 'veterinarios', user.uid));
-        if (vDoc.exists()) setPerfilVet(vDoc.data() as Partial<Veterinario>);
+        if (getFeatureFlags().useApiCRUD) {
+          const me = await obtenerMe();
+          setPerfilVet({
+            veterinaria: me.veterinaria ?? undefined,
+            sede: me.sede ?? undefined,
+            ciudad: me.ciudad ?? undefined,
+            telefono: me.telefono ?? undefined,
+            whatsapp: me.whatsapp ?? undefined,
+            nombre: me.nombre ?? undefined,
+            matriculaProfesional: me.matriculaProfesional ?? undefined,
+          });
+        } else {
+          const vDoc = await getDoc(doc(db, 'veterinarios', user.uid));
+          if (vDoc.exists()) setPerfilVet(vDoc.data() as Partial<Veterinario>);
+        }
       } catch (e) {
         console.error(e);
       }

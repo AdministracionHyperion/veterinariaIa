@@ -58,6 +58,7 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R50 | PATCH consultas no puede aprobar (`estado: aprobada` → 400; aprobación solo `/aprobar`; aprobadas inmutables) | E6/E8 | `consultas.service.spec.ts` + `consultas.integration.spec.ts` | OK |
 | R51 | DELETE consultas multi-tenant (`DELETE /v1/consultas/:id`, hard delete borrador, aprobada bloqueada, cross-tenant 403) | E6/E8 | `consultas.service.spec.ts` + `consultas.integration.spec.ts` (12/12 con emuladores) + `data.test.ts` | OK |
 | R52 | Dashboard/Pacientes citas sin Firestore directo (`listarCitas` /v1, filtro cliente) | E4/E11 | `frontend test:run` + Playwright tenant | OK |
+| R53 | Perfil/vet context tenant (`GET/PATCH /v1/me`, Perfil/DetalleConsulta/auth sin FS vet con `CRUD=true`) | E6/E8 | `me.integration.spec.ts` + `tenant/api.test.ts` + `auth/hooks.test.tsx` + Playwright | OK |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

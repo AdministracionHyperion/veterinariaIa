@@ -16,6 +16,19 @@ export interface MiembroDoc {
   rol: Rol;
 }
 
+export interface PerfilVeterinarioDoc {
+  uid: string;
+  nombre: string;
+  email: string | null;
+  foto?: string | null;
+  telefono?: string | null;
+  whatsapp?: string | null;
+  ciudad?: string | null;
+  sede?: string | null;
+  veterinaria?: string | null;
+  matriculaProfesional?: string | null;
+}
+
 // Maneja el modelo multi-tenant: crear org, dar de alta miembros y -lo importante- setear
 // los custom claims {orgId, rol}. Esos claims son los que despues leen el AuthGuard y las
 // reglas de Firestore (request.auth.token.orgId) para aislar por clinica.
@@ -116,4 +129,89 @@ export class TenantService {
     if (!orgId || !rol) return null;
     return { orgId, rol };
   }
+
+  async obtenerPerfilVeterinario(uid: string): Promise<PerfilVeterinarioDoc | null> {
+    const snap = await this.firebase.firestore.collection(COLLECTIONS.veterinarios).doc(uid).get();
+    if (!snap.exists) return null;
+    return this.mapPerfilVeterinario(uid, snap.data() ?? {});
+  }
+
+  // Crea el doc veterinarios/{uid} server-side si falta (bootstrap tenant sin setDoc cliente).
+  async asegurarPerfilVeterinario(
+    uid: string,
+    fallback: { nombre?: string; email?: string | null; foto?: string | null },
+  ): Promise<PerfilVeterinarioDoc> {
+    const existente = await this.obtenerPerfilVeterinario(uid);
+    if (existente) return existente;
+
+    let nombre = fallback.nombre ?? 'Veterinario';
+    let email = fallback.email ?? null;
+    let foto = fallback.foto ?? null;
+    try {
+      const authUser = await this.firebase.auth.getUser(uid);
+      nombre = authUser.displayName ?? nombre;
+      email = authUser.email ?? email;
+      foto = authUser.photoURL ?? foto;
+    } catch {
+      /* datos de prueba sin registro Auth */
+    }
+
+    const payload: Record<string, unknown> = {
+      uid,
+      nombre,
+      email,
+      foto,
+      creadoEn: admin.firestore.FieldValue.serverTimestamp(),
+    };
+    await this.firebase.firestore.collection(COLLECTIONS.veterinarios).doc(uid).set(payload);
+    return this.mapPerfilVeterinario(uid, payload);
+  }
+
+  async actualizarPerfilVeterinario(
+    uid: string,
+    dto: Record<string, unknown>,
+  ): Promise<PerfilVeterinarioDoc> {
+    const payload = stripUndefinedFields(dto);
+    await this.firebase.firestore.collection(COLLECTIONS.veterinarios).doc(uid).set(
+      {
+        ...payload,
+        actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+    const actualizado = await this.obtenerPerfilVeterinario(uid);
+    if (!actualizado) {
+      throw new ConflictException('No se pudo actualizar el perfil veterinario.');
+    }
+    return actualizado;
+  }
+
+  async obtenerNombreOrganizacion(orgId: string): Promise<string | null> {
+    const snap = await this.firebase.firestore.collection(COLLECTIONS.organizaciones).doc(orgId).get();
+    if (!snap.exists) return null;
+    const nombre = snap.data()?.nombre;
+    return typeof nombre === 'string' ? nombre : null;
+  }
+
+  private mapPerfilVeterinario(uid: string, data: Record<string, unknown>): PerfilVeterinarioDoc {
+    return {
+      uid,
+      nombre: typeof data.nombre === 'string' ? data.nombre : 'Veterinario',
+      email: typeof data.email === 'string' ? data.email : null,
+      foto: typeof data.foto === 'string' ? data.foto : null,
+      telefono: typeof data.telefono === 'string' ? data.telefono : null,
+      whatsapp: typeof data.whatsapp === 'string' ? data.whatsapp : null,
+      ciudad: typeof data.ciudad === 'string' ? data.ciudad : null,
+      sede: typeof data.sede === 'string' ? data.sede : null,
+      veterinaria: typeof data.veterinaria === 'string' ? data.veterinaria : null,
+      matriculaProfesional:
+        typeof data.matriculaProfesional === 'string' ? data.matriculaProfesional : null,
+    };
+  }
+}
+
+function stripUndefinedFields<T extends Record<string, unknown>>(value: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, v]) => v !== undefined),
+  ) as Partial<T>;
 }

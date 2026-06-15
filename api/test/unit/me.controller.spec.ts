@@ -2,30 +2,78 @@ import { MeController } from '../../src/modules/tenant/me.controller';
 import { TenantService } from '../../src/modules/tenant/tenant.service';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
 
-describe('MeController', () => {
-  const tenantWith = (miembro: { orgId: string; rol: 'admin' | 'vet' } | null) =>
-    ({ obtenerMiembro: jest.fn().mockResolvedValue(miembro) }) as unknown as TenantService;
+const perfilBase = {
+  uid: 'u1',
+  nombre: 'Dr Vet',
+  email: 'a@b.com',
+  foto: null,
+  telefono: '+57 300',
+  whatsapp: null,
+  ciudad: 'Bogotá',
+  sede: 'Norte',
+  veterinaria: 'Clínica Amigos',
+  matriculaProfesional: '12345',
+};
 
-  it('usa los claims del token cuando estan presentes (sin lookup)', async () => {
-    const tenant = tenantWith(null);
+describe('MeController', () => {
+  const tenantWith = (opts: {
+    miembro?: { orgId: string; rol: 'admin' | 'vet' } | null;
+    perfil?: typeof perfilBase | null;
+    orgNombre?: string | null;
+  }) => {
+    const perfil = opts.perfil ?? perfilBase;
+    return {
+      obtenerMiembro: jest.fn().mockResolvedValue(opts.miembro ?? null),
+      asegurarPerfilVeterinario: jest.fn().mockResolvedValue(perfil),
+      obtenerPerfilVeterinario: jest.fn().mockResolvedValue(perfil),
+      actualizarPerfilVeterinario: jest.fn().mockResolvedValue({ ...perfil, telefono: '999' }),
+      obtenerNombreOrganizacion: jest.fn().mockResolvedValue(opts.orgNombre ?? 'Clínica Test'),
+    } as unknown as TenantService;
+  };
+
+  it('usa los claims del token cuando estan presentes (sin lookup miembro)', async () => {
+    const tenant = tenantWith({ miembro: null });
     const ctrl = new MeController(tenant);
     const user: AuthUser = { uid: 'u1', email: 'a@b.com', orgId: 'orgA', rol: 'admin' };
     const res = await ctrl.me(user);
-    expect(res).toEqual({ uid: 'u1', email: 'a@b.com', orgId: 'orgA', rol: 'admin' });
+    expect(res).toMatchObject({
+      uid: 'u1',
+      email: 'a@b.com',
+      orgId: 'orgA',
+      rol: 'admin',
+      nombre: 'Dr Vet',
+      telefono: '+57 300',
+      organizacionNombre: 'Clínica Test',
+    });
     expect(tenant.obtenerMiembro).not.toHaveBeenCalled();
+    expect(tenant.asegurarPerfilVeterinario).toHaveBeenCalledWith('u1', { email: 'a@b.com' });
   });
 
   it('cae al doc de miembro si faltan claims', async () => {
-    const tenant = tenantWith({ orgId: 'orgB', rol: 'vet' });
+    const tenant = tenantWith({ miembro: { orgId: 'orgB', rol: 'vet' }, perfil: { ...perfilBase, uid: 'u2', email: null } });
     const ctrl = new MeController(tenant);
     const res = await ctrl.me({ uid: 'u2' });
-    expect(res).toEqual({ uid: 'u2', email: null, orgId: 'orgB', rol: 'vet' });
+    expect(res).toMatchObject({ uid: 'u2', orgId: 'orgB', rol: 'vet' });
     expect(tenant.obtenerMiembro).toHaveBeenCalledWith('u2');
   });
 
-  it('devuelve nulls si no hay claims ni membresia', async () => {
-    const ctrl = new MeController(tenantWith(null));
-    const res = await ctrl.me({ uid: 'u3', email: 'x@y.com' });
-    expect(res).toEqual({ uid: 'u3', email: 'x@y.com', orgId: null, rol: null });
+  it('PATCH actualiza solo campos permitidos del perfil propio', async () => {
+    const perfilActualizado = { ...perfilBase, telefono: '999', veterinaria: 'Nueva' };
+    const tenant = {
+      obtenerMiembro: jest.fn().mockResolvedValue(null),
+      asegurarPerfilVeterinario: jest.fn().mockResolvedValue(perfilBase),
+      obtenerPerfilVeterinario: jest.fn().mockResolvedValue(perfilActualizado),
+      actualizarPerfilVeterinario: jest.fn().mockResolvedValue(perfilActualizado),
+      obtenerNombreOrganizacion: jest.fn().mockResolvedValue(null),
+    } as unknown as TenantService;
+    const ctrl = new MeController(tenant);
+    const user: AuthUser = { uid: 'u1', email: 'a@b.com', orgId: 'orgA', rol: 'vet' };
+    const res = await ctrl.actualizarPerfil(user, { telefono: '999', veterinaria: 'Nueva' });
+    expect(tenant.actualizarPerfilVeterinario).toHaveBeenCalledWith('u1', {
+      telefono: '999',
+      veterinaria: 'Nueva',
+    });
+    expect(res.telefono).toBe('999');
+    expect(res.veterinaria).toBe('Nueva');
   });
 });

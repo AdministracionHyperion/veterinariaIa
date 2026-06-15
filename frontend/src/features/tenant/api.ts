@@ -6,6 +6,31 @@ export interface Miembro {
   bloqueado: boolean;
 }
 
+export interface MeProfile {
+  uid: string;
+  email: string | null;
+  orgId: string | null;
+  rol: 'superadmin' | 'admin' | 'vet' | 'asistente' | null;
+  nombre: string | null;
+  foto: string | null;
+  telefono: string | null;
+  whatsapp: string | null;
+  ciudad: string | null;
+  sede: string | null;
+  veterinaria: string | null;
+  matriculaProfesional: string | null;
+  organizacionNombre: string | null;
+}
+
+export interface ActualizarPerfilInput {
+  telefono?: string;
+  whatsapp?: string;
+  ciudad?: string;
+  sede?: string;
+  veterinaria?: string;
+  matriculaProfesional?: string;
+}
+
 export const crearInvitacion = async (
   orgId: string,
   email: string,
@@ -39,7 +64,12 @@ export const setBloqueoMiembro = async (
   await apiClient.patch(`/v1/organizaciones/${orgId}/miembros/${uid}/bloqueo`, { bloqueado });
 };
 
-export const obtenerMe = async () => {
-  const res = await apiClient.get('/v1/me');
+export const obtenerMe = async (): Promise<MeProfile> => {
+  const res = await apiClient.get<MeProfile>('/v1/me');
+  return res.data;
+};
+
+export const actualizarMe = async (input: ActualizarPerfilInput): Promise<MeProfile> => {
+  const res = await apiClient.patch<MeProfile>('/v1/me', input);
   return res.data;
 };

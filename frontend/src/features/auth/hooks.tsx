@@ -14,6 +14,8 @@ import { auth, googleProvider, db } from '../../lib/firebase';
 import { toDate } from '../../lib/mappers';
 import { setAuthErrorHandler } from '../../lib/apiClient';
 import { stripUndefinedFields } from '../../lib/firestoreData';
+import { getFeatureFlags } from '../../lib/featureFlags';
+import { obtenerMe } from '../tenant/api';
 import type { Veterinario } from '../../types';
 
 interface AuthContextType {
@@ -33,6 +35,28 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const MSG_DENEGADO = 'Tu cuenta no tiene acceso a VetIA. Contacta al administrador.';
 const MSG_NO_VERIFICABLE =
   'No pudimos verificar tu acceso en este momento. Intenta de nuevo más tarde o contacta al administrador.';
+
+const mapMeToVeterinario = (me: Awaited<ReturnType<typeof obtenerMe>>): Veterinario => ({
+  uid: me.uid,
+  nombre: me.nombre ?? 'Veterinario',
+  email: me.email ?? '',
+  foto: me.foto ?? undefined,
+  telefono: me.telefono ?? undefined,
+  whatsapp: me.whatsapp ?? undefined,
+  ciudad: me.ciudad ?? undefined,
+  sede: me.sede ?? undefined,
+  veterinaria: me.veterinaria ?? undefined,
+  matriculaProfesional: me.matriculaProfesional ?? undefined,
+  creadoEn: new Date(),
+});
+
+const vetFromFirebaseUser = (fUser: FirebaseUser): Veterinario => ({
+  uid: fUser.uid,
+  nombre: fUser.displayName || 'Veterinario',
+  email: fUser.email || '',
+  foto: fUser.photoURL || undefined,
+  creadoEn: new Date(),
+});
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
@@ -90,6 +114,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       // ── Carga/creacion del doc de veterinario ──
+      if (getFeatureFlags().useApiCRUD) {
+        try {
+          const me = await obtenerMe();
+          setUser(mapMeToVeterinario(me));
+        } catch (error) {
+          console.error('Error cargando perfil vía /v1/me:', error);
+          setUser(vetFromFirebaseUser(fUser));
+        }
+        setLoading(false);
+        return;
+      }
+
       const vetDocRef = doc(db, 'veterinarios', fUser.uid);
       try {
         const vetDocSnap = await getDoc(vetDocRef);
@@ -118,13 +154,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // El acceso YA quedo verificado arriba; aca solo cargamos el perfil. Si
         // Firestore falla, damos un estado minimo basado en Auth (no es un agujero
         // de seguridad: la identidad ya esta validada por Firebase Auth).
-        setUser({
-          uid: fUser.uid,
-          nombre: fUser.displayName || 'Veterinario',
-          email: fUser.email || '',
-          foto: fUser.photoURL || undefined,
-          creadoEn: new Date(),
-        });
+        setUser(vetFromFirebaseUser(fUser));
       }
       setLoading(false);
     });

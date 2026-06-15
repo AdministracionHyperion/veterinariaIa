@@ -9,6 +9,30 @@ const h = vi.hoisted(() => ({
   signInMock: vi.fn().mockResolvedValue(undefined),
   configAcceso: { exists: true, emails: [] as string[], throws: false },
   vetExists: true,
+  useApiCRUD: false,
+  meProfile: {
+    uid: 'u1',
+    email: 'a@b.com',
+    orgId: 'orgA',
+    rol: 'vet' as const,
+    nombre: 'Vet API',
+    foto: null,
+    telefono: null,
+    whatsapp: null,
+    ciudad: null,
+    sede: null,
+    veterinaria: null,
+    matriculaProfesional: null,
+    organizacionNombre: null,
+  },
+}));
+
+vi.mock('../../lib/featureFlags', () => ({
+  getFeatureFlags: () => ({ useApiCRUD: h.useApiCRUD }),
+}));
+
+vi.mock('../tenant/api', () => ({
+  obtenerMe: vi.fn(async () => h.meProfile),
 }));
 
 vi.mock('../../lib/firebase', () => ({ auth: {}, db: {}, googleProvider: {} }));
@@ -43,6 +67,8 @@ vi.mock('firebase/firestore', () => ({
 }));
 
 import { AuthProvider, useAuth } from './hooks';
+import { getDoc, setDoc } from 'firebase/firestore';
+import { obtenerMe } from '../tenant/api';
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <AuthProvider>{children}</AuthProvider>
@@ -55,6 +81,10 @@ describe('useAuth - verificacion de acceso (whitelist)', () => {
     h.signOutMock.mockClear();
     h.configAcceso = { exists: true, emails: [], throws: false };
     h.vetExists = true;
+    h.useApiCRUD = false;
+    vi.mocked(getDoc).mockClear();
+    vi.mocked(setDoc).mockClear();
+    vi.mocked(obtenerMe).mockClear();
   });
 
   it('PERMITE si el email esta en la whitelist', async () => {
@@ -97,5 +127,27 @@ describe('useAuth - verificacion de acceso (whitelist)', () => {
     expect(result.current.user).toBeNull();
     expect(result.current.accessDeniedMessage).toMatch(/no pudimos verificar/i);
     expect(h.signOutMock).toHaveBeenCalled();
+  });
+
+  it('con useApiCRUD=true carga perfil vía /v1/me sin setDoc', async () => {
+    h.useApiCRUD = true;
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(async () => {
+      await h.authCallback?.(fakeUser);
+    });
+    expect(obtenerMe).toHaveBeenCalled();
+    expect(result.current.user?.nombre).toBe('Vet API');
+    expect(setDoc).not.toHaveBeenCalled();
+  });
+
+  it('con useApiCRUD=false usa Firestore veterinarios/{uid}', async () => {
+    h.useApiCRUD = false;
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(async () => {
+      await h.authCallback?.(fakeUser);
+    });
+    expect(obtenerMe).not.toHaveBeenCalled();
+    expect(getDoc).toHaveBeenCalled();
+    expect(result.current.user?.nombre).toBe('Vet');
   });
 });

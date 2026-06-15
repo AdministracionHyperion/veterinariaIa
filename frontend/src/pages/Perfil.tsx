@@ -4,6 +4,8 @@ import { db } from '../services/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { Phone, User, Mail, Save, CheckCircle, AlertCircle, MapPin, Building2, IdCard, MessageCircle, type LucideIcon } from 'lucide-react';
 import { getErrorMessage } from '../lib/errors';
+import { getFeatureFlags } from '../lib/featureFlags';
+import { actualizarMe, obtenerMe } from '../features/tenant/api';
 
 interface VetFields {
   telefono: string;
@@ -52,18 +54,30 @@ const Perfil: React.FC = () => {
     const fetchVetData = async () => {
       if (!user) return;
       try {
-        const docRef = doc(db, 'veterinarios', user.uid);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          const data = docSnap.data();
+        if (getFeatureFlags().useApiCRUD) {
+          const me = await obtenerMe();
           setFields({
-            telefono: data.telefono || '',
-            whatsapp: data.whatsapp || '',
-            ciudad: data.ciudad || '',
-            sede: data.sede || '',
-            veterinaria: data.veterinaria || '',
-            matriculaProfesional: data.matriculaProfesional || '',
+            telefono: me.telefono || '',
+            whatsapp: me.whatsapp || '',
+            ciudad: me.ciudad || '',
+            sede: me.sede || '',
+            veterinaria: me.veterinaria || '',
+            matriculaProfesional: me.matriculaProfesional || '',
           });
+        } else {
+          const docRef = doc(db, 'veterinarios', user.uid);
+          const docSnap = await getDoc(docRef);
+          if (docSnap.exists()) {
+            const data = docSnap.data();
+            setFields({
+              telefono: data.telefono || '',
+              whatsapp: data.whatsapp || '',
+              ciudad: data.ciudad || '',
+              sede: data.sede || '',
+              veterinaria: data.veterinaria || '',
+              matriculaProfesional: data.matriculaProfesional || '',
+            });
+          }
         }
       } catch (error) {
         console.error('Error fetching veterinarian data:', error);
@@ -84,14 +98,18 @@ const Perfil: React.FC = () => {
     setSaving(true);
     setStatus(null);
     try {
-      const docRef = doc(db, 'veterinarios', user.uid);
-      await setDoc(docRef, {
-        uid: user.uid,
-        nombre: user.nombre,
-        email: user.email,
-        foto: user.foto || null,
-        ...fields,
-      }, { merge: true });
+      if (getFeatureFlags().useApiCRUD) {
+        await actualizarMe(fields);
+      } else {
+        const docRef = doc(db, 'veterinarios', user.uid);
+        await setDoc(docRef, {
+          uid: user.uid,
+          nombre: user.nombre,
+          email: user.email,
+          foto: user.foto || null,
+          ...fields,
+        }, { merge: true });
+      }
       setStatus({ type: 'success', message: '¡Perfil actualizado con éxito!' });
     } catch (error: unknown) {
       console.error('Error saving veterinarian changes:', error);
