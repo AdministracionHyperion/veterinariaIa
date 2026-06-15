@@ -16,12 +16,15 @@ export class FakeFirestore {
 
   collection(name: string) {
     const self = this;
+    const q = self.query(name);
     return {
       doc: (id?: string): Ref => {
         const realId = id ?? `auto_${++self.seq}`;
         return self.makeRef(`${name}/${realId}`, realId);
       },
-      where: () => self.query(name),
+      where: q.where,
+      limit: q.limit,
+      get: q.get,
     };
   }
 

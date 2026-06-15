@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { HcService, NumeroHcResult } from './hc.service';
 import { PdfService } from './pdf.service';
 import { ConsultasService, AprobarResult } from './consultas.service';
@@ -30,10 +30,16 @@ export class ConsultasController {
     return this.hc.generarParaConsulta(id, user);
   }
 
-  // POST /v1/consultas/:id/pdf -> { url } (signed URL temporal).
+  // POST /v1/consultas/:id/pdf -> { url } (signed URL temporal). Genera el PDF server-side.
   @Post(':id/pdf')
   @HttpCode(200)
   async generarPdf(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<{ url: string }> {
+    return this.pdf.generar(id, user);
+  }
+
+  // GET /v1/consultas/:id/pdf-url -> { url } (signed URL aislada por tenant; regenera el PDF).
+  @Get(':id/pdf-url')
+  async pdfUrl(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<{ url: string }> {
     return this.pdf.generar(id, user);
   }
 

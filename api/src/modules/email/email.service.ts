@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 import { EmailConfig, loadEmailConfig } from '../../common/config/env';
+import { FirebaseService } from '../../common/firebase/firebase.service';
 
 export interface EmailHistorialInput {
   emailDestinatario: string;
@@ -17,14 +18,12 @@ export interface EmailHistorialInput {
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
   private readonly cfg: EmailConfig = loadEmailConfig();
-  // rate limit casero en memoria: cuantos envios por destinatario en la ventana.
-  // Ojo: esto es por instancia. En Cloud Run con varias instancias no es global; para algo
-  // serio mover a Firestore/Redis. Sirve como freno basico anti-abuso.
-  private readonly envios = new Map<string, number[]>();
+
+  constructor(private readonly firebase: FirebaseService) {}
 
   async enviarHistorial(input: EmailHistorialInput): Promise<{ success: true }> {
     this.assertDestinatarioValido(input.emailDestinatario);
-    this.assertRateLimit(input.emailDestinatario);
+    await this.assertRateLimit(input.emailDestinatario);
 
     const subject = `Historia Clínica - ${input.nombrePaciente ?? ''}`;
     const html = this.plantilla(input);
@@ -67,15 +66,26 @@ export class EmailService {
     }
   }
 
-  private assertRateLimit(email: string): void {
+  // Rate-limit GLOBAL (no por instancia): contador por destinatario en Firestore, dentro de
+  // una transaccion, con ventana deslizante simple. Asi en Cloud Run con N instancias el
+  // limite real es el configurado, no N x max.
+  private async assertRateLimit(email: string): Promise<void> {
     const now = Date.now();
     const ventana = this.cfg.rateLimitWindowMs;
-    const prev = (this.envios.get(email) ?? []).filter((t) => now - t < ventana);
-    if (prev.length >= this.cfg.rateLimitMax) {
-      throw new Error('Demasiados envios a este destinatario, intenta mas tarde.');
-    }
-    prev.push(now);
-    this.envios.set(email, prev);
+    const id = `email_${Buffer.from(email).toString('base64url')}`;
+    const ref = this.firebase.firestore.collection('configuracion').doc(`rate_${id}`);
+
+    await this.firebase.firestore.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const data = (snap.exists ? snap.data() : {}) ?? {};
+      const previos: number[] = Array.isArray(data.timestamps) ? (data.timestamps as number[]) : [];
+      const vigentes = previos.filter((t) => now - t < ventana);
+      if (vigentes.length >= this.cfg.rateLimitMax) {
+        throw new Error('Demasiados envios a este destinatario, intenta mas tarde.');
+      }
+      vigentes.push(now);
+      tx.set(ref, { timestamps: vigentes }, { merge: true });
+    });
   }
 
   private plantilla(input: EmailHistorialInput): string {
