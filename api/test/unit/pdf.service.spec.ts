@@ -37,6 +37,8 @@ import { AuthUser } from '../../src/common/auth/auth-user.interface';
 const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
 const otro: AuthUser = { uid: 'u2', orgId: 'orgB', rol: 'vet' };
 
+const envSnapshot = { ...process.env };
+
 function build(consulta: ConsultaDoc) {
   const fbDocs: Record<string, Record<string, unknown>> = {
     [`consultas/${consulta.id}`]: {
@@ -67,6 +69,10 @@ function build(consulta: ConsultaDoc) {
 }
 
 describe('PdfService', () => {
+  afterEach(() => {
+    process.env = { ...envSnapshot };
+  });
+
   it('construirModelo arma S/O/A/P, paciente y transcripcion', () => {
     const { svc } = build({ id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA' });
     const modelo = svc.construirModelo(
@@ -80,11 +86,46 @@ describe('PdfService', () => {
     expect(modelo.transcripcion).toBe('t');
   });
 
-  it('exporta una aprobada: sube PDF a historiales/{orgId}/ y registra auditoria', async () => {
-    const { svc, storage, auditoria } = build({ id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA', veterinarioId: 'u1' });
+  it('exporta aprobada en emulador: sube PDF y devuelve URL proxy /pdf/download', async () => {
+    process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
+    process.env.PORT = '8081';
+    const { svc, storage, auditoria } = build({
+      id: 'c1',
+      estado: 'aprobada',
+      pacienteId: 'p1',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+    });
+    const res = await svc.generar('c1', user);
+    expect(res.url).toBe('http://127.0.0.1:8081/v1/consultas/c1/pdf/download');
+    expect(storage.subirBuffer).toHaveBeenCalledWith(
+      'historiales/orgA/c1.pdf',
+      expect.any(Buffer),
+      'application/pdf',
+    );
+    expect(storage.signedUrl).not.toHaveBeenCalled();
+    expect(auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ accion: 'pdf.exportar', recurso: 'c1' }),
+    );
+  });
+
+  it('exporta aprobada sin emulador: sube PDF y devuelve signed URL de Storage', async () => {
+    delete process.env.FIRESTORE_EMULATOR_HOST;
+    const { svc, storage, auditoria } = build({
+      id: 'c1',
+      estado: 'aprobada',
+      pacienteId: 'p1',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+    });
     const res = await svc.generar('c1', user);
     expect(res.url).toContain('historiales/orgA/c1.pdf');
-    expect(storage.subirBuffer).toHaveBeenCalled();
+    expect(storage.subirBuffer).toHaveBeenCalledWith(
+      'historiales/orgA/c1.pdf',
+      expect.any(Buffer),
+      'application/pdf',
+    );
+    expect(storage.signedUrl).toHaveBeenCalledWith('historiales/orgA/c1.pdf');
     expect(auditoria.registrar).toHaveBeenCalledWith(
       expect.objectContaining({ accion: 'pdf.exportar', recurso: 'c1' }),
     );

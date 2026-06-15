@@ -40,9 +40,10 @@ Prerrequisitos: emuladores Firebase, API `:8081` (`IA_MOCK`, `EMAIL_MOCK`), seed
 | Flujo | Tests |
 |-------|-------|
 | IA mock | `e2e-runtime-smoke`, Playwright |
-| PDF server-side | `POST /pdf` + `GET /pdf/download` |
+| PDF server-side | `POST /pdf` + `GET /pdf/download` (emulador) o signed URL Storage (prod) |
 | Email mock | `EMAIL_MOCK=true`, `POST /email`, Playwright botón email |
 | WhatsApp + PDF | `sharing.test.ts`, Playwright popup WhatsApp |
+| API unit | `npm run test:unit` — 155/155 (pdf.service: emulador vs signed URL) |
 
 ## Email mock
 
