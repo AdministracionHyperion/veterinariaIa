@@ -11,9 +11,7 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_MESSAGING_SENDER_ID: string;
   readonly VITE_FIREBASE_APP_ID: string;
 
-  // IA (clave expuesta en el camino legacy; cuando se prenda el flag de API esto
-  // deja de viajar al cliente)
-  readonly VITE_GEMINI_API_KEY?: string;
+  // IA: la clave de proveedores vive SOLO server-side. NINGUNA clave de IA en VITE_*.
 
   // Strangler Fig: API que se monta por encima de Firebase
   readonly VITE_API_BASE_URL?: string;
@@ -22,6 +20,7 @@ interface ImportMetaEnv {
   readonly VITE_USE_API_HC?: string;
   readonly VITE_USE_API_IA?: string;
   readonly VITE_USE_API_DOCS?: string;
+  readonly VITE_USE_API_CRUD?: string;
 
   // Codigo de pais por defecto para los links de WhatsApp (antes '57' hardcodeado)
   readonly VITE_WHATSAPP_COUNTRY_CODE?: string;

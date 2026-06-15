@@ -4,13 +4,12 @@ import { storage } from '../../lib/firebase';
 import { apiClient } from '../../lib/apiClient';
 import { getFeatureFlags } from '../../lib/featureFlags';
 import { toAppError } from '../../lib/errors';
-import { transcribeAudio } from '../../services/whisper';
-import { generateSOAP, normalizeResultadoSOAP } from '../../services/gemini';
+import { normalizeResultadoSOAP } from './soapNormalize';
 import type { ResultadoSOAP } from '../../types';
 
-// Capa de API de consultas. Cada funcion mira el feature flag correspondiente y
-// decide: camino LEGACY (Firestore/Gemini/Cloud Functions directo desde el navegador)
-// o camino API NUEVO (apiClient). Con los flags apagados -> 100% legacy, identico.
+// Capa de API de consultas. La IA (transcripcion + SOAP) va SIEMPRE por /v1 con las claves
+// server-side: NUNCA desde el navegador (eso exponia la API key de Gemini). HC y docs aun
+// pueden caer al camino legacy (Cloud Functions) por flag, pero eso no expone claves.
 
 const blobToBase64 = (blob: Blob): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -31,6 +30,8 @@ const blobToBase64 = (blob: Blob): Promise<string> =>
  */
 export const generarNumeroHC = async (consultaId: string): Promise<string> => {
   const { useApiHC } = getFeatureFlags();
+  // Ya NO tragamos el error con `return ''`: si falla, propagamos un AppError manejable
+  // para que la UI muestre el problema en vez de dejar la consulta sin numero en silencio.
   try {
     if (useApiHC) {
       const res = await apiClient.post<{ numeroHC: string }>(`/v1/consultas/${consultaId}/hc`);
@@ -41,8 +42,7 @@ export const generarNumeroHC = async (consultaId: string): Promise<string> => {
     const resultado = await generarHC({});
     return resultado.data?.numeroHC ?? '';
   } catch (err) {
-    console.error('Error al generar número HC:', err);
-    return '';
+    throw toAppError(err, 'hc/generar', 'No se pudo generar el número de historia clínica.');
   }
 };
 
@@ -51,16 +51,13 @@ export const generarNumeroHC = async (consultaId: string): Promise<string> => {
  * Transcribe el audio. Legacy: Gemini directo desde el navegador (whisper.ts).
  * API: POST /v1/ia/transcribir {audioBase64, mimeType} -> {transcripcion}.
  */
-export const transcribirAudio = async (audioBlob: Blob): Promise<string> => {
-  const { useApiIA } = getFeatureFlags();
-  if (!useApiIA) return transcribeAudio(audioBlob);
-
+export const transcribirAudio = async (audioBlob: Blob, audioPath?: string): Promise<string> => {
   try {
-    const audioBase64 = await blobToBase64(audioBlob);
-    const res = await apiClient.post<{ transcripcion: string }>('/v1/ia/transcribir', {
-      audioBase64,
-      mimeType: audioBlob.type || 'audio/webm',
-    });
+    // preferimos audioPath (Storage) si el audio ya se subio; si no, inline acotado.
+    const body = audioPath
+      ? { audioPath, mimeType: audioBlob.type || 'audio/webm' }
+      : { audioBase64: await blobToBase64(audioBlob), mimeType: audioBlob.type || 'audio/webm' };
+    const res = await apiClient.post<{ transcripcion: string }>('/v1/ia/transcribir', body);
     return res.data?.transcripcion ?? '';
   } catch (err) {
     throw toAppError(err, 'ia/transcribir', 'Error al transcribir el audio.');
@@ -74,9 +71,6 @@ export const transcribirAudio = async (audioBlob: Blob): Promise<string> => {
  * asumimos que esta estructurado de verdad (generadoPorIA:true).
  */
 export const generarSOAP = async (transcripcion: string): Promise<ResultadoSOAP> => {
-  const { useApiIA } = getFeatureFlags();
-  if (!useApiIA) return generateSOAP(transcripcion);
-
   try {
     const res = await apiClient.post<unknown>('/v1/ia/soap', { transcripcion });
     return normalizeResultadoSOAP(res.data, true);
