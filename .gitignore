@@ -25,3 +25,6 @@ firestore-debug.log
 ui-debug.log
 frontend/test-results/
 frontend/e2e-screenshots/
+
+# Patch local de fixes (generar con: git diff main..HEAD > vetia-local-fixes.patch)
+vetia-local-fixes.patch
