@@ -160,6 +160,16 @@ export const actualizarConsultaDoc = async (
   }
 };
 
+/** Aprobación final: API dedicada (consumo + auditoría + peso/talla) o legacy Firestore. */
+export const aprobarConsultaDoc = async (id: string): Promise<{ estado: 'aprobada' }> => {
+  if (getFeatureFlags().useApiCRUD) {
+    const res = await apiClient.post<{ estado: 'aprobada' }>(`/v1/consultas/${id}/aprobar`);
+    return { estado: res.data?.estado ?? 'aprobada' };
+  }
+  await actualizarConsultaDoc(id, { estado: 'aprobada' });
+  return { estado: 'aprobada' };
+};
+
 export const eliminarConsultaDoc = async (id: string): Promise<void> => {
   await deleteDoc(doc(db, 'consultas', id));
 };

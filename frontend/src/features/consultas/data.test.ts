@@ -28,7 +28,7 @@ vi.mock('firebase/firestore', () => ({
 }));
 vi.mock('../../lib/firebase', () => ({ db: {} }));
 
-import { actualizarConsultaDoc } from './data';
+import { actualizarConsultaDoc, aprobarConsultaDoc } from './data';
 
 describe('features/consultas/data actualizarConsultaDoc', () => {
   beforeEach(() => {
@@ -51,6 +51,34 @@ describe('features/consultas/data actualizarConsultaDoc', () => {
     firestoreCalls.updateDoc.mockResolvedValue(undefined);
     await actualizarConsultaDoc('c1', { transcripcion: 'texto' });
     expect(api.patch).not.toHaveBeenCalled();
+    expect(firestoreCalls.updateDoc).toHaveBeenCalled();
+  });
+});
+
+describe('features/consultas/data aprobarConsultaDoc', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    flagState.useApiCRUD = true;
+  });
+
+  it('usa POST /v1/consultas/:id/aprobar cuando useApiCRUD esta on', async () => {
+    api.post.mockResolvedValue({ data: { estado: 'aprobada' } });
+    const res = await aprobarConsultaDoc('c1');
+    expect(api.post).toHaveBeenCalledWith('/v1/consultas/c1/aprobar');
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(res.estado).toBe('aprobada');
+  });
+
+  it('legacy usa Firestore updateDoc sin POST /aprobar', async () => {
+    flagState.useApiCRUD = false;
+    const { getDoc } = await import('firebase/firestore');
+    vi.mocked(getDoc).mockResolvedValue({
+      exists: () => true,
+      data: () => ({ pacienteId: 'p1', signosVitales: {} }),
+    } as never);
+    firestoreCalls.updateDoc.mockResolvedValue(undefined);
+    await aprobarConsultaDoc('c1');
+    expect(api.post).not.toHaveBeenCalled();
     expect(firestoreCalls.updateDoc).toHaveBeenCalled();
   });
 });

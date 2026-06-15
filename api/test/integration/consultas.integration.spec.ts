@@ -185,4 +185,46 @@ describeIf('Consultas (integracion con emulador)', () => {
       .send({ motivo: 'hack' })
       .expect(403);
   });
+
+  it('POST /v1/consultas/:id/aprobar aprueba borrador del tenant', async () => {
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    const created = await request(app.getHttpServer())
+      .post('/v1/consultas')
+      .set('Authorization', `Bearer ${idToken}`)
+      .send({ pacienteId })
+      .expect(201);
+    const consultaId = created.body.id as string;
+
+    await firebase.firestore.collection(COLLECTIONS.consultas).doc(consultaId).update({
+      estado: 'borrador',
+      signosVitales: { peso: 11, talla: 28 },
+    });
+
+    const res = await request(app.getHttpServer())
+      .post(`/v1/consultas/${consultaId}/aprobar`)
+      .set('Authorization', `Bearer ${idToken}`)
+      .expect(200);
+
+    expect(res.body.estado).toBe('aprobada');
+
+    const snap = await firebase.firestore.collection(COLLECTIONS.consultas).doc(consultaId).get();
+    expect(snap.data()?.estado).toBe('aprobada');
+  });
+
+  it('POST /v1/consultas/:id/aprobar rechaza cross-tenant', async () => {
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    const created = await request(app.getHttpServer())
+      .post('/v1/consultas')
+      .set('Authorization', `Bearer ${idToken}`)
+      .send({ pacienteId })
+      .expect(201);
+    const consultaId = created.body.id as string;
+    await firebase.firestore.collection(COLLECTIONS.consultas).doc(consultaId).update({ estado: 'borrador' });
+
+    const otherToken = await idTokenFor('vet-other-aprobar', { orgId: 'org-other', rol: 'vet' });
+    await request(app.getHttpServer())
+      .post(`/v1/consultas/${consultaId}/aprobar`)
+      .set('Authorization', `Bearer ${otherToken}`)
+      .expect(403);
+  });
 });

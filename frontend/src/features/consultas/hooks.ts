@@ -10,6 +10,7 @@ import {
   obtenerConsulta,
   crearConsultaDoc,
   actualizarConsultaDoc,
+  aprobarConsultaDoc,
   eliminarConsultaDoc,
 } from './data';
 import { generarNumeroHC, transcribirAudio, generarSOAP } from './api';
@@ -110,6 +111,21 @@ export const useConsultas = () => {
     } catch (err) {
       console.error('Error updating consultation:', err);
       setError('Error al guardar la consulta.');
+      return false;
+    }
+  };
+
+  const aprobarConsulta = async (id: string): Promise<boolean> => {
+    setError(null);
+    try {
+      await aprobarConsultaDoc(id);
+      setConsultas((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, estado: 'aprobada' as const } : c))
+      );
+      return true;
+    } catch (err) {
+      console.error('Error approving consultation:', err);
+      setError('Error al aprobar la consulta.');
       return false;
     }
   };
@@ -220,6 +236,7 @@ export const useConsultas = () => {
     getConsulta,
     crearConsulta,
     actualizarConsulta,
+    aprobarConsulta,
     eliminarConsulta,
     procesarAudioConsulta,
   };

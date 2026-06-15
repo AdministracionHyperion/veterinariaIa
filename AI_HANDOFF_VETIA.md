@@ -35,7 +35,7 @@ Requiere emuladores Auth/Firestore activos.
 
 Prerrequisitos: emuladores Firebase, API `:8081` (`IA_MOCK`, `EMAIL_MOCK`), seed E2E.
 
-CRUD consultas con `VITE_USE_API_CRUD=true`: POST/GET/PATCH `/v1/consultas` (create/list/update vía API; aprobación propaga peso/talla server-side).
+CRUD consultas con `VITE_USE_API_CRUD=true`: POST/GET/PATCH `/v1/consultas`; aprobación final vía `POST /v1/consultas/:id/aprobar` (consumo + auditoría + peso/talla).
 
 ## Validaciones verdes
 

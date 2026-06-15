@@ -33,7 +33,7 @@ const DetalleConsulta: React.FC = () => {
   const { user } = useAuth();
 
   const { getPaciente } = usePacientes();
-  const { getConsulta, actualizarConsulta, eliminarConsulta, error: apiError } = useConsultas();
+  const { getConsulta, actualizarConsulta, aprobarConsulta, eliminarConsulta, error: apiError } = useConsultas();
 
   const [consulta, setConsulta] = useState<Consulta | null>(null);
   const [paciente, setPaciente] = useState<Paciente | null>(null);
@@ -111,7 +111,7 @@ const DetalleConsulta: React.FC = () => {
     setIsApproving(true);
     setError(null);
     try {
-      const ok = await actualizarConsulta(consultaId, { estado: 'aprobada' });
+      const ok = await aprobarConsulta(consultaId);
       if (ok) setConsulta((prev) => (prev ? { ...prev, estado: 'aprobada' } : null));
       else throw new Error('No se pudo cambiar el estado de la consulta.');
     } catch (err) {

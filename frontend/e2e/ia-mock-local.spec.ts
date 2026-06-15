@@ -89,8 +89,16 @@ test.describe('E2E local IA mock', () => {
 
     await page.screenshot({ path: 'e2e-screenshots/02-consulta-soap.png', fullPage: true });
 
-    // 7) Aprobar (estado aprobada => botón Descargar PDF visible)
+    // 7) Aprobar vía POST /v1/consultas/:id/aprobar (consumo + auditoría server-side)
+    const aprobarApiPromise = page.waitForResponse(
+      (r) => r.url().includes('/v1/consultas/') && r.url().endsWith('/aprobar') && r.request().method() === 'POST',
+      { timeout: 30_000 },
+    );
     await page.getByRole('button', { name: /Aprobar Consulta/i }).click();
+    const aprobarApi = await aprobarApiPromise;
+    expect(aprobarApi.ok()).toBeTruthy();
+    const aprobarBody = (await aprobarApi.json()) as { estado?: string };
+    expect(aprobarBody.estado).toBe('aprobada');
     await expect(page.getByRole('button', { name: /Descargar PDF/i })).toBeVisible({ timeout: 15_000 });
 
     // 8) PDF server-side (VITE_USE_API_DOCS=true → POST /v1/consultas/:id/pdf)

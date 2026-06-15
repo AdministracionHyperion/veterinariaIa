@@ -11,6 +11,7 @@ vi.mock('../auth/hooks', () => ({ useAuth: () => ({ user: { uid: 'u1', nombre: '
 
 vi.mock('./data', () => ({
   actualizarConsultaDoc: vi.fn().mockResolvedValue(undefined),
+  aprobarConsultaDoc: vi.fn().mockResolvedValue({ estado: 'aprobada' }),
   listarConsultasPorPaciente: vi.fn().mockResolvedValue([]),
   listarTodasConsultas: vi.fn().mockResolvedValue([]),
   obtenerConsulta: vi.fn(),
@@ -35,7 +36,7 @@ vi.mock('./api', () => ({
 }));
 
 import { useConsultas } from './hooks';
-import { actualizarConsultaDoc } from './data';
+import { actualizarConsultaDoc, aprobarConsultaDoc } from './data';
 import { transcribirAudio, generarSOAP } from './api';
 
 const estadosEnviados = () =>
@@ -96,5 +97,22 @@ describe('useConsultas.procesarAudioConsulta', () => {
     expect(ok).toBe(false);
     expect(estadosEnviados()).toContain('error');
     expect(generarSOAP).not.toHaveBeenCalled();
+  });
+});
+
+describe('useConsultas.aprobarConsulta', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('delega en aprobarConsultaDoc y no usa actualizarConsultaDoc', async () => {
+    const { result } = renderHook(() => useConsultas());
+    let ok = false;
+    await act(async () => {
+      ok = await result.current.aprobarConsulta('c1');
+    });
+    expect(ok).toBe(true);
+    expect(aprobarConsultaDoc).toHaveBeenCalledWith('c1');
+    expect(actualizarConsultaDoc).not.toHaveBeenCalled();
   });
 });
