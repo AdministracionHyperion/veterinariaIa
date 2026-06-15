@@ -1,10 +1,11 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { HcService, NumeroHcResult } from './hc.service';
 import { PdfService } from './pdf.service';
 import { ConsultasService, AprobarResult } from './consultas.service';
 import { EmailConsultaDto } from './dto/email.dto';
 import { CrearConsultaDto } from './dto/crear-consulta.dto';
+import { ActualizarConsultaDto } from './dto/actualizar-consulta.dto';
 import { ConsultaDoc } from './consulta.types';
 import { EmailService } from '../email/email.service';
 import { IaService } from '../ia/ia.service';
@@ -45,6 +46,15 @@ export class ConsultasController {
   @Get(':id')
   async obtener(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<ConsultaDoc> {
     return this.consultasSvc.obtener(id, user);
+  }
+
+  @Patch(':id')
+  async actualizar(
+    @Param('id') id: string,
+    @Body() dto: ActualizarConsultaDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ConsultaDoc> {
+    return this.consultasSvc.actualizar(id, dto, user);
   }
 
   // POST /v1/consultas/:id/hc -> { numeroHC }. Reemplaza la Cloud Function generarNumeroHC

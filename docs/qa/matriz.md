@@ -54,7 +54,7 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R46 | PDF server-side local (`VITE_USE_API_DOCS=true`, Storage emulator + signed URL dev) | E8 | `e2e/ia-mock-local.spec.ts` (POST `/pdf`) + `e2e-runtime-smoke.ts` | OK |
 | R47 | Email mock local (`EMAIL_MOCK=true`, sin SendGrid/SMTP) | E9 | `email.service.spec.ts` + `e2e-runtime-smoke.ts` + Playwright email | OK |
 | R48 | WhatsApp local + PDF server-side (`VITE_USE_API_DOCS`, wa.me con `/pdf/download`) | E10 | `sharing.test.ts` + Playwright WhatsApp | OK |
-| R49 | Consultas CRUD multi-tenant (`VITE_USE_API_CRUD=true`, POST/GET `/v1/consultas`, orgId) | E6/E8 | `consultas.integration.spec.ts` + `firestore.rules.spec.ts` + Playwright `ia-mock-local.spec.ts` | OK |
+| R49 | Consultas CRUD multi-tenant (`VITE_USE_API_CRUD=true`, POST/GET/PATCH `/v1/consultas`, orgId) | E6/E8 | `consultas.integration.spec.ts` + `consultas.service.spec.ts` + Playwright `ia-mock-local.spec.ts` | OK |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

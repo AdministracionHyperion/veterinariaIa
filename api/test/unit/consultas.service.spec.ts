@@ -47,16 +47,27 @@ function build(consulta: ConsultaDoc) {
 function buildCrud() {
   const { fb, fs } = fakeFirebase();
   fs.store.set('pacientes/p1', { orgId: 'orgA', veterinarioId: 'u1', nombre: 'Rex' });
+  const repoState: ConsultaDoc = { id: 'c-new', orgId: 'orgA', veterinarioId: 'u1', pacienteId: 'p1', estado: 'borrador' };
   const repo = {
-    crear: jest.fn(async (data: Omit<ConsultaDoc, 'id'>) => ({
-      id: 'c-new',
-      ...data,
-      fechaHora: new Date(),
-      creadoEn: new Date(),
-    })),
+    crear: jest.fn(async (data: Omit<ConsultaDoc, 'id'>) => {
+      Object.assign(repoState, data, { id: 'c-new' });
+      fs.store.set('consultas/c-new', {
+        signosVitales: { peso: 12, talla: 30 },
+        pacienteId: 'p1',
+        orgId: 'orgA',
+        veterinarioId: 'u1',
+        estado: 'borrador',
+      });
+      return { ...repoState, fechaHora: new Date(), creadoEn: new Date() };
+    }),
     listar: jest.fn(async () => []),
-    getById: jest.fn(),
+    getById: jest.fn(async () => ({ ...repoState })),
     update: jest.fn(),
+    mergeRaw: jest.fn(async (_id: string, data: Record<string, unknown>) => {
+      Object.assign(repoState, data);
+      const existing = fs.store.get('consultas/c-new') ?? {};
+      fs.store.set('consultas/c-new', { ...existing, ...data });
+    }),
   } as unknown as ConsultasRepository;
   const consumo = {
     registrarUso: jest.fn(),
@@ -76,7 +87,7 @@ function buildCrud() {
     auditoria as never,
     notificaciones as never,
   );
-  return { svc, repo, fs };
+  return { svc, repo, fs, repoState };
 }
 
 describe('ConsultasService.crear', () => {
@@ -129,6 +140,39 @@ describe('ConsultasService.listar', () => {
     const legacy: AuthUser = { uid: 'legacy-vet', rol: 'vet' };
     await svc.listar(legacy);
     expect(repo.listar).toHaveBeenCalledWith({ uid: 'legacy-vet' }, undefined);
+  });
+});
+
+describe('ConsultasService.actualizar', () => {
+  it('persiste campos permitidos y actualizadoEn', async () => {
+    const { svc, repo, repoState } = buildCrud();
+    repoState.id = 'c-new';
+    const res = await svc.actualizar('c-new', { motivo: 'tos', transcripcion: 'texto' }, user);
+    expect(repo.mergeRaw).toHaveBeenCalledWith(
+      'c-new',
+      expect.objectContaining({ motivo: 'tos', transcripcion: 'texto', actualizadoEn: expect.anything() }),
+    );
+    expect(res.motivo).toBe('tos');
+  });
+
+  it('propaga peso/talla al paciente cuando estado pasa a aprobada', async () => {
+    const { svc, fs, repoState } = buildCrud();
+    repoState.id = 'c-new';
+    fs.store.set('consultas/c-new', {
+      signosVitales: { peso: 12, talla: 30 },
+      pacienteId: 'p1',
+    });
+    await svc.actualizar('c-new', { estado: 'aprobada' }, user);
+    expect(fs.store.get('pacientes/p1')).toMatchObject({ ultimoPeso: 12, ultimaTalla: 30 });
+  });
+
+  it('rechaza consulta de otro tenant', async () => {
+    const { svc, repoState } = buildCrud();
+    repoState.orgId = 'orgB';
+    repoState.veterinarioId = 'u2';
+    await expect(svc.actualizar('c-new', { motivo: 'x' }, user)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 });
 

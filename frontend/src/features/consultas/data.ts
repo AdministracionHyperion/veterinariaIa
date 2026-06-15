@@ -15,6 +15,7 @@ import { apiClient } from '../../lib/apiClient';
 import { getFeatureFlags } from '../../lib/featureFlags';
 import { toDate } from '../../lib/mappers';
 import { AppError } from '../../lib/errors';
+import { stripUndefinedFields } from '../../lib/firestoreData';
 import type { Consulta } from '../../types';
 
 // Acceso a datos de consultas (Firestore). La parte de IA/HC/docs (con feature flags)
@@ -126,8 +127,14 @@ export const actualizarConsultaDoc = async (
   id: string,
   campos: Partial<Consulta>
 ): Promise<void> => {
+  if (getFeatureFlags().useApiCRUD) {
+    const body = stripUndefinedFields(campos as Record<string, unknown>);
+    await apiClient.patch(`/v1/consultas/${id}`, body);
+    return;
+  }
   const docRef = doc(db, 'consultas', id);
-  await updateDoc(docRef, campos);
+  const cleanCampos = stripUndefinedFields(campos as Record<string, unknown>);
+  await updateDoc(docRef, cleanCampos);
 
   if (campos.estado === 'aprobada') {
     const snap = await getDoc(docRef);

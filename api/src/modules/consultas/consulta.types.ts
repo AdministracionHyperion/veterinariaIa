@@ -35,4 +35,5 @@ export interface ConsultaDoc {
   soap?: ConsultaSoap;
   fechaHora?: unknown;
   creadoEn?: unknown;
+  actualizadoEn?: unknown;
 }

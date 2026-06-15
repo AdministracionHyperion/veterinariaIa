@@ -105,6 +105,7 @@ export class ConsultasRepository {
       soap,
       fechaHora: d.fechaHora,
       creadoEn: d.creadoEn,
+      actualizadoEn: d.actualizadoEn,
     };
   }
 }

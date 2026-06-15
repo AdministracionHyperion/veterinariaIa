@@ -5,6 +5,7 @@ import { COLLECTIONS } from '../../common/firebase/collections';
 import { ConsultasRepository } from './consultas.repository';
 import { ConsultaDoc } from './consulta.types';
 import { CrearConsultaDto } from './dto/crear-consulta.dto';
+import { ActualizarConsultaDto } from './dto/actualizar-consulta.dto';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import { assertAcceso } from '../../common/auth/access';
 import { ConsumoService, EstadoConsumo } from '../saas/consumo.service';
@@ -67,6 +68,24 @@ export class ConsultasService {
     const consulta = await this.consultas.getById(id);
     assertAcceso(user, consulta);
     return consulta;
+  }
+
+  async actualizar(id: string, dto: ActualizarConsultaDto, user: AuthUser): Promise<ConsultaDoc> {
+    const consulta = await this.consultas.getById(id);
+    assertAcceso(user, consulta);
+
+    const estadoAnterior = consulta.estado;
+    const payload = stripUndefinedFields({ ...dto }) as Record<string, unknown>;
+    await this.consultas.mergeRaw(id, {
+      ...payload,
+      actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    if (dto.estado === 'aprobada' && estadoAnterior !== 'aprobada') {
+      await this.propagarSignos(id, consulta.pacienteId);
+    }
+
+    return this.obtener(id, user);
   }
 
   // Gate previo a encolar IA: si el plan llego al 100%, no se permite generar (PDF 06.D).
@@ -184,4 +203,10 @@ export class ConsultasService {
       });
     }
   }
+}
+
+function stripUndefinedFields<T extends Record<string, unknown>>(value: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, v]) => v !== undefined),
+  ) as Partial<T>;
 }

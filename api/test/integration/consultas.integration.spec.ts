@@ -146,4 +146,43 @@ describeIf('Consultas (integracion con emulador)', () => {
     expect(res.body.estado).toBe('borrador');
     expect(res.body.pacienteId).toBe(pacienteId);
   });
+
+  it('PATCH /v1/consultas/:id actualiza campos y actualizadoEn', async () => {
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    const created = await request(app.getHttpServer())
+      .post('/v1/consultas')
+      .set('Authorization', `Bearer ${idToken}`)
+      .send({ pacienteId })
+      .expect(201);
+    const consultaId = created.body.id as string;
+
+    const patched = await request(app.getHttpServer())
+      .patch(`/v1/consultas/${consultaId}`)
+      .set('Authorization', `Bearer ${idToken}`)
+      .send({ motivo: 'vomito', transcripcion: 'texto e2e' })
+      .expect(200);
+
+    expect(patched.body.motivo).toBe('vomito');
+    expect(patched.body.transcripcion).toBe('texto e2e');
+
+    const snap = await firebase.firestore.collection(COLLECTIONS.consultas).doc(consultaId).get();
+    expect(snap.data()?.actualizadoEn).toBeTruthy();
+  });
+
+  it('PATCH /v1/consultas/:id rechaza cross-tenant', async () => {
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    const created = await request(app.getHttpServer())
+      .post('/v1/consultas')
+      .set('Authorization', `Bearer ${idToken}`)
+      .send({ pacienteId })
+      .expect(201);
+    const consultaId = created.body.id as string;
+
+    const otherToken = await idTokenFor('vet-other-org', { orgId: 'org-other', rol: 'vet' });
+    await request(app.getHttpServer())
+      .patch(`/v1/consultas/${consultaId}`)
+      .set('Authorization', `Bearer ${otherToken}`)
+      .send({ motivo: 'hack' })
+      .expect(403);
+  });
 });
