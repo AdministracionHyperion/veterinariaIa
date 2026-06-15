@@ -47,7 +47,25 @@ Dashboard y Pacientes consumen citas vía `listarCitas()` (`/v1/citas`); sin lec
 | PDF server-side | `POST /pdf` + `GET /pdf/download` (emulador) o signed URL Storage (prod) |
 | Email mock | `EMAIL_MOCK=true`, `POST /email`, Playwright botón email |
 | WhatsApp + PDF | `sharing.test.ts`, Playwright popup WhatsApp |
-| API unit | `npm run test:unit` — 159/159 |
+| API unit | `npm run test:unit` — 163/163 |
+| API integration consultas | `consultas.integration.spec.ts` — **12/12** (requiere emuladores; ver abajo) |
+
+## Integration consultas (emuladores)
+
+Requisito: `firebase emulators:start --only firestore,auth,storage --project vetia-dd652`
+
+PowerShell desde `api/`:
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"
+$env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"
+$env:STORAGE_EMULATOR_HOST="http://127.0.0.1:9199"
+$env:GCLOUD_PROJECT="vetia-dd652"
+npm run test:integration -- consultas.integration
+```
+
+Sin `FIRESTORE_EMULATOR_HOST` + `FIREBASE_AUTH_EMULATOR_HOST` el spec queda **skipped** (`describe.skip`).
+Cubre POST/PATCH/DELETE/aprobar incl. DELETE tenant OK, cross-tenant 403, 404, aprobada bloqueada.
 
 ## Email mock
 
@@ -73,4 +91,4 @@ Brigadas/perfil tenant (fuera de alcance actual). Migrar legacy Firestore restan
 
 ---
 
-_Última actualización: 2026-06-15 (P0 Firestore gaps: DELETE consultas, citas Dashboard/Pacientes vía /v1)_
+_Última actualización: 2026-06-15 (P0 DELETE consultas verificado en emuladores: 12/12 integration)_
