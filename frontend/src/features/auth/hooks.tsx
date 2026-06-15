@@ -4,6 +4,7 @@ import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, googleProvider, db } from '../../lib/firebase';
 import { toDate } from '../../lib/mappers';
+import { setAuthErrorHandler } from '../../lib/apiClient';
 import type { Veterinario } from '../../types';
 
 interface AuthContextType {
@@ -117,6 +118,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return () => unsubscribe();
+  }, []);
+
+  // Si la API responde 401 (sesion invalida/expirada), cerramos sesion para forzar
+  // re-login. El 403 (sin permisos) no cierra sesion: es un problema de rol, no de identidad.
+  useEffect(() => {
+    setAuthErrorHandler((detail) => {
+      if (detail.status === 401) {
+        void signOut(auth);
+      }
+    });
+    return () => setAuthErrorHandler(null);
   }, []);
 
   const loginWithGoogle = async () => {

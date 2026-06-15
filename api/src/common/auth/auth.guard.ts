@@ -56,6 +56,8 @@ export class AuthGuard implements CanActivate {
   }
 
   private parseRol(rol: unknown): Rol | undefined {
-    return rol === 'admin' || rol === 'vet' || rol === 'asistente' ? rol : undefined;
+    return rol === 'superadmin' || rol === 'admin' || rol === 'vet' || rol === 'asistente'
+      ? rol
+      : undefined;
   }
 }

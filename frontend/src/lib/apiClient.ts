@@ -1,5 +1,19 @@
-import axios, { type AxiosInstance } from 'axios';
+import axios, { type AxiosInstance, AxiosError } from 'axios';
 import { auth } from './firebase';
+
+// Evento global que el resto de la app puede escuchar para reaccionar a una sesion
+// invalida (401) o a falta de permisos (403): por ejemplo, hacer logout y redirigir.
+export const AUTH_ERROR_EVENT = 'vetia:auth-error';
+
+export interface AuthErrorDetail {
+  status: 401 | 403;
+}
+
+// Handler opcional inyectable (util en tests y para desacoplar del DOM).
+let onAuthError: ((detail: AuthErrorDetail) => void) | null = null;
+export const setAuthErrorHandler = (fn: ((detail: AuthErrorDetail) => void) | null): void => {
+  onAuthError = fn;
+};
 
 // Cliente HTTP unico contra la API nueva (Strangler Fig). Mientras los feature
 // flags esten apagados esto ni se usa, pero lo dejamos listo para enchufar.
@@ -25,6 +39,27 @@ apiClient.interceptors.request.use(async (config) => {
   }
   return config;
 });
+
+// Interceptor de respuesta: ante 401/403 notificamos (evento + handler) para que la
+// app pueda cerrar sesion / redirigir. Reemitimos el error para que el caller lo maneje.
+apiClient.interceptors.response.use(
+  (res) => res,
+  (error: AxiosError) => {
+    const status = error.response?.status;
+    if (status === 401 || status === 403) {
+      const detail: AuthErrorDetail = { status };
+      try {
+        onAuthError?.(detail);
+      } catch {
+        /* el handler no debe romper la cadena de error */
+      }
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent<AuthErrorDetail>(AUTH_ERROR_EVENT, { detail }));
+      }
+    }
+    return Promise.reject(error);
+  },
+);
 
 /** Ping de salud de la API. Util para smoke tests / health checks. */
 export const apiHealth = async (): Promise<boolean> => {

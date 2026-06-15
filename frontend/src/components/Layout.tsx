@@ -1,12 +1,18 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
 import Navbar from './Navbar';
+import { useAuth } from '../hooks/useAuth';
+import { useInactivityLogout } from '../hooks/useInactivityLogout';
 
 interface LayoutProps {
   children?: React.ReactNode;
 }
 
 const Layout: React.FC<LayoutProps> = ({ children }) => {
+  const { user, logout } = useAuth();
+  // Auto-logout por inactividad (default 8h). Solo activo si hay sesion.
+  useInactivityLogout(() => void logout(), { enabled: !!user });
+
   return (
     <div className="flex min-h-screen flex-col bg-slate-50/50">
       <Navbar />

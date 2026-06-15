@@ -4,7 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import { ShieldCheck, Loader2 } from 'lucide-react';
 
 const Login: React.FC = () => {
-  const { user, loginWithGoogle, loading } = useAuth();
+  const { user, loginWithGoogle, loading, accessDeniedMessage } = useAuth();
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -105,8 +105,20 @@ const Login: React.FC = () => {
             </p>
           </div>
 
+          {accessDeniedMessage && (
+            <div
+              role="alert"
+              className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 border border-amber-200 flex items-start gap-2"
+            >
+              <span className="font-bold">Acceso denegado:</span> {accessDeniedMessage}
+            </div>
+          )}
+
           {error && (
-            <div className="rounded-xl bg-red-50 p-4 text-sm text-red-700 border border-red-100 flex items-start gap-2">
+            <div
+              role="alert"
+              className="rounded-xl bg-red-50 p-4 text-sm text-red-700 border border-red-100 flex items-start gap-2"
+            >
               <span className="font-bold">Error:</span> {error}
             </div>
           )}

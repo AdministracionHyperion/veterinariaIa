@@ -6,10 +6,12 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from './roles.decorator';
-import { Rol, RequestWithUser } from './auth-user.interface';
+import { Rol, RequestWithUser, JERARQUIA_ROL } from './auth-user.interface';
 
-// Corre despues del AuthGuard. Si el endpoint declara @Roles(...), exige que el rol
-// del claim este en la lista. Si no hay @Roles, deja pasar.
+// Corre despues del AuthGuard. Si el endpoint declara @Roles(...), exige que el rol del
+// claim alcance el nivel minimo requerido. La jerarquia es inclusiva: superadmin > admin >
+// vet > asistente, asi que @Roles('admin') tambien deja pasar a un superadmin. Si no hay
+// @Roles, deja pasar (la autenticacion ya la garantizo el AuthGuard).
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
@@ -23,7 +25,13 @@ export class RolesGuard implements CanActivate {
 
     const req = context.switchToHttp().getRequest<RequestWithUser>();
     const rol = req.user?.rol;
-    if (!rol || !required.includes(rol)) {
+    if (!rol) {
+      throw new ForbiddenException('No tienes el rol necesario para esta operacion.');
+    }
+
+    // nivel minimo aceptable entre los roles requeridos (jerarquia inclusiva).
+    const nivelMinimo = Math.min(...required.map((r) => JERARQUIA_ROL[r]));
+    if (JERARQUIA_ROL[rol] < nivelMinimo) {
       throw new ForbiddenException('No tienes el rol necesario para esta operacion.');
     }
     return true;
