@@ -21,7 +21,8 @@ export function inicioSemana(d: Date): Date {
 }
 
 // Filtra las citas que caen dentro de la vista (dia/semana/mes) respecto a 'referencia'.
-export function citasEnVista(citas: CitaLike[], vista: VistaAgenda, referencia: Date): CitaLike[] {
+// Generico para preservar el tipo completo de la cita (titulo, etc.).
+export function citasEnVista<T extends CitaLike>(citas: T[], vista: VistaAgenda, referencia: Date): T[] {
   return citas.filter((c) => {
     const f = new Date(c.fecha);
     if (Number.isNaN(f.getTime())) return false;
@@ -38,8 +39,8 @@ export function citasEnVista(citas: CitaLike[], vista: VistaAgenda, referencia: 
 }
 
 // Agrupa por dia (clave YYYY-MM-DD) para pintar columnas/filas del calendario.
-export function agruparPorDia(citas: CitaLike[]): Record<string, CitaLike[]> {
-  const out: Record<string, CitaLike[]> = {};
+export function agruparPorDia<T extends CitaLike>(citas: T[]): Record<string, T[]> {
+  const out: Record<string, T[]> = {};
   for (const c of citas) {
     const f = new Date(c.fecha);
     if (Number.isNaN(f.getTime())) continue;

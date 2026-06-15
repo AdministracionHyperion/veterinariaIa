@@ -1,6 +1,14 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
-import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
+import {
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  sendEmailVerification,
+} from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, googleProvider, db } from '../../lib/firebase';
 import { toDate } from '../../lib/mappers';
@@ -13,6 +21,9 @@ interface AuthContextType {
   loading: boolean;
   accessDeniedMessage: string | null;
   loginWithGoogle: () => Promise<void>;
+  loginWithEmail: (email: string, password: string) => Promise<void>;
+  registerWithEmail: (email: string, password: string) => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -143,6 +154,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  // Email + contraseña (PDF 07.A). El check de whitelist/perfil lo hace onAuthStateChanged.
+  const loginWithEmail = async (email: string, password: string) => {
+    setLoading(true);
+    setAccessDeniedMessage(null);
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+    } catch (error) {
+      setLoading(false);
+      throw error;
+    }
+  };
+
+  // Registro con verificacion de email (envia correo de verificacion).
+  const registerWithEmail = async (email: string, password: string) => {
+    setLoading(true);
+    setAccessDeniedMessage(null);
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      if (cred.user && !cred.user.emailVerified) {
+        await sendEmailVerification(cred.user);
+      }
+    } catch (error) {
+      setLoading(false);
+      throw error;
+    }
+  };
+
+  const resetPassword = async (email: string) => {
+    await sendPasswordResetEmail(auth, email);
+  };
+
   const logout = async () => {
     setLoading(true);
     try {
@@ -156,7 +198,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <AuthContext.Provider
-      value={{ user, firebaseUser, loading, accessDeniedMessage, loginWithGoogle, logout }}
+      value={{
+        user,
+        firebaseUser,
+        loading,
+        accessDeniedMessage,
+        loginWithGoogle,
+        loginWithEmail,
+        registerWithEmail,
+        resetPassword,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>

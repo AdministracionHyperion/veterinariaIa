@@ -4,10 +4,50 @@ import { useAuth } from '../hooks/useAuth';
 import { ShieldCheck, Loader2 } from 'lucide-react';
 
 const Login: React.FC = () => {
-  const { user, loginWithGoogle, loading, accessDeniedMessage } = useAuth();
+  const { user, loginWithGoogle, loginWithEmail, registerWithEmail, resetPassword, loading, accessDeniedMessage } =
+    useAuth();
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [modoRegistro, setModoRegistro] = useState(false);
   const navigate = useNavigate();
+
+  const handleEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+    setIsLoggingIn(true);
+    try {
+      if (modoRegistro) {
+        await registerWithEmail(email, password);
+        setInfo('Cuenta creada. Te enviamos un correo para verificar tu email.');
+      } else {
+        await loginWithEmail(email, password);
+        navigate('/');
+      }
+    } catch {
+      setError(modoRegistro ? 'No se pudo crear la cuenta.' : 'Email o contraseña incorrectos.');
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  const handleReset = async () => {
+    setError(null);
+    setInfo(null);
+    if (!email) {
+      setError('Escribe tu email para enviarte el enlace de recuperación.');
+      return;
+    }
+    try {
+      await resetPassword(email);
+      setInfo('Te enviamos un correo para restablecer tu contraseña.');
+    } catch {
+      setError('No se pudo enviar el correo de recuperación.');
+    }
+  };
 
   // Redirect if already authenticated
   if (user && !loading) {
@@ -123,7 +163,54 @@ const Login: React.FC = () => {
             </div>
           )}
 
-          <div className="mt-8 space-y-6">
+          {info && (
+            <div role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700 border border-emerald-100">
+              {info}
+            </div>
+          )}
+
+          <form onSubmit={handleEmailSubmit} className="mt-6 space-y-3">
+            <input
+              type="email"
+              required
+              aria-label="Correo electrónico"
+              placeholder="Correo electrónico"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm"
+            />
+            <input
+              type="password"
+              required
+              minLength={6}
+              aria-label="Contraseña"
+              placeholder="Contraseña"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={isLoggingIn || loading}
+              className="w-full rounded-xl bg-[#0F6E56] px-4 py-3 text-sm font-bold text-white hover:bg-[#0c5945] disabled:opacity-50"
+            >
+              {modoRegistro ? 'Crear cuenta' : 'Iniciar sesión'}
+            </button>
+            <div className="flex justify-between text-xs text-slate-500">
+              <button type="button" onClick={() => setModoRegistro((v) => !v)} className="hover:text-slate-700">
+                {modoRegistro ? '¿Ya tienes cuenta? Inicia sesión' : 'Crear una cuenta'}
+              </button>
+              <button type="button" onClick={handleReset} className="hover:text-slate-700">
+                ¿Olvidaste tu contraseña?
+              </button>
+            </div>
+          </form>
+
+          <div className="mt-6 flex items-center gap-3 text-xs text-slate-400">
+            <span className="h-px flex-1 bg-slate-200" /> o <span className="h-px flex-1 bg-slate-200" />
+          </div>
+
+          <div className="mt-6 space-y-6">
             <button
               onClick={handleLogin}
               disabled={isLoggingIn || loading}

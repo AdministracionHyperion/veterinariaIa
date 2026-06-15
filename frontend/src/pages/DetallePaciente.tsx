@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { usePacientes } from '../hooks/usePacientes';
 import { useConsultas } from '../hooks/useConsultas';
+import { VacunasPanel } from '../features/vacunas/VacunasPanel';
 import type { Paciente, Consulta } from '../types';
 import {
   LineChart,
@@ -196,6 +197,12 @@ const DetallePaciente: React.FC = () => {
           Nueva Consulta
         </Link>
       </div>
+
+      {id && (
+        <div className="mb-8">
+          <VacunasPanel pacienteId={id} />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left Side: Medical card & Owner card */}

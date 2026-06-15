@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { LogOut, User, Menu, X, PlusCircle, LayoutDashboard, Users, Calendar, Activity } from 'lucide-react';
+import { useMe } from '../features/tenant/hooks';
+import NotificationBell from './NotificationBell';
+import { LogOut, User, Menu, X, PlusCircle, LayoutDashboard, Users, Calendar, Activity, Building2, ShieldCheck } from 'lucide-react';
 
 const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
+  const { data: me } = useMe();
+  const rol = me?.rol ?? null;
   const navigate = useNavigate();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
@@ -88,6 +92,24 @@ const Navbar: React.FC = () => {
                   <PlusCircle className="h-4 w-4" />
                   Nuevo Paciente
                 </Link>
+                {(rol === 'admin' || rol === 'superadmin') && (
+                  <Link
+                    to="/entidad"
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${isActive('/entidad') ? 'bg-[#0F6E56]/10 text-[#0F6E56]' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
+                  >
+                    <Building2 className="h-4 w-4" />
+                    Entidad
+                  </Link>
+                )}
+                {rol === 'superadmin' && (
+                  <Link
+                    to="/admin"
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${isActive('/admin') ? 'bg-[#0F6E56]/10 text-[#0F6E56]' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    Super Admin
+                  </Link>
+                )}
               </div>
             )}
           </div>
@@ -96,6 +118,7 @@ const Navbar: React.FC = () => {
           <div className="hidden md:flex items-center gap-4">
             {user ? (
               <div className="flex items-center gap-3 pl-4 border-l border-slate-200">
+                <NotificationBell />
                 <div className="flex items-center gap-2 cursor-pointer group" onClick={() => navigate('/perfil')}>
                   {user.foto ? (
                     <img

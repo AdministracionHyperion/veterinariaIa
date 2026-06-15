@@ -1,0 +1,91 @@
+import React, { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMe } from '../features/tenant/hooks';
+import { crearInvitacion, listarMiembros, setBloqueoMiembro } from '../features/tenant/api';
+import { MetricsPanel } from '../features/metricas/MetricsPanel';
+import { Card, Button } from '../components/ui/Primitives';
+import { getErrorMessage } from '../lib/errors';
+
+// Dashboard Admin Entidad: invitar veterinarios (enlace 48h), gestionar miembros y ver
+// metricas/consumo de la entidad (PDF 03 ADMIN ENTIDAD).
+const AdminEntidad: React.FC = () => {
+  const { data: me } = useMe();
+  const orgId = me?.orgId ?? '';
+  const qc = useQueryClient();
+  const [email, setEmail] = useState('');
+  const [enlace, setEnlace] = useState('');
+  const [error, setError] = useState('');
+
+  const miembros = useQuery({
+    queryKey: ['miembros', orgId],
+    queryFn: () => listarMiembros(orgId),
+    enabled: !!orgId,
+  });
+
+  const invitar = useMutation({
+    mutationFn: () => crearInvitacion(orgId, email, 'vet'),
+    onSuccess: (res) => {
+      setEnlace(`${window.location.origin}/invitacion?token=${res.token}`);
+      setEmail('');
+      setError('');
+    },
+    onError: (e) => setError(getErrorMessage(e, 'No se pudo crear la invitacion.')),
+  });
+
+  const bloqueo = useMutation({
+    mutationFn: (v: { uid: string; bloqueado: boolean }) => setBloqueoMiembro(orgId, v.uid, v.bloqueado),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['miembros', orgId] }),
+  });
+
+  return (
+    <div style={{ display: 'grid', gap: 20, maxWidth: 900, margin: '0 auto' }}>
+      <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text)' }}>Panel de la entidad</h1>
+      <MetricsPanel rol={me?.rol} />
+
+      <Card>
+        <h2 style={{ fontWeight: 700, marginBottom: 12 }}>Invitar veterinario</h2>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input
+            type="email"
+            aria-label="Email del veterinario"
+            placeholder="veterinario@clinica.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            style={{ flex: 1, minWidth: 240, padding: 8, border: '1px solid var(--border)', borderRadius: 8 }}
+          />
+          <Button onClick={() => invitar.mutate()} disabled={!email || invitar.isPending}>
+            Generar invitacion (48h)
+          </Button>
+        </div>
+        {error && <p role="alert" style={{ color: 'var(--danger)', marginTop: 8 }}>{error}</p>}
+        {enlace && (
+          <div style={{ marginTop: 12 }}>
+            <p style={{ fontSize: 13, color: 'var(--muted)' }}>Comparte este enlace (valido 48h):</p>
+            <code style={{ wordBreak: 'break-all', fontSize: 12 }}>{enlace}</code>
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <h2 style={{ fontWeight: 700, marginBottom: 12 }}>Miembros</h2>
+        {miembros.isLoading && <p style={{ color: 'var(--muted)' }}>Cargando...</p>}
+        {(miembros.data ?? []).length === 0 && !miembros.isLoading && (
+          <p style={{ color: 'var(--muted)' }}>Aun no hay miembros.</p>
+        )}
+        <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+          {(miembros.data ?? []).map((m) => (
+            <li key={m.uid} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <span>{m.uid} · <strong>{m.rol}</strong> {m.bloqueado && '(bloqueado)'}</span>
+              <Button variant="ghost" onClick={() => bloqueo.mutate({ uid: m.uid, bloqueado: !m.bloqueado })}>
+                {m.bloqueado ? 'Desbloquear' : 'Bloquear'}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
+  );
+};
+
+export default AdminEntidad;
+export { AdminEntidad };

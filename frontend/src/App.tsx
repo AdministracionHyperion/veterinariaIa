@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './hooks/useAuth';
 import ProtectedRoute from './components/ProtectedRoute';
+import RoleRoute from './components/RoleRoute';
 import Layout from './components/Layout';
 
 // Cliente de TanStack Query: cache de estado-servidor para la app (reintentos suaves,
@@ -23,6 +24,10 @@ import Perfil from './pages/Perfil';
 import Agenda from './pages/Agenda';
 import Brigadas from './pages/Brigadas';
 import ComoFunciona from './pages/ComoFunciona';
+import Invitacion from './pages/Invitacion';
+import AdminEntidad from './pages/AdminEntidad';
+import SuperAdmin from './pages/SuperAdmin';
+import Suscripcion from './pages/Suscripcion';
 
 function App() {
   return (
@@ -46,6 +51,15 @@ function App() {
               <Route path="/agenda" element={<Agenda />} />
               <Route path="/brigadas" element={<Brigadas />} />
               <Route path="/como-funciona" element={<ComoFunciona />} />
+              <Route path="/invitacion" element={<Invitacion />} />
+              <Route path="/suscripcion" element={<Suscripcion />} />
+              {/* Dashboards por rol (guard jerarquico) */}
+              <Route element={<RoleRoute min="admin" />}>
+                <Route path="/entidad" element={<AdminEntidad />} />
+              </Route>
+              <Route element={<RoleRoute min="superadmin" />}>
+                <Route path="/admin" element={<SuperAdmin />} />
+              </Route>
             </Route>
           </Route>
           </Routes>
