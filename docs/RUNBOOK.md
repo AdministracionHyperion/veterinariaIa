@@ -112,6 +112,27 @@ cd api ; npm run e2e:runtime-smoke
 cd frontend ; npx playwright test e2e/ia-mock-local.spec.ts
 ```
 
+### WhatsApp con PDF server-side en local
+
+Sin enviar mensajes reales: el botón **Enviar WhatsApp** abre `wa.me` con texto prefilled.
+
+Requisitos:
+
+- Consulta **aprobada** + `VITE_USE_API_DOCS=true`
+- Propietario con `telefono` o `whatsapp` (si falta, alerta amigable; no pantalla blanca)
+- Código de país por defecto `57` si el número no trae `+` ni `codigoPais`
+
+Flujo:
+
+1. `POST /v1/consultas/:id/pdf` → URL proxy `/pdf/download` (emulador)
+2. Mensaje incluye nombre propietario, paciente y link PDF
+3. `window.open` → `https://wa.me/57XXXXXXXXXX?text=...`
+
+```powershell
+cd frontend ; npm run test:run -- sharing.test.ts
+cd frontend ; npx playwright test e2e/ia-mock-local.spec.ts
+```
+
 ---
 
 ## TL;DR legacy (puerto API 8080)

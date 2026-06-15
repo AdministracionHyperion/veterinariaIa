@@ -32,6 +32,7 @@
 | IA mock | `e2e-runtime-smoke`, Playwright |
 | PDF server-side | `POST /pdf` + `GET /pdf/download` |
 | Email mock | `EMAIL_MOCK=true`, `POST /email`, Playwright botón email |
+| WhatsApp + PDF | `sharing.test.ts`, Playwright popup WhatsApp |
 
 ## Email mock
 
@@ -40,13 +41,20 @@
 - Sin SendGrid/SMTP; log con destinatario/paciente/pdf (ruta resumida)
 - UI: consulta aprobada + `propietario.email` + `VITE_USE_API_DOCS=true`
 
+## WhatsApp local
+
+- Botón **Enviar WhatsApp** → `wa.me` (redirect a `api.whatsapp.com` en desktop)
+- PDF vía `POST /pdf`; mensaje incluye URL `/pdf/download`
+- País default `57`; sin teléfono → alerta (no crash)
+- Commit base: `chore: stabilize local VetIA e2e mock flows` (`4b81fe8`)
+
 ## Higiene patch
 
 `.gitignore` cubre `.env*`, logs Firebase, `test-results/`, `e2e-screenshots/`.
 
 ## Siguiente paso
 
-Probar WhatsApp con PDF server-side en emulador o integración real de email con secrets en entorno de staging (fuera de este repo local).
+Commit opcional con tests/docs WhatsApp (R48) o integración real email/WhatsApp en staging.
 
 ---
 

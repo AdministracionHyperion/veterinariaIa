@@ -107,5 +107,28 @@ test.describe('E2E local IA mock', () => {
     expect(emailBody.success).toBe(true);
 
     await page.screenshot({ path: 'e2e-screenshots/04-email-mock.png', fullPage: true });
+
+    // 10) WhatsApp con PDF server-side (wa.me + URL /pdf/download en el mensaje)
+    const waPdfPromise = page.waitForResponse(
+      (r) => r.url().includes('/v1/consultas/') && r.url().endsWith('/pdf') && r.request().method() === 'POST',
+      { timeout: 30_000 },
+    );
+    const waPopupPromise = page.waitForEvent('popup', { timeout: 15_000 });
+    await page.getByRole('button', { name: /Enviar WhatsApp/i }).click();
+    const waPdfApi = await waPdfPromise;
+    expect(waPdfApi.ok()).toBeTruthy();
+    const { url: waPdfUrl } = (await waPdfApi.json()) as { url: string };
+    expect(waPdfUrl).toContain('/pdf/download');
+
+    const waPopup = await waPopupPromise;
+    expect(waPopup.url()).toMatch(/whatsapp\.com|wa\.me/);
+    expect(waPopup.url()).toContain('573001234567');
+    const waText = new URL(waPopup.url()).searchParams.get('text') ?? '';
+    expect(waText).toContain('Max E2E');
+    expect(waText).toContain('Dueño E2E');
+    expect(waText).toContain('/pdf/download');
+    await waPopup.close();
+
+    await page.screenshot({ path: 'e2e-screenshots/05-whatsapp-pdf.png', fullPage: true });
   });
 });

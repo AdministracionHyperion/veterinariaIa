@@ -59,4 +59,11 @@ describe('construirUrlWhatsApp', () => {
     expect(url.startsWith('https://wa.me/573001234567?text=')).toBe(true);
     expect(decodeURIComponent(url)).toContain('Firulais');
   });
+
+  it('incluye URL de PDF server-side (proxy /pdf/download) en el mensaje', () => {
+    const apiPdfUrl = 'http://127.0.0.1:8081/v1/consultas/abc123/pdf/download';
+    const url = construirUrlWhatsApp({ paciente, consulta, urlPdf: apiPdfUrl });
+    expect(decodeURIComponent(url)).toContain(apiPdfUrl);
+    expect(decodeURIComponent(url)).toContain('Ana');
+  });
 });

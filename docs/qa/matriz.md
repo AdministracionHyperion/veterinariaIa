@@ -53,6 +53,7 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R45 | Flujo local IA mock (emuladores): login → paciente → consulta → transcribir/SOAP → aprobar → PDF | E6/E8 | `frontend/e2e/ia-mock-local.spec.ts` + `api/scripts/e2e-runtime-smoke.ts` | OK |
 | R46 | PDF server-side local (`VITE_USE_API_DOCS=true`, Storage emulator + signed URL dev) | E8 | `e2e/ia-mock-local.spec.ts` (POST `/pdf`) + `e2e-runtime-smoke.ts` | OK |
 | R47 | Email mock local (`EMAIL_MOCK=true`, sin SendGrid/SMTP) | E9 | `email.service.spec.ts` + `e2e-runtime-smoke.ts` + Playwright email | OK |
+| R48 | WhatsApp local + PDF server-side (`VITE_USE_API_DOCS`, wa.me con `/pdf/download`) | E10 | `sharing.test.ts` + Playwright WhatsApp | OK |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.
