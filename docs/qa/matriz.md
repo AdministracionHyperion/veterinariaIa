@@ -37,6 +37,19 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R29 | Visibilidad de módulos por rol (matriz §3.3) en navegación y guards | E11 | `frontend rbac.test.tsx` | OK |
 | R30 | PWA instalable + offline shell + background sync de audio | E12 | `vite-plugin-pwa` build + SW | OK (parcial) |
 | R31 | Cero claves de IA en el bundle del cliente | E6/E14 | `frontend noClientAiKeys.test.ts` | OK |
+| R32 | IA bloqueada al 100% de consumo antes de generar | F2.1 | `consultas.service.spec.ts (prepararProcesamiento)` | OK |
+| R33 | Auditoría de eventos críticos (paciente, SOAP, aprobar, enmienda, plan/suscripción, bloqueos) | F2.2-2.4 | `pacientes/consultas/plataforma specs` | OK |
+| R34 | Notificación al cruzar 80% / 100% de consumo (al vet y admins) | F2.5 | `consultas.service.spec.ts` | OK |
+| R35 | Pago Wompi confirmado activa suscripción y notifica | F2.6 | `wompi.service.spec.ts` | OK |
+| R36 | Estados suscripción incluyen bloqueado_fin_trial y desactivado | F2.9 | `suscripcion.state.spec.ts` | OK |
+| R37 | Extender trial mueve trialHasta y reactiva trial | F2.10 | `suscripciones.service.spec.ts` | OK |
+| R38 | Export PDF de historial completo (solo aprobadas) + logo entidad | F2.11/2.12 | `pdf.service.spec.ts` | OK |
+| R39 | Invitación 48h: válida activa, expirada/firma inválida rechazada, respeta asientos | F2.13 | `invitaciones.service.spec.ts` | OK |
+| R40 | Auth email+password + Google + recuperación + verificación | F3.14 | `Login.tsx` + Playwright `smoke.spec.ts` | OK |
+| R41 | Agenda Día/Semana/Mes via /v1; cancelada permanece | F3.9 | `citas/agenda.test.ts` + `citas.service.spec.ts` | OK |
+| R42 | Contratos /v1 (SOAP/metricas/consumo/paciente) validados | F4.1 | `shared/contracts.test.ts` | OK |
+| R43 | Background-sync de audio offline (cola + reintento) | F3.18 | `lib/offlineAudioQueue.test.ts` | OK |
+| R44 | Prueba funcional REAL con tokens (Gemini+OpenAI OK; Claude fallback) | F1 | `scripts/probe-ia.ts` (ejecutado) | OK |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

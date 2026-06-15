@@ -5,6 +5,32 @@ líos típicos. Los comandos son para **Windows / PowerShell** (usá `;` para en
 
 > Pre-requisitos: Node 20, `firebase-tools` global (`npm i -g firebase-tools`), y opcional `gcloud`
 > para deploy. Proyecto Firebase por defecto: `vetia-dd652` (en `.firebaserc`).
+> Los emuladores de Firestore/Auth/Storage requieren **Java (JDK 11+)**.
+
+---
+
+## Prueba funcional REAL de IA (con tokens, sin emulador)
+
+Verifica que las claves de los proveedores sirven de verdad (llamadas reales):
+
+```powershell
+cd api ; copy .env.example .env   # y pega tus claves ANTHROPIC/OPENAI/GEMINI
+npx ts-node scripts/probe-ia.ts
+```
+Salida esperada por proveedor: `OK` / `CLAVE_INVALIDA` / `HTTP_xxx`. Resultado verificado
+(2026-06): **Gemini OK**, **OpenAI STT OK**, **Anthropic = clave válida pero cuenta sin saldo**
+(`credit balance too low`) → el pipeline SOAP cae automáticamente al fallback (Gemini). Para usar
+Claude como primario, cargar crédito en Anthropic y poner `LLM_PROVIDER=anthropic`.
+
+Smoke de la API (sin emulador; health es público):
+
+```powershell
+cd api ; npm run build ; node dist/main.js     # escucha en :8080
+# en otra terminal:
+Invoke-WebRequest http://localhost:8080/v1/health   # 200 {"status":"ok",...}
+```
+
+Integración IA real (opcional, gasta tokens): `cd api ; $env:RUN_LIVE_IA="1"; npm run test:integration`.
 
 ---
 
