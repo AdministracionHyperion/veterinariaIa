@@ -1,3 +1,5 @@
+import { apiClient } from '../../lib/apiClient';
+import { getFeatureFlags } from '../../lib/featureFlags';
 import {
   collection,
   query,
@@ -16,17 +18,32 @@ import type { Brigada } from '../../types';
 const mapBrigada = (id: string, data: Record<string, unknown>): Brigada =>
   ({ id, ...data, creadoEn: toDate(data.creadoEn) }) as Brigada;
 
+const mapBrigadaApi = (data: Brigada): Brigada =>
+  ({ ...data, creadoEn: data.creadoEn ? toDate(data.creadoEn) : new Date() }) as Brigada;
+
 export const listarBrigadas = async (uid: string): Promise<Brigada[]> => {
+  if (getFeatureFlags().useApiCRUD) {
+    const res = await apiClient.get<Brigada[]>('/v1/brigadas');
+    const list = (res.data ?? []).map((b) => mapBrigadaApi(b));
+    list.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+    return list;
+  }
   const q = query(collection(db, 'brigadas'), where('veterinarioIds', 'array-contains', uid));
   const snap = await getDocs(q);
   const list = snap.docs.map((d) => mapBrigada(d.id, d.data()));
-  // ordenamos por fecha desc en cliente (la query no puede ordenar + array-contains
-  // sin indice compuesto). Aceptable: una brigada por vet no son miles.
   list.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
   return list;
 };
 
 export const obtenerBrigada = async (id: string, uid: string): Promise<Brigada | null> => {
+  if (getFeatureFlags().useApiCRUD) {
+    try {
+      const res = await apiClient.get<Brigada>(`/v1/brigadas/${id}`);
+      return mapBrigadaApi(res.data);
+    } catch {
+      return null;
+    }
+  }
   const snap = await getDoc(doc(db, 'brigadas', id));
   if (!snap.exists()) return null;
   const data = snap.data();
@@ -39,8 +56,17 @@ export const obtenerBrigada = async (id: string, uid: string): Promise<Brigada |
 
 export const crearBrigada = async (
   uid: string,
-  nuevaBrigada: Omit<Brigada, 'creadoEn'>
+  nuevaBrigada: Omit<Brigada, 'creadoEn'>,
 ): Promise<Brigada> => {
+  if (getFeatureFlags().useApiCRUD) {
+    const vIds = nuevaBrigada.veterinarioIds || [];
+    if (!vIds.includes(uid)) vIds.push(uid);
+    const res = await apiClient.post<Brigada>('/v1/brigadas', {
+      ...nuevaBrigada,
+      veterinarioIds: vIds,
+    });
+    return mapBrigadaApi(res.data);
+  }
   const vIds = nuevaBrigada.veterinarioIds || [];
   if (!vIds.includes(uid)) vIds.push(uid);
   const brigadaDoc: Omit<Brigada, 'id'> = {
@@ -54,7 +80,12 @@ export const crearBrigada = async (
 
 export const actualizarBrigadaDoc = async (
   id: string,
-  campos: Partial<Brigada>
+  campos: Partial<Brigada>,
 ): Promise<void> => {
+  if (getFeatureFlags().useApiCRUD) {
+    const { id: _id, creadoEn: _c, ...payload } = campos;
+    await apiClient.patch(`/v1/brigadas/${id}`, payload);
+    return;
+  }
   await updateDoc(doc(db, 'brigadas', id), campos);
 };

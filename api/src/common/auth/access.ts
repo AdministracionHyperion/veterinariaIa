@@ -31,6 +31,28 @@ export function assertAcceso(
   }
 }
 
+// Brigadas: tenant por orgId; legacy por veterinarioIds[].
+export function puedeAccederBrigada(
+  user: AuthUser,
+  doc: { orgId?: string; veterinarioIds?: string[] },
+): boolean {
+  if (esSuperadmin(user)) return true;
+  if (user.orgId && doc.orgId) {
+    return user.orgId === doc.orgId;
+  }
+  const vIds = Array.isArray(doc.veterinarioIds) ? doc.veterinarioIds : [];
+  return vIds.includes(user.uid);
+}
+
+export function assertAccesoBrigada(
+  user: AuthUser,
+  doc: { orgId?: string; veterinarioIds?: string[] },
+): void {
+  if (!puedeAccederBrigada(user, doc)) {
+    throw new ForbiddenException('No tienes acceso a este recurso (otro tenant/dueño).');
+  }
+}
+
 // Clave de particion para contadores/recursos: preferimos orgId; si no hay, usamos
 // el vet como tenant implicito para no caer todos en el mismo doc global.
 export function particionTenant(user: AuthUser, doc?: { orgId?: string; veterinarioId?: string }): string {

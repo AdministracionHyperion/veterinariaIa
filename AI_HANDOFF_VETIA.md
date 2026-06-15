@@ -39,7 +39,7 @@ CRUD consultas con `VITE_USE_API_CRUD=true`: POST/GET/PATCH/DELETE `/v1/consulta
 
 Dashboard y Pacientes consumen citas vía `listarCitas()` (`/v1/citas`); sin lecturas Firestore directas en esas pantallas.
 
-Con `VITE_USE_API_CRUD=true`, perfil veterinario y contexto auth vía `GET/PATCH /v1/me` (Perfil, DetalleConsulta PDF/WhatsApp, bootstrap sin `setDoc` cliente). Legacy Firestore en rama flag off.
+Con `VITE_USE_API_CRUD=true`, perfil veterinario y contexto auth vía `GET/PATCH /v1/me` (Perfil, DetalleConsulta PDF/WhatsApp, bootstrap sin `setDoc` cliente). Brigadas vía `GET/POST/PATCH /v1/brigadas`. Legacy Firestore en rama flag off.
 
 ## Validaciones verdes
 
@@ -49,10 +49,11 @@ Con `VITE_USE_API_CRUD=true`, perfil veterinario y contexto auth vía `GET/PATCH
 | PDF server-side | `POST /pdf` + `GET /pdf/download` (emulador) o signed URL Storage (prod) |
 | Email mock | `EMAIL_MOCK=true`, `POST /email`, Playwright botón email |
 | WhatsApp + PDF | `sharing.test.ts`, Playwright popup WhatsApp |
-| API unit | `npm run test:unit` — 163/163 |
+| API unit | `npm run test:unit` — 172/172 |
 | API integration consultas | `consultas.integration.spec.ts` — **12/12** (requiere emuladores; ver abajo) |
 | API integration me | `me.integration.spec.ts` — **3/3** (GET/PATCH perfil, rechazo orgId/rol) |
-| Frontend unit | `npm run test:run` — 115/115 |
+| API integration brigadas | `brigadas.integration.spec.ts` — **4/4** (CRUD tenant, cross-tenant 403) |
+| Frontend unit | `npm run test:run` — 121/121 |
 
 ## Integration consultas (emuladores)
 
@@ -67,6 +68,7 @@ $env:STORAGE_EMULATOR_HOST="http://127.0.0.1:9199"
 $env:GCLOUD_PROJECT="vetia-dd652"
 npm run test:integration -- consultas.integration
 npm run test:integration -- me.integration
+npm run test:integration -- brigadas.integration
 ```
 
 Sin `FIRESTORE_EMULATOR_HOST` + `FIREBASE_AUTH_EMULATOR_HOST` el spec queda **skipped** (`describe.skip`).
@@ -92,8 +94,8 @@ Cubre POST/PATCH/DELETE/aprobar incl. DELETE tenant OK, cross-tenant 403, 404, a
 
 ## Siguiente paso
 
-Brigadas (100% Firestore). Whitelist `configuracion/acceso` sigue en cliente (fail-closed UX).
+Whitelist `configuracion/acceso` sigue en cliente (fail-closed UX). `lib/orgContext.ts` sin cablear.
 
 ---
 
-_Última actualización: 2026-06-15 (P1 perfil/vet context vía GET/PATCH /v1/me)_
+_Última actualización: 2026-06-15 (P2 brigadas tenant vía /v1/brigadas)_

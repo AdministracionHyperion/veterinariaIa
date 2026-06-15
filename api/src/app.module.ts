@@ -12,6 +12,7 @@ import { StorageModule } from './modules/storage/storage.module';
 import { PacientesModule } from './modules/pacientes/pacientes.module';
 import { CitasModule } from './modules/citas/citas.module';
 import { VacunasModule } from './modules/vacunas/vacunas.module';
+import { BrigadasModule } from './modules/brigadas/brigadas.module';
 import { SaasModule } from './modules/saas/saas.module';
 import { PlataformaModule } from './modules/plataforma/plataforma.module';
 
@@ -27,6 +28,7 @@ import { PlataformaModule } from './modules/plataforma/plataforma.module';
     PacientesModule,
     CitasModule,
     VacunasModule,
+    BrigadasModule,
     SaasModule,
     PlataformaModule,
   ],

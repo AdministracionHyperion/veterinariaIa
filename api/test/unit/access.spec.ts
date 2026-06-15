@@ -1,5 +1,7 @@
 import {
   puedeAccederDoc,
+  puedeAccederBrigada,
+  assertAccesoBrigada,
   particionTenant,
   assertAcceso,
   esSuperadmin,
@@ -59,5 +61,15 @@ describe('access (aislamiento tenant)', () => {
 
   it('particionTenant usa orgId del doc si el user no tiene', () => {
     expect(particionTenant(legacy, { orgId: 'orgX' })).toBe('orgX');
+  });
+
+  it('brigadas: mismo orgId permite; otro tenant niega', () => {
+    expect(puedeAccederBrigada(conOrg, { orgId: 'orgA', veterinarioIds: ['u2'] })).toBe(true);
+    expect(puedeAccederBrigada(conOrg, { orgId: 'orgB', veterinarioIds: ['u1'] })).toBe(false);
+  });
+
+  it('brigadas legacy: veterinarioIds incluye uid', () => {
+    expect(puedeAccederBrigada(legacy, { veterinarioIds: ['u1', 'u2'] })).toBe(true);
+    expect(() => assertAccesoBrigada(legacy, { veterinarioIds: ['u9'] })).toThrow(ForbiddenException);
   });
 });

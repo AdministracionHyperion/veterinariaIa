@@ -1,0 +1,98 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import * as admin from 'firebase-admin';
+import { FirebaseService } from '../../common/firebase/firebase.service';
+import { COLLECTIONS } from '../../common/firebase/collections';
+import { BrigadaDoc, EstadoBrigada, UbicacionBrigada } from './brigada.types';
+
+@Injectable()
+export class BrigadasRepository {
+  constructor(private readonly firebase: FirebaseService) {}
+
+  private get col(): admin.firestore.CollectionReference {
+    return this.firebase.firestore.collection(COLLECTIONS.brigadas);
+  }
+
+  ref(id: string): admin.firestore.DocumentReference {
+    return this.col.doc(id);
+  }
+
+  async getById(id: string): Promise<BrigadaDoc> {
+    const snap = await this.ref(id).get();
+    if (!snap.exists) throw new NotFoundException(`Brigada ${id} no existe.`);
+    return this.fromSnap(snap);
+  }
+
+  async crear(data: Omit<BrigadaDoc, 'id' | 'creadoEn' | 'actualizadoEn'>): Promise<BrigadaDoc> {
+    const ref = this.col.doc();
+    const payload = {
+      ...data,
+      creadoEn: admin.firestore.FieldValue.serverTimestamp(),
+      actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
+    };
+    await ref.set(payload);
+    const snap = await ref.get();
+    return this.fromSnap(snap);
+  }
+
+  async mergeRaw(id: string, data: Record<string, unknown>): Promise<void> {
+    await this.ref(id).set(
+      {
+        ...data,
+        actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+  }
+
+  async listar(tenant: { orgId?: string; uid?: string }): Promise<BrigadaDoc[]> {
+    let q: admin.firestore.Query = this.col;
+    if (tenant.orgId) {
+      q = q.where('orgId', '==', tenant.orgId);
+    } else if (tenant.uid) {
+      q = q.where('veterinarioIds', 'array-contains', tenant.uid);
+    }
+    const snap = await q.get();
+    const list = snap.docs.map((d) => this.fromSnap(d));
+    list.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+    return list;
+  }
+
+  fromSnap(
+    snap: admin.firestore.DocumentSnapshot | admin.firestore.QueryDocumentSnapshot,
+  ): BrigadaDoc {
+    const d = (snap.data() ?? {}) as Record<string, unknown>;
+    const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+    const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
+    const ubicRaw = (d.ubicacion ?? {}) as Record<string, unknown>;
+    const ubicacion: UbicacionBrigada = {
+      direccion: str(ubicRaw.direccion) ?? '',
+      ciudad: str(ubicRaw.ciudad) ?? '',
+      lat: num(ubicRaw.lat),
+      lng: num(ubicRaw.lng),
+    };
+    const vIds = Array.isArray(d.veterinarioIds)
+      ? d.veterinarioIds.filter((x): x is string => typeof x === 'string')
+      : [];
+    const estado = str(d.estado) as EstadoBrigada | undefined;
+    return {
+      id: snap.id,
+      nombre: str(d.nombre) ?? '',
+      fecha: str(d.fecha) ?? '',
+      ubicacion,
+      veterinarioIds: vIds,
+      orgId: str(d.orgId),
+      entidadId: str(d.entidadId),
+      estado: estado ?? 'planificada',
+      totalConsultas: num(d.totalConsultas),
+      creadoEn: this.tsToIso(d.creadoEn),
+      actualizadoEn: this.tsToIso(d.actualizadoEn),
+    };
+  }
+
+  private tsToIso(v: unknown): string | undefined {
+    if (v && typeof v === 'object' && 'toDate' in v && typeof v.toDate === 'function') {
+      return (v as admin.firestore.Timestamp).toDate().toISOString();
+    }
+    return typeof v === 'string' ? v : undefined;
+  }
+}
