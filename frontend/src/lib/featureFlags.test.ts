@@ -9,6 +9,7 @@ describe('getFeatureFlags', () => {
       useApiHC: false,
       useApiIA: false,
       useApiDocs: false,
+      useApiCRUD: false,
     });
   });
 

@@ -18,15 +18,19 @@ export interface FeatureFlags {
   useApiIA: boolean;
   /** Generacion/envio de documentos (PDF, email) via API */
   useApiDocs: boolean;
+  /** CRUD (pacientes, citas, vacunas) via API /v1 en vez de Firestore directo */
+  useApiCRUD: boolean;
 }
 
 export const getFeatureFlags = (): FeatureFlags => ({
   useApiHC: parseBool(import.meta.env.VITE_USE_API_HC),
   useApiIA: parseBool(import.meta.env.VITE_USE_API_IA),
   useApiDocs: parseBool(import.meta.env.VITE_USE_API_DOCS),
+  useApiCRUD: parseBool(import.meta.env.VITE_USE_API_CRUD),
 });
 
 // Helpers puntuales por si en algun lado solo interesa un flag.
 export const useApiHC = (): boolean => getFeatureFlags().useApiHC;
 export const useApiIA = (): boolean => getFeatureFlags().useApiIA;
 export const useApiDocs = (): boolean => getFeatureFlags().useApiDocs;
+export const useApiCRUD = (): boolean => getFeatureFlags().useApiCRUD;

@@ -1,7 +1,16 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './hooks/useAuth';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
+
+// Cliente de TanStack Query: cache de estado-servidor para la app (reintentos suaves,
+// staleTime razonable). El estado UI ligero se maneja con hooks/Zustand donde haga falta.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: 1, staleTime: 30_000, refetchOnWindowFocus: false },
+  },
+});
 
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -16,9 +25,10 @@ import Brigadas from './pages/Brigadas';
 
 function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <Routes>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AuthProvider>
+          <Routes>
           {/* Public Routes */}
           <Route path="/login" element={<Login />} />
 
@@ -36,9 +46,10 @@ function App() {
               <Route path="/brigadas" element={<Brigadas />} />
             </Route>
           </Route>
-        </Routes>
-      </AuthProvider>
-    </BrowserRouter>
+          </Routes>
+        </AuthProvider>
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }
 
