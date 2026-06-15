@@ -20,6 +20,8 @@ export class PacientesService {
     const tenant = particionTenant(user);
     const doc: Omit<PacienteDoc, 'id' | 'codigo'> = {
       ...dto,
+      // ValidationPipe instancia PropietarioDto; Firestore exige POJO plano.
+      propietario: dto.propietario ? { ...dto.propietario } : undefined,
       orgId: user.orgId,
       veterinarioId: user.uid,
     };
