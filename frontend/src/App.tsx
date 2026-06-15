@@ -22,6 +22,7 @@ import DetalleConsulta from './pages/DetalleConsulta';
 import Perfil from './pages/Perfil';
 import Agenda from './pages/Agenda';
 import Brigadas from './pages/Brigadas';
+import ComoFunciona from './pages/ComoFunciona';
 
 function App() {
   return (
@@ -44,6 +45,7 @@ function App() {
               <Route path="/perfil" element={<Perfil />} />
               <Route path="/agenda" element={<Agenda />} />
               <Route path="/brigadas" element={<Brigadas />} />
+              <Route path="/como-funciona" element={<ComoFunciona />} />
             </Route>
           </Route>
           </Routes>
