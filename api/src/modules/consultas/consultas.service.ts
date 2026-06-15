@@ -74,16 +74,23 @@ export class ConsultasService {
     const consulta = await this.consultas.getById(id);
     assertAcceso(user, consulta);
 
-    const estadoAnterior = consulta.estado;
+    if (dto.estado === 'aprobada') {
+      throw new BadRequestException(
+        'Use POST /v1/consultas/:id/aprobar para aprobar la consulta.',
+      );
+    }
+
+    if (consulta.estado === 'aprobada') {
+      throw new BadRequestException(
+        'Las consultas aprobadas son inmutables; use POST /v1/consultas/:id/enmienda para correcciones.',
+      );
+    }
+
     const payload = stripUndefinedFields({ ...dto }) as Record<string, unknown>;
     await this.consultas.mergeRaw(id, {
       ...payload,
       actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
     });
-
-    if (dto.estado === 'aprobada' && estadoAnterior !== 'aprobada') {
-      await this.propagarSignos(id, consulta.pacienteId);
-    }
 
     return this.obtener(id, user);
   }

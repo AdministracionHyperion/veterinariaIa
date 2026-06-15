@@ -169,6 +169,24 @@ describeIf('Consultas (integracion con emulador)', () => {
     expect(snap.data()?.actualizadoEn).toBeTruthy();
   });
 
+  it('PATCH /v1/consultas/:id rechaza estado aprobada', async () => {
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    const created = await request(app.getHttpServer())
+      .post('/v1/consultas')
+      .set('Authorization', `Bearer ${idToken}`)
+      .send({ pacienteId })
+      .expect(201);
+    const consultaId = created.body.id as string;
+
+    const res = await request(app.getHttpServer())
+      .patch(`/v1/consultas/${consultaId}`)
+      .set('Authorization', `Bearer ${idToken}`)
+      .send({ estado: 'aprobada' })
+      .expect(400);
+
+    expect(res.body.message).toContain('Use POST /v1/consultas/:id/aprobar');
+  });
+
   it('PATCH /v1/consultas/:id rechaza cross-tenant', async () => {
     const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
     const created = await request(app.getHttpServer())

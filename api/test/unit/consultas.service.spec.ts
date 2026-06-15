@@ -155,15 +155,22 @@ describe('ConsultasService.actualizar', () => {
     expect(res.motivo).toBe('tos');
   });
 
-  it('propaga peso/talla al paciente cuando estado pasa a aprobada', async () => {
-    const { svc, fs, repoState } = buildCrud();
+  it('rechaza estado aprobada: debe usar POST /aprobar', async () => {
+    const { svc, repo, repoState } = buildCrud();
     repoState.id = 'c-new';
-    fs.store.set('consultas/c-new', {
-      signosVitales: { peso: 12, talla: 30 },
-      pacienteId: 'p1',
-    });
-    await svc.actualizar('c-new', { estado: 'aprobada' }, user);
-    expect(fs.store.get('pacientes/p1')).toMatchObject({ ultimoPeso: 12, ultimaTalla: 30 });
+    await expect(svc.actualizar('c-new', { estado: 'aprobada' }, user)).rejects.toThrow(
+      'Use POST /v1/consultas/:id/aprobar para aprobar la consulta.',
+    );
+    expect(repo.mergeRaw).not.toHaveBeenCalled();
+  });
+
+  it('rechaza PATCH sobre consulta ya aprobada', async () => {
+    const { svc, repoState } = buildCrud();
+    repoState.id = 'c-new';
+    repoState.estado = 'aprobada';
+    await expect(svc.actualizar('c-new', { motivo: 'x' }, user)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
   });
 
   it('rechaza consulta de otro tenant', async () => {

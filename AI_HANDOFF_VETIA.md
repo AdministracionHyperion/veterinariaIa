@@ -35,7 +35,7 @@ Requiere emuladores Auth/Firestore activos.
 
 Prerrequisitos: emuladores Firebase, API `:8081` (`IA_MOCK`, `EMAIL_MOCK`), seed E2E.
 
-CRUD consultas con `VITE_USE_API_CRUD=true`: POST/GET/PATCH `/v1/consultas`; aprobación final vía `POST /v1/consultas/:id/aprobar` (consumo + auditoría + peso/talla).
+CRUD consultas con `VITE_USE_API_CRUD=true`: POST/GET/PATCH `/v1/consultas`; aprobación **solo** vía `POST /v1/consultas/:id/aprobar` (consumo + auditoría + peso/talla). PATCH rechaza `estado: 'aprobada'` (400) y consultas ya aprobadas son inmutables (enmienda vía `POST /enmienda`).
 
 ## Validaciones verdes
 
@@ -45,7 +45,7 @@ CRUD consultas con `VITE_USE_API_CRUD=true`: POST/GET/PATCH `/v1/consultas`; apr
 | PDF server-side | `POST /pdf` + `GET /pdf/download` (emulador) o signed URL Storage (prod) |
 | Email mock | `EMAIL_MOCK=true`, `POST /email`, Playwright botón email |
 | WhatsApp + PDF | `sharing.test.ts`, Playwright popup WhatsApp |
-| API unit | `npm run test:unit` — 155/155 (pdf.service: emulador vs signed URL) |
+| API unit | `npm run test:unit` — 159/159 |
 
 ## Email mock
 
@@ -67,8 +67,8 @@ CRUD consultas con `VITE_USE_API_CRUD=true`: POST/GET/PATCH `/v1/consultas`; apr
 
 ## Siguiente paso
 
-Migrar `actualizarConsultaDoc` a `PATCH /v1/consultas/:id` (strangler fig). Brigadas/perfil fuera de alcance.
+Brigadas/perfil tenant (fuera de alcance actual). Migrar legacy Firestore restante donde aplique.
 
 ---
 
-_Última actualización: 2026-06-15 (tenant CRUD E2E)_
+_Última actualización: 2026-06-15 (PATCH hardening aprobación consultas)_
