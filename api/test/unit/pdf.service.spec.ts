@@ -3,7 +3,7 @@ import { BadRequestException } from '@nestjs/common';
 // pdfkit arrastra fontkit (datos de fuentes) que jest no resuelve; lo mockeamos con un
 // PDFDocument minimo que emite 'end' con un buffer. Asi probamos la logica, no el render real.
 jest.mock('pdfkit', () => {
-  const { EventEmitter } = require('events');
+  const { EventEmitter } = jest.requireActual<typeof import('events')>('events');
   return class FakePDFDocument extends EventEmitter {
     fillColor() {
       return this;

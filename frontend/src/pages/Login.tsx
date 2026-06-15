@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { ShieldCheck, Loader2 } from 'lucide-react';
+import { getErrorMessage } from '../lib/errors';
+import { isFirebaseConfigured, missingFirebaseConfig } from '../lib/firebase';
 
 const Login: React.FC = () => {
   const { user, loginWithGoogle, loginWithEmail, registerWithEmail, resetPassword, loading, accessDeniedMessage } =
@@ -13,11 +15,18 @@ const Login: React.FC = () => {
   const [password, setPassword] = useState('');
   const [modoRegistro, setModoRegistro] = useState(false);
   const navigate = useNavigate();
+  const firebaseConfigMessage = isFirebaseConfigured
+    ? null
+    : `Configura ${missingFirebaseConfig.join(', ')} en frontend/.env.local para habilitar el acceso.`;
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setInfo(null);
+    if (!isFirebaseConfigured) {
+      setError(firebaseConfigMessage);
+      return;
+    }
     setIsLoggingIn(true);
     try {
       if (modoRegistro) {
@@ -37,6 +46,10 @@ const Login: React.FC = () => {
   const handleReset = async () => {
     setError(null);
     setInfo(null);
+    if (!isFirebaseConfigured) {
+      setError(firebaseConfigMessage);
+      return;
+    }
     if (!email) {
       setError('Escribe tu email para enviarte el enlace de recuperación.');
       return;
@@ -57,12 +70,17 @@ const Login: React.FC = () => {
   const handleLogin = async () => {
     setIsLoggingIn(true);
     setError(null);
+    if (!isFirebaseConfigured) {
+      setError(firebaseConfigMessage);
+      setIsLoggingIn(false);
+      return;
+    }
     try {
       await loginWithGoogle();
       navigate('/');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Login error:', err);
-      setError('Ocurrió un error al iniciar sesión con Google. Inténtalo de nuevo.');
+      setError(getErrorMessage(err, 'Ocurrió un error al iniciar sesión con Google. Inténtalo de nuevo.'));
     } finally {
       setIsLoggingIn(false);
     }
@@ -154,6 +172,15 @@ const Login: React.FC = () => {
             </div>
           )}
 
+          {firebaseConfigMessage && (
+            <div
+              role="alert"
+              className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 border border-amber-200"
+            >
+              <span className="font-bold">Configuración local pendiente:</span> {firebaseConfigMessage}
+            </div>
+          )}
+
           {error && (
             <div
               role="alert"
@@ -191,7 +218,7 @@ const Login: React.FC = () => {
             />
             <button
               type="submit"
-              disabled={isLoggingIn || loading}
+              disabled={isLoggingIn || loading || !isFirebaseConfigured}
               className="w-full rounded-xl bg-[#0F6E56] px-4 py-3 text-sm font-bold text-white hover:bg-[#0c5945] disabled:opacity-50"
             >
               {modoRegistro ? 'Crear cuenta' : 'Iniciar sesión'}
@@ -200,7 +227,7 @@ const Login: React.FC = () => {
               <button type="button" onClick={() => setModoRegistro((v) => !v)} className="hover:text-slate-700">
                 {modoRegistro ? '¿Ya tienes cuenta? Inicia sesión' : 'Crear una cuenta'}
               </button>
-              <button type="button" onClick={handleReset} className="hover:text-slate-700">
+              <button type="button" onClick={handleReset} disabled={!isFirebaseConfigured} className="hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
                 ¿Olvidaste tu contraseña?
               </button>
             </div>
@@ -213,7 +240,7 @@ const Login: React.FC = () => {
           <div className="mt-6 space-y-6">
             <button
               onClick={handleLogin}
-              disabled={isLoggingIn || loading}
+              disabled={isLoggingIn || loading || !isFirebaseConfigured}
               className="w-full flex items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm font-bold text-slate-700 shadow-sm hover:bg-slate-50 active:scale-[0.98] transition-all disabled:opacity-50"
             >
               {isLoggingIn ? (

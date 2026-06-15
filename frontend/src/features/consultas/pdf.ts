@@ -77,10 +77,51 @@ export interface HistoriaClinicaModel {
   };
 }
 
+const FECHA_COLOMBIA_TIME_ZONE = 'America/Bogota';
+
+const normalizeEsCoDateTime = (value: string): string =>
+  value.replace(/\b([ap])\. m\./g, '$1.\u00a0m.');
+
+const formatFechaEsCo = (date: Date): string =>
+  new Intl.DateTimeFormat('es-CO', { timeZone: FECHA_COLOMBIA_TIME_ZONE }).format(date);
+
+const formatFechaHoraEsCo = (date: Date): string =>
+  normalizeEsCoDateTime(
+    new Intl.DateTimeFormat('es-CO', {
+      timeZone: FECHA_COLOMBIA_TIME_ZONE,
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    }).format(date),
+  );
+
+const parseFechaNacimiento = (fechaNacimiento: string): Date | null => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(fechaNacimiento);
+  if (!match) {
+    const date = new Date(fechaNacimiento);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  const [, year, month, day] = match;
+  return new Date(Number(year), Number(month) - 1, Number(day));
+};
+
 const calcEdad = (fechaNacimiento?: string): string => {
   if (!fechaNacimiento) return 'N/A';
-  const anios = new Date().getFullYear() - new Date(fechaNacimiento).getFullYear();
-  return `${anios} años`;
+  const nacimiento = parseFechaNacimiento(fechaNacimiento);
+  if (!nacimiento) return 'N/A';
+
+  const hoy = new Date();
+  let anios = hoy.getFullYear() - nacimiento.getFullYear();
+  const yaCumplio =
+    hoy.getMonth() > nacimiento.getMonth() ||
+    (hoy.getMonth() === nacimiento.getMonth() && hoy.getDate() >= nacimiento.getDate());
+
+  if (!yaCumplio) anios -= 1;
+  return `${Math.max(anios, 0)} años`;
 };
 
 /**
@@ -107,7 +148,7 @@ export const buildHistoriaClinicaModel = (input: HistoriaClinicaPDFInput): Histo
       vetSede: vet.sede ? `Sede: ${vet.sede} - ${vet.ciudad || ''}` : 'Sede Principal',
       vetTel: `Tel: ${vet.telefono || vet.whatsapp || 'No registrado'}`,
       numeroHC: consulta.numeroHC || 'S/N',
-      fecha: new Date(consulta.fechaHora).toLocaleDateString('es-CO'),
+      fecha: formatFechaEsCo(new Date(consulta.fechaHora)),
     },
     paciente: {
       nombre: paciente.nombre,
@@ -122,7 +163,7 @@ export const buildHistoriaClinicaModel = (input: HistoriaClinicaPDFInput): Histo
       propietarioTelefono: paciente.propietario.telefono,
     },
     consulta: {
-      fechaHora: new Date(consulta.fechaHora).toLocaleString('es-CO'),
+      fechaHora: formatFechaHoraEsCo(new Date(consulta.fechaHora)),
       prioridad: PRIORIDAD_LABELS[consulta.prioridad || 'rutina'],
       motivo: consulta.motivo || 'No reportado',
     },
@@ -317,7 +358,7 @@ export const renderHistoriaClinicaPDF = (input: HistoriaClinicaPDFInput): jsPDF 
     pdf.setFontSize(7);
     pdf.setTextColor(140, 140, 140);
     pdf.text('Generado por VetIA - Software Clínico Veterinario', 14, 288);
-    pdf.text(`Impreso: ${new Date().toLocaleString('es-CO')}`, pageWidth / 2, 288, { align: 'center' });
+    pdf.text(`Impreso: ${formatFechaHoraEsCo(new Date())}`, pageWidth / 2, 288, { align: 'center' });
     pdf.text(`Página ${i} de ${pageCount}`, pageWidth - 14, 288, { align: 'right' });
   }
 

@@ -30,11 +30,15 @@ export const usePacientes = () => {
   }, [user]);
 
   useEffect(() => {
-    if (user) fetchPacientes();
-    else setPacientes([]);
+    const timeout = window.setTimeout(() => {
+      if (user) void fetchPacientes();
+      else setPacientes([]);
+    }, 0);
+
+    return () => window.clearTimeout(timeout);
   }, [user, fetchPacientes]);
 
-  const getPaciente = async (id: string): Promise<Paciente | null> => {
+  const getPaciente = useCallback(async (id: string): Promise<Paciente | null> => {
     setError(null);
     try {
       return await obtenerPaciente(id, user?.uid || '');
@@ -43,7 +47,7 @@ export const usePacientes = () => {
       setError(getErrorMessage(err, 'Error al cargar los datos del paciente.'));
       return null;
     }
-  };
+  }, [user]);
 
   const agregarPaciente = async (
     nuevoPaciente: Omit<Paciente, 'veterinarioId' | 'creadoEn'>

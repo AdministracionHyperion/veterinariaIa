@@ -9,6 +9,8 @@ import { ArrowLeft, AlertCircle, AlertTriangle } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { getErrorMessage } from '../lib/errors';
+import { getFeatureFlags } from '../lib/featureFlags';
+import { apiClient } from '../lib/apiClient';
 import {
   renderHistoriaClinicaPDF,
   type DatosVetPDF,
@@ -237,11 +239,41 @@ const DetalleConsulta: React.FC = () => {
     }
   };
 
-  const handleDownloadPDF = () => {
+  const handleDownloadPDF = async () => {
     const input = buildPdfInput();
-    if (!input) return;
-    const pdf = renderHistoriaClinicaPDF(input);
-    pdf.save(`HC_${consulta?.numeroHC || 'SF'}_${paciente?.nombre.replace(/\s/g, '_')}.pdf`);
+    if (!input || !consultaId) return;
+    const filename = `HC_${consulta?.numeroHC || 'SF'}_${paciente?.nombre.replace(/\s/g, '_')}.pdf`;
+
+    try {
+      if (getFeatureFlags().useApiDocs) {
+      const url = await obtenerUrlPDF(consultaId, () =>
+        renderHistoriaClinicaPDF(input).output('blob')
+      );
+      let blob: Blob;
+      if (url.includes('/pdf/download')) {
+        const res = await apiClient.get(`/v1/consultas/${consultaId}/pdf/download`, {
+          responseType: 'blob',
+        });
+        blob = res.data as Blob;
+      } else {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`PDF no disponible (${res.status})`);
+        blob = await res.blob();
+      }
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(blobUrl);
+        return;
+      }
+      const pdf = renderHistoriaClinicaPDF(input);
+      pdf.save(filename);
+    } catch (err) {
+      console.error(err);
+      alert(getErrorMessage(err, 'Error al generar el PDF.'));
+    }
   };
 
   if (loading) {

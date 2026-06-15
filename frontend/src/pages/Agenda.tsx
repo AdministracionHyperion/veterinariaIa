@@ -11,8 +11,8 @@ const Agenda: React.FC = () => {
   const [titulo, setTitulo] = useState('');
   const [fecha, setFecha] = useState('');
 
-  const referencia = new Date();
-  const visibles = useMemo(() => citasEnVista(data ?? [], vista, referencia), [data, vista]);
+  const referencia = useMemo(() => new Date(), []);
+  const visibles = useMemo(() => citasEnVista(data ?? [], vista, referencia), [data, vista, referencia]);
   const porDia = useMemo(() => agruparPorDia(visibles), [visibles]);
 
   return (

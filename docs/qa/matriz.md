@@ -50,11 +50,14 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R42 | Contratos /v1 (SOAP/metricas/consumo/paciente) validados | F4.1 | `shared/contracts.test.ts` | OK |
 | R43 | Background-sync de audio offline (cola + reintento) | F3.18 | `lib/offlineAudioQueue.test.ts` | OK |
 | R44 | Prueba funcional REAL con tokens (Gemini+OpenAI OK; Claude fallback) | F1 | `scripts/probe-ia.ts` (ejecutado) | OK |
+| R45 | Flujo local IA mock (emuladores): login → paciente → consulta → transcribir/SOAP → aprobar → PDF | E6/E8 | `frontend/e2e/ia-mock-local.spec.ts` + `api/scripts/e2e-runtime-smoke.ts` | OK |
+| R46 | PDF server-side local (`VITE_USE_API_DOCS=true`, Storage emulator + signed URL dev) | E8 | `e2e/ia-mock-local.spec.ts` (POST `/pdf`) + `e2e-runtime-smoke.ts` | OK |
+| R47 | Email mock local (`EMAIL_MOCK=true`, sin SendGrid/SMTP) | E9 | `email.service.spec.ts` + `e2e-runtime-smoke.ts` + Playwright email | OK |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.
 2. Login (Google) + acceso denegado muestra mensaje.
-3. Ciclo clínico: paciente → consulta → audio → procesar → revisar/editar SOAP → aprobar → PDF → compartir.
+3. Ciclo clínico: paciente → consulta → audio → procesar → revisar/editar SOAP → aprobar → PDF → compartir. **(parcial OK local con IA mock: `ia-mock-local.spec.ts`)**
 4. Consumo 80% → 100% (bloquea) → reinicio.
 5. Wompi: checkout → webhook confirmado → activación; firma inválida rechazada; idempotente.
 6. Agenda: realizada/cancelada/no asistió; cancelada persiste.

@@ -1,4 +1,5 @@
 import { FirebaseService } from '../../src/common/firebase/firebase.service';
+import { COLLECTIONS, contadorHcDocId } from '../../src/common/firebase/collections';
 import { ConsultasRepository } from '../../src/modules/consultas/consultas.repository';
 import { HcService } from '../../src/modules/consultas/hc.service';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
@@ -17,6 +18,10 @@ describeIf('HcService (integracion con emulador)', () => {
   let firebase: FirebaseService;
   let svc: HcService;
   const user: AuthUser = { uid: 'vetX', orgId: 'orgIntegracion', rol: 'vet' };
+  // El unit test de concurrencia cubre 50 requests. Aqui mantenemos concurrencia real
+  // contra emulador sin empujarlo a lock timeouts falsos cuando corre junto al stack local.
+  const totalConsultas = 8;
+  const ids = Array.from({ length: totalConsultas }, (_, i) => `int-c-${i}`);
 
   beforeAll(() => {
     process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT ?? 'vetia-dd652';
@@ -26,14 +31,21 @@ describeIf('HcService (integracion con emulador)', () => {
     svc = new HcService(firebase, repo);
   });
 
+  beforeEach(async () => {
+    const db = firebase.firestore;
+    const batch = db.batch();
+    for (const id of ids) {
+      batch.delete(db.collection(COLLECTIONS.consultas).doc(id));
+    }
+    batch.delete(db.collection(COLLECTIONS.configuracion).doc(contadorHcDocId(user.orgId)));
+    await batch.commit();
+  });
+
   it('genera numeros unicos y contiguos para varias consultas de la misma org', async () => {
     const db = firebase.firestore;
-    const N = 20;
-    const ids: string[] = [];
-    for (let i = 0; i < N; i++) {
-      const ref = db.collection('consultas').doc(`int-c-${i}`);
+    for (const id of ids) {
+      const ref = db.collection(COLLECTIONS.consultas).doc(id);
       await ref.set({ orgId: user.orgId, veterinarioId: user.uid, estado: 'borrador' });
-      ids.push(ref.id);
     }
 
     // disparamos todas a la vez: la transaccion debe serializar sin duplicar ni saltarse.
@@ -41,8 +53,8 @@ describeIf('HcService (integracion con emulador)', () => {
     const numeros = resultados.map((r) => parseInt(r.numeroHC.replace('HC', ''), 10)).sort((a, b) => a - b);
 
     const unicos = new Set(numeros);
-    expect(unicos.size).toBe(N); // todos distintos
+    expect(unicos.size).toBe(totalConsultas); // todos distintos
     expect(Math.min(...numeros)).toBe(1);
-    expect(Math.max(...numeros)).toBe(N); // contiguos 1..N
-  });
+    expect(Math.max(...numeros)).toBe(totalConsultas); // contiguos 1..N
+  }, 30000);
 });

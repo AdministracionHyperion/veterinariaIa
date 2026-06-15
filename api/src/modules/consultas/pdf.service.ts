@@ -7,6 +7,7 @@ import { ConsultasRepository } from './consultas.repository';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import { assertAcceso, particionTenant } from '../../common/auth/access';
 import { AuditoriaService } from '../plataforma/auditoria.service';
+import { loadAppConfig } from '../../common/config/env';
 
 export interface ModeloPdf {
   numeroHC: string;
@@ -52,7 +53,7 @@ export class PdfService {
     const tenant = consulta.orgId ?? particionTenant(user, consulta);
     const path = `historiales/${tenant}/${consultaId}.pdf`;
     await this.storage.subirBuffer(path, buffer, 'application/pdf');
-    const url = await this.storage.signedUrl(path);
+    const url = await this.urlAccesoPdf(consultaId, path);
 
     await this.auditoria.registrar({
       accion: 'pdf.exportar',
@@ -61,6 +62,32 @@ export class PdfService {
       recurso: consultaId,
     });
     return { url };
+  }
+
+  /** Descarga el PDF ya generado (Admin SDK; no depende de reglas del Storage emulator). */
+  async descargar(
+    consultaId: string,
+    user: AuthUser,
+  ): Promise<{ buffer: Buffer; filename: string }> {
+    const consulta = await this.consultas.getById(consultaId);
+    assertAcceso(user, consulta);
+    if (consulta.estado !== 'aprobada') {
+      throw new BadRequestException('Solo se pueden exportar historias aprobadas.');
+    }
+    const tenant = consulta.orgId ?? particionTenant(user, consulta);
+    const path = `historiales/${tenant}/${consultaId}.pdf`;
+    const { buffer } = await this.storage.descargar(path);
+    const numero = consulta.numeroHC ?? consultaId;
+    return { buffer, filename: `HC_${numero}.pdf` };
+  }
+
+  // En prod: signed URL de Storage. En emulador: proxy autenticado (reglas Storage bloquean GET anónimo).
+  private async urlAccesoPdf(consultaId: string, storagePath: string): Promise<string> {
+    const cfg = loadAppConfig();
+    if (cfg.useEmulators) {
+      return `http://127.0.0.1:${cfg.port}/${cfg.apiPrefix}/consultas/${consultaId}/pdf/download`;
+    }
+    return this.storage.signedUrl(storagePath);
   }
 
   // Modelo puro a partir de los docs crudos (testeable sin renderizar el PDF).

@@ -16,7 +16,10 @@ export function useInactivityLogout(onTimeout: () => void, options: InactivityOp
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Guardamos el callback en un ref para no re-armar listeners en cada render.
   const cbRef = useRef(onTimeout);
-  cbRef.current = onTimeout;
+
+  useEffect(() => {
+    cbRef.current = onTimeout;
+  }, [onTimeout]);
 
   useEffect(() => {
     if (!enabled) return;

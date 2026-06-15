@@ -7,12 +7,19 @@ import { SoapService } from './soap.service';
 import { OpenAiSttProvider } from './providers/openai-stt.provider';
 import { ClaudeLlmProvider } from './providers/claude-llm.provider';
 import { GeminiSttProvider, GeminiLlmProvider } from './providers/gemini.providers';
+import { MockSttProvider } from './providers/mock-stt.provider';
+import { MockLlmProvider } from './providers/mock-llm.provider';
+import {
+  resolverProveedoresLlm,
+  resolverProveedoresStt,
+} from './providers/resolve-ia-providers';
 import {
   STT_PROVIDERS,
   LLM_PROVIDERS,
   SttProvider,
   LlmProvider,
 } from './providers/provider.interface';
+import { validateEnv } from '../../common/config/env.schema';
 import { StorageModule } from '../storage/storage.module';
 import { ConsultasRepository } from '../consultas/consultas.repository';
 import { IA_QUEUE } from './queue/queue.interface';
@@ -27,20 +34,26 @@ const queueProvider: Provider = {
     loadQueueConfig().driver === 'cloudtasks' ? CloudTasksQueueService : InMemoryQueueService,
 };
 
-// Orden de proveedores STT segun STT_PROVIDER (primario primero, el otro como fallback).
+// Orden de proveedores STT segun env (mock solo dev/test; primario + fallback real).
 const sttProviders: Provider = {
   provide: STT_PROVIDERS,
-  inject: [OpenAiSttProvider, GeminiSttProvider],
-  useFactory: (openai: OpenAiSttProvider, gemini: GeminiSttProvider): SttProvider[] =>
-    (process.env.STT_PROVIDER ?? 'openai') === 'gemini' ? [gemini, openai] : [openai, gemini],
+  inject: [MockSttProvider, OpenAiSttProvider, GeminiSttProvider],
+  useFactory: (
+    mock: MockSttProvider,
+    openai: OpenAiSttProvider,
+    gemini: GeminiSttProvider,
+  ): SttProvider[] => resolverProveedoresStt(validateEnv(), mock, openai, gemini),
 };
 
-// Orden de proveedores LLM segun LLM_PROVIDER.
+// Orden de proveedores LLM segun env (mock solo dev/test; primario + fallback real).
 const llmProviders: Provider = {
   provide: LLM_PROVIDERS,
-  inject: [ClaudeLlmProvider, GeminiLlmProvider],
-  useFactory: (claude: ClaudeLlmProvider, gemini: GeminiLlmProvider): LlmProvider[] =>
-    (process.env.LLM_PROVIDER ?? 'anthropic') === 'gemini' ? [gemini, claude] : [claude, gemini],
+  inject: [MockLlmProvider, ClaudeLlmProvider, GeminiLlmProvider],
+  useFactory: (
+    mock: MockLlmProvider,
+    claude: ClaudeLlmProvider,
+    gemini: GeminiLlmProvider,
+  ): LlmProvider[] => resolverProveedoresLlm(validateEnv(), mock, claude, gemini),
 };
 
 @Module({
@@ -51,6 +64,8 @@ const llmProviders: Provider = {
     GeminiService,
     SttService,
     SoapService,
+    MockSttProvider,
+    MockLlmProvider,
     OpenAiSttProvider,
     ClaudeLlmProvider,
     GeminiSttProvider,

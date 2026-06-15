@@ -29,7 +29,7 @@ service cloud.firestore {
     }
 
     function rol() {
-      return hasOrgClaim() && 'rol' in request.auth.token ? request.auth.token.rol : 'vet';
+      return isSignedIn() && 'rol' in request.auth.token ? request.auth.token.rol : 'vet';
     }
 
     function isAdmin() {

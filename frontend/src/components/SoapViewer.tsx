@@ -7,27 +7,18 @@ interface SoapViewerProps {
   onSave?: (updatedSoap: SOAP) => Promise<void>;
 }
 
+const toEditableSoap = (soap?: SOAP): SOAP => ({
+  subjetivo: soap?.subjetivo || '',
+  objetivo: soap?.objetivo || '',
+  analisis: soap?.analisis || '',
+  plan: soap?.plan || '',
+});
+
 const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
   const [isEditing, setIsEditing] = useState(false);
-  const [editSoap, setEditSoap] = useState<SOAP>({
-    subjetivo: soap?.subjetivo || '',
-    objetivo: soap?.objetivo || '',
-    analisis: soap?.analisis || '',
-    plan: soap?.plan || '',
-  });
+  const [editSoap, setEditSoap] = useState<SOAP>(() => toEditableSoap(soap));
   const [isSaving, setIsSaving] = useState(false);
-
-  // Sync state if prop changes
-  React.useEffect(() => {
-    if (soap) {
-      setEditSoap({
-        subjetivo: soap.subjetivo || '',
-        objetivo: soap.objetivo || '',
-        analisis: soap.analisis || '',
-        plan: soap.plan || '',
-      });
-    }
-  }, [soap]);
+  const visibleSoap = isEditing ? editSoap : toEditableSoap(soap);
 
   if (!soap && !isEditing) {
     return (
@@ -59,14 +50,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
   };
 
   const handleCancel = () => {
-    if (soap) {
-      setEditSoap({
-        subjetivo: soap.subjetivo || '',
-        objetivo: soap.objetivo || '',
-        analisis: soap.analisis || '',
-        plan: soap.plan || '',
-      });
-    }
+    setEditSoap(toEditableSoap(soap));
     setIsEditing(false);
   };
 
@@ -135,7 +119,10 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
               </>
             ) : (
               <button
-                onClick={() => setIsEditing(true)}
+                onClick={() => {
+                  setEditSoap(toEditableSoap(soap));
+                  setIsEditing(true);
+                }}
                 className="flex items-center gap-1.5 rounded-lg border border-[#0F6E56]/20 bg-[#0F6E56]/5 px-3 py-1.5 text-xs font-semibold text-[#0F6E56] hover:bg-[#0F6E56]/10 transition-colors"
               >
                 <Edit2 className="h-3.5 w-3.5" />
@@ -173,7 +160,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
               />
             ) : (
               <p className="mt-2 text-sm text-slate-600 leading-relaxed whitespace-pre-line bg-white/60 p-3 rounded-lg border border-white/80 flex-1">
-                {(editSoap[sec.key] as string) || <span className="italic text-slate-400">Sin registrar</span>}
+                {(visibleSoap[sec.key] as string) || <span className="italic text-slate-400">Sin registrar</span>}
               </p>
             )}
           </div>

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildHistoriaClinicaModel, renderHistoriaClinicaPDF, type HistoriaClinicaPDFInput } from './pdf';
 import type { Consulta, Paciente } from '../../types';
 
@@ -44,6 +44,15 @@ const input: HistoriaClinicaPDFInput = {
 };
 
 describe('buildHistoriaClinicaModel (golden / texto en vez de binario)', () => {
+  beforeAll(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-06-15T12:00:00.000-05:00'));
+  });
+
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+
   it('arma el modelo completo del PDF', () => {
     expect(buildHistoriaClinicaModel(input)).toMatchSnapshot();
   });

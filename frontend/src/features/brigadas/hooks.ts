@@ -36,8 +36,12 @@ export const useBrigadas = () => {
   }, [user]);
 
   useEffect(() => {
-    if (user) listar();
-    else setBrigadas([]);
+    const timeout = window.setTimeout(() => {
+      if (user) void listar();
+      else setBrigadas([]);
+    }, 0);
+
+    return () => window.clearTimeout(timeout);
   }, [user, listar]);
 
   const getBrigada = async (id: string): Promise<Brigada | null> => {

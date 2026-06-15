@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
+import { Controller, Get, Param, Patch, Query } from '@nestjs/common';
 import { AuditoriaService } from './auditoria.service';
 import { NotificacionesService } from './notificaciones.service';
 import { MetricasService, Metricas } from './metricas.service';

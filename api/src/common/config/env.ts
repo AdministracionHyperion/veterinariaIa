@@ -34,6 +34,8 @@ export interface EmailConfig {
   // tope simple de envios por destinatario en una ventana, para no abusar del proveedor.
   rateLimitMax: number;
   rateLimitWindowMs: number;
+  /** Solo dev/test: simula envio sin SendGrid/SMTP. */
+  mock: boolean;
 }
 
 export interface QueueConfig {
@@ -95,6 +97,7 @@ export function loadEmailConfig(): EmailConfig {
     },
     rateLimitMax: num(process.env.EMAIL_RATE_LIMIT_MAX, 5),
     rateLimitWindowMs: num(process.env.EMAIL_RATE_LIMIT_WINDOW_MS, 60_000),
+    mock: bool(process.env.EMAIL_MOCK, false),
   };
 }
 

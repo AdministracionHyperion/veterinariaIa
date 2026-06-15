@@ -23,9 +23,14 @@ export const envSchema = z
     FIREBASE_AUTH_EMULATOR_HOST: z.string().optional(),
     STORAGE_EMULATOR_HOST: z.string().optional(),
 
+    // Modo IA mock (solo dev/test). Activa proveedores locales sin claves reales.
+    IA_MOCK: z
+      .preprocess((v) => v === 'true' || v === '1' || v === true, z.boolean())
+      .default(false),
+
     // Seleccion de proveedores de IA (adaptadores intercambiables).
-    STT_PROVIDER: z.enum(['openai', 'gemini']).default('openai'),
-    LLM_PROVIDER: z.enum(['anthropic', 'openai', 'gemini']).default('anthropic'),
+    STT_PROVIDER: z.enum(['openai', 'gemini', 'mock']).default('openai'),
+    LLM_PROVIDER: z.enum(['anthropic', 'openai', 'gemini', 'mock']).default('anthropic'),
 
     // Claves de IA (SOLO server-side). Opcionales en dev/test; requeridas en prod segun proveedor.
     ANTHROPIC_API_KEY: z.string().optional(),
@@ -49,6 +54,9 @@ export const envSchema = z
     EMAIL_PASS: z.string().optional(),
     EMAIL_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
     EMAIL_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
+    EMAIL_MOCK: z
+      .preprocess((v) => v === 'true' || v === '1' || v === true, z.boolean())
+      .default(false),
 
     // Cola IA asincrona
     QUEUE_DRIVER: z.enum(['inmemory', 'cloudtasks']).default('inmemory'),
@@ -83,11 +91,19 @@ export const envSchema = z
       }
     };
 
-    requerir(env.LLM_PROVIDER === 'anthropic' && !env.ANTHROPIC_API_KEY, 'ANTHROPIC_API_KEY', 'requerida porque LLM_PROVIDER=anthropic');
-    requerir(env.LLM_PROVIDER === 'openai' && !env.OPENAI_API_KEY, 'OPENAI_API_KEY', 'requerida porque LLM_PROVIDER=openai');
-    requerir(env.LLM_PROVIDER === 'gemini' && !env.GEMINI_API_KEY, 'GEMINI_API_KEY', 'requerida porque LLM_PROVIDER=gemini');
-    requerir(env.STT_PROVIDER === 'openai' && !env.OPENAI_API_KEY, 'OPENAI_API_KEY', 'requerida porque STT_PROVIDER=openai');
-    requerir(env.STT_PROVIDER === 'gemini' && !env.GEMINI_API_KEY, 'GEMINI_API_KEY', 'requerida porque STT_PROVIDER=gemini');
+    requerir(env.IA_MOCK, 'IA_MOCK', 'no permitido en produccion (solo dev/test)');
+    requerir(env.EMAIL_MOCK, 'EMAIL_MOCK', 'no permitido en produccion (solo dev/test)');
+    requerir(env.STT_PROVIDER === 'mock', 'STT_PROVIDER', 'mock no permitido en produccion');
+    requerir(env.LLM_PROVIDER === 'mock', 'LLM_PROVIDER', 'mock no permitido en produccion');
+
+    const mockStt = env.IA_MOCK || env.STT_PROVIDER === 'mock';
+    const mockLlm = env.IA_MOCK || env.LLM_PROVIDER === 'mock';
+
+    requerir(!mockLlm && env.LLM_PROVIDER === 'anthropic' && !env.ANTHROPIC_API_KEY, 'ANTHROPIC_API_KEY', 'requerida porque LLM_PROVIDER=anthropic');
+    requerir(!mockLlm && env.LLM_PROVIDER === 'openai' && !env.OPENAI_API_KEY, 'OPENAI_API_KEY', 'requerida porque LLM_PROVIDER=openai');
+    requerir(!mockLlm && env.LLM_PROVIDER === 'gemini' && !env.GEMINI_API_KEY, 'GEMINI_API_KEY', 'requerida porque LLM_PROVIDER=gemini');
+    requerir(!mockStt && env.STT_PROVIDER === 'openai' && !env.OPENAI_API_KEY, 'OPENAI_API_KEY', 'requerida porque STT_PROVIDER=openai');
+    requerir(!mockStt && env.STT_PROVIDER === 'gemini' && !env.GEMINI_API_KEY, 'GEMINI_API_KEY', 'requerida porque STT_PROVIDER=gemini');
     requerir(env.QUEUE_DRIVER === 'cloudtasks' && !env.IA_WORKER_URL, 'IA_WORKER_URL', 'requerida porque QUEUE_DRIVER=cloudtasks');
     requerir(env.QUEUE_DRIVER === 'cloudtasks' && !env.IA_WORKER_SECRET && !env.CLOUD_TASKS_INVOKER_SA, 'IA_WORKER_SECRET', 'requiere IA_WORKER_SECRET o CLOUD_TASKS_INVOKER_SA (OIDC)');
   });

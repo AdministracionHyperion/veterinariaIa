@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { usePacientes } from '../hooks/usePacientes';
 import { useConsultas } from '../hooks/useConsultas';
@@ -26,6 +26,13 @@ import {
   TrendingUp
 } from 'lucide-react';
 
+const parseLocalDate = (dateString: string): Date => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateString);
+  if (!match) return new Date(dateString);
+  const [, year, month, day] = match;
+  return new Date(Number(year), Number(month) - 1, Number(day));
+};
+
 const DetallePaciente: React.FC = () => {
   const { id } = useParams<{ id: string }>();
 
@@ -34,35 +41,35 @@ const DetallePaciente: React.FC = () => {
 
   const [paciente, setPaciente] = useState<Paciente | null>(null);
   const [consultasPaciente, setConsultasPaciente] = useState<Consulta[]>([]);
-  const [consultasFiltradas, setConsultasFiltradas] = useState<Consulta[]>([]);
   const [loadingGeneral, setLoadingGeneral] = useState(true);
   
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
+  const [filtroFechas, setFiltroFechas] = useState({ desde: '', hasta: '' });
 
-  useEffect(() => {
-    setConsultasFiltradas(consultasPaciente);
-  }, [consultasPaciente]);
-
-  const handleFilter = () => {
+  const consultasFiltradas = useMemo(() => {
     let filtered = [...consultasPaciente];
-    if (fechaDesde) {
-      const start = new Date(fechaDesde);
+    if (filtroFechas.desde) {
+      const start = new Date(filtroFechas.desde);
       start.setHours(0, 0, 0, 0);
       filtered = filtered.filter(c => new Date(c.fechaHora).getTime() >= start.getTime());
     }
-    if (fechaHasta) {
-      const end = new Date(fechaHasta);
+    if (filtroFechas.hasta) {
+      const end = new Date(filtroFechas.hasta);
       end.setHours(23, 59, 59, 999);
       filtered = filtered.filter(c => new Date(c.fechaHora).getTime() <= end.getTime());
     }
-    setConsultasFiltradas(filtered);
+    return filtered;
+  }, [consultasPaciente, filtroFechas]);
+
+  const handleFilter = () => {
+    setFiltroFechas({ desde: fechaDesde, hasta: fechaHasta });
   };
 
   const handleClearFilter = () => {
     setFechaDesde('');
     setFechaHasta('');
-    setConsultasFiltradas(consultasPaciente);
+    setFiltroFechas({ desde: '', hasta: '' });
   };
 
   useEffect(() => {
@@ -92,7 +99,7 @@ const DetallePaciente: React.FC = () => {
       }
     };
     loadData();
-  }, [id]);
+  }, [fetchConsultasPorPaciente, getPaciente, id]);
 
   if (loadingGeneral) {
     return (
@@ -120,7 +127,7 @@ const DetallePaciente: React.FC = () => {
 
   const getAge = (birthDateString?: string) => {
     if (!birthDateString) return 'No registrada';
-    const birthDate = new Date(birthDateString);
+    const birthDate = parseLocalDate(birthDateString);
     const today = new Date();
     let age = today.getFullYear() - birthDate.getFullYear();
     const m = today.getMonth() - birthDate.getMonth();
@@ -159,6 +166,8 @@ const DetallePaciente: React.FC = () => {
 
   const hasPesoData = evolucionDatos.some(d => d.peso !== null);
   const hasTempData = evolucionDatos.some(d => d.temperatura !== null);
+  const formatPesoTooltip = (value: unknown) => [`${value} kg`, 'Peso'];
+  const formatTemperaturaTooltip = (value: unknown) => [`${value} °C`, 'Temperatura'];
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -348,7 +357,7 @@ const DetallePaciente: React.FC = () => {
                           <YAxis domain={['auto', 'auto']} tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} width={30} />
                           <Tooltip 
                             contentStyle={{ borderRadius: '8px', fontSize: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                            formatter={(value: any) => [`${value} kg`, 'Peso']}
+                            formatter={formatPesoTooltip}
                             labelStyle={{ fontWeight: 'bold', color: '#334155' }}
                           />
                           <Line type="monotone" dataKey="peso" stroke="#0F6E56" strokeWidth={3} dot={{ fill: '#0F6E56', strokeWidth: 2, r: 4 }} activeDot={{ r: 6 }} connectNulls />
@@ -369,7 +378,7 @@ const DetallePaciente: React.FC = () => {
                           <YAxis domain={['dataMin - 1', 'dataMax + 1']} tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} width={30} />
                           <Tooltip 
                             contentStyle={{ borderRadius: '8px', fontSize: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                            formatter={(value: any) => [`${value} °C`, 'Temperatura']}
+                            formatter={formatTemperaturaTooltip}
                             labelStyle={{ fontWeight: 'bold', color: '#334155' }}
                           />
                           <Line type="monotone" dataKey="temperatura" stroke="#185FA5" strokeWidth={3} dot={{ fill: '#185FA5', strokeWidth: 2, r: 4 }} activeDot={{ r: 6 }} connectNulls />

@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { db } from '../services/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { Phone, User, Mail, Save, CheckCircle, AlertCircle, MapPin, Building2, IdCard, MessageCircle } from 'lucide-react';
+import { Phone, User, Mail, Save, CheckCircle, AlertCircle, MapPin, Building2, IdCard, MessageCircle, type LucideIcon } from 'lucide-react';
+import { getErrorMessage } from '../lib/errors';
 
 interface VetFields {
   telefono: string;
@@ -12,6 +13,26 @@ interface VetFields {
   veterinaria: string;
   matriculaProfesional: string;
 }
+
+interface VetFieldConfig {
+  field: keyof VetFields;
+  label: string;
+  Icon: LucideIcon;
+  placeholder: string;
+  type: React.HTMLInputTypeAttribute;
+}
+
+const CONTACT_FIELDS: VetFieldConfig[] = [
+  { field: 'telefono', label: 'Teléfono', Icon: Phone, placeholder: '+57 300 123 4567', type: 'tel' },
+  { field: 'whatsapp', label: 'WhatsApp', Icon: MessageCircle, placeholder: '+57 300 123 4567', type: 'tel' },
+];
+
+const CLINICAL_FIELDS: VetFieldConfig[] = [
+  { field: 'veterinaria', label: 'Nombre de la Clínica / Veterinaria', Icon: Building2, placeholder: 'Ej. Clínica Veterinaria Amigos', type: 'text' },
+  { field: 'sede', label: 'Sede / Sucursal', Icon: Building2, placeholder: 'Ej. Sede Norte', type: 'text' },
+  { field: 'ciudad', label: 'Ciudad', Icon: MapPin, placeholder: 'Ej. Bogotá', type: 'text' },
+  { field: 'matriculaProfesional', label: 'Matrícula Profesional', Icon: IdCard, placeholder: 'Ej. 12345-COL', type: 'text' },
+];
 
 const Perfil: React.FC = () => {
   const { user } = useAuth();
@@ -72,9 +93,9 @@ const Perfil: React.FC = () => {
         ...fields,
       }, { merge: true });
       setStatus({ type: 'success', message: '¡Perfil actualizado con éxito!' });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error saving veterinarian changes:', error);
-      setStatus({ type: 'error', message: error.message || 'Error al guardar los cambios.' });
+      setStatus({ type: 'error', message: getErrorMessage(error, 'Error al guardar los cambios.') });
     } finally {
       setSaving(false);
     }
@@ -169,10 +190,7 @@ const Perfil: React.FC = () => {
             <div className="border-t border-slate-100 pt-5">
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Información de Contacto</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {[
-                  { field: 'telefono', label: 'Teléfono', Icon: Phone, placeholder: '+57 300 123 4567', type: 'tel' },
-                  { field: 'whatsapp', label: 'WhatsApp', Icon: MessageCircle, placeholder: '+57 300 123 4567', type: 'tel' },
-                ].map(({ field, label, Icon, placeholder, type }) => (
+                {CONTACT_FIELDS.map(({ field, label, Icon, placeholder, type }) => (
                   <div key={field}>
                     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">{label}</label>
                     <div className="relative">
@@ -182,7 +200,7 @@ const Perfil: React.FC = () => {
                       <input
                         type={type}
                         placeholder={placeholder}
-                        value={(fields as any)[field]}
+                        value={fields[field]}
                         onChange={(e) => handleChange(field as keyof VetFields, e.target.value)}
                         className="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:border-[#0F6E56] focus:ring-1 focus:ring-[#0F6E56] outline-none transition-shadow"
                       />
@@ -196,12 +214,7 @@ const Perfil: React.FC = () => {
             <div className="border-t border-slate-100 pt-5">
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Información Clínica</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {[
-                  { field: 'veterinaria', label: 'Nombre de la Clínica / Veterinaria', Icon: Building2, placeholder: 'Ej. Clínica Veterinaria Amigos', type: 'text' },
-                  { field: 'sede', label: 'Sede / Sucursal', Icon: Building2, placeholder: 'Ej. Sede Norte', type: 'text' },
-                  { field: 'ciudad', label: 'Ciudad', Icon: MapPin, placeholder: 'Ej. Bogotá', type: 'text' },
-                  { field: 'matriculaProfesional', label: 'Matrícula Profesional', Icon: IdCard, placeholder: 'Ej. 12345-COL', type: 'text' },
-                ].map(({ field, label, Icon, placeholder, type }) => (
+                {CLINICAL_FIELDS.map(({ field, label, Icon, placeholder, type }) => (
                   <div key={field}>
                     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">{label}</label>
                     <div className="relative">
@@ -211,7 +224,7 @@ const Perfil: React.FC = () => {
                       <input
                         type={type}
                         placeholder={placeholder}
-                        value={(fields as any)[field]}
+                        value={fields[field]}
                         onChange={(e) => handleChange(field as keyof VetFields, e.target.value)}
                         className="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:border-[#0F6E56] focus:ring-1 focus:ring-[#0F6E56] outline-none transition-shadow"
                       />

@@ -14,6 +14,7 @@ import { toDate } from '../../lib/mappers';
 import { AppError } from '../../lib/errors';
 import { apiClient } from '../../lib/apiClient';
 import { getFeatureFlags } from '../../lib/featureFlags';
+import { stripUndefinedFields } from '../../lib/firestoreData';
 import type { Paciente } from '../../types';
 
 // Acceso a datos de pacientes. Strangler Fig: si el flag useApiCRUD esta encendido,
@@ -65,8 +66,9 @@ export const crearPaciente = async (
     veterinarioId: uid,
     creadoEn: new Date(),
   };
-  const ref = await addDoc(collection(db, 'pacientes'), pacienteDoc);
-  return { id: ref.id, ...pacienteDoc };
+  const cleanPacienteDoc = stripUndefinedFields(pacienteDoc);
+  const ref = await addDoc(collection(db, 'pacientes'), cleanPacienteDoc);
+  return { id: ref.id, ...cleanPacienteDoc };
 };
 
 export const actualizarPacienteDoc = async (
@@ -77,7 +79,7 @@ export const actualizarPacienteDoc = async (
     await apiClient.patch(`/v1/pacientes/${id}`, campos);
     return;
   }
-  await updateDoc(doc(db, 'pacientes', id), campos);
+  await updateDoc(doc(db, 'pacientes', id), stripUndefinedFields(campos));
 };
 
 export const eliminarPaciente = async (id: string): Promise<void> => {

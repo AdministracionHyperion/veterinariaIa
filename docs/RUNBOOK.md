@@ -3,9 +3,9 @@
 Guía práctica para correr todo en local, hacer la migración, desplegar a Cloud Run y salir de los
 líos típicos. Los comandos son para **Windows / PowerShell** (usá `;` para encadenar, no `&&`).
 
-> Pre-requisitos: Node 20, `firebase-tools` global (`npm i -g firebase-tools`), y opcional `gcloud`
-> para deploy. Proyecto Firebase por defecto: `vetia-dd652` (en `.firebaserc`).
-> Los emuladores de Firestore/Auth/Storage requieren **Java (JDK 11+)**.
+> Pre-requisitos: Node 20, **Java JDK 21+** (Firebase CLI 15 exige Java 21 para emuladores),
+> `firebase-tools` global (`npm i -g firebase-tools`), y opcional `gcloud` para deploy.
+> Proyecto Firebase por defecto: `vetia-dd652` (en `.firebaserc`).
 
 ---
 
@@ -35,6 +35,86 @@ Integración IA real (opcional, gasta tokens): `cd api ; $env:RUN_LIVE_IA="1"; n
 ---
 
 ## TL;DR (todo en local con emuladores)
+
+> **Java 21+ obligatorio** para Firebase CLI 15 (`firebase emulators:start`). Validar:
+> `java -version` → debe mostrar `21` o superior.
+
+```powershell
+# 0) Seed usuario E2E (una vez, con emuladores arriba o antes del primer login)
+cd api
+copy .env.example .env          # IA_MOCK=true, emuladores, PORT=8081
+npm run seed:e2e-local
+# Credenciales: vet@vetia.local / VetIA-Local-2026!
+
+# 1) Emuladores (terminal 1)
+firebase emulators:start --only firestore,auth,storage --project vetia-dd652
+# UI: http://127.0.0.1:4000
+
+# 2) API (terminal 2)
+cd api
+npm run start:dev               # http://127.0.0.1:8081/v1/health
+
+# 3) Frontend (terminal 3)
+cd frontend
+copy .env.example .env.local    # ver bloque "Perfil local" en .env.example
+# Flags locales típicos en .env.local:
+#   VITE_USE_FIREBASE_EMULATORS=true
+#   VITE_API_BASE_URL=http://127.0.0.1:8081
+#   VITE_USE_API_IA=true
+#   VITE_USE_API_HC=true
+#   VITE_USE_API_DOCS=true   # PDF server-side
+npm run dev -- --host 127.0.0.1 --port 5173
+# App: http://127.0.0.1:5173
+```
+
+### Puertos locales
+
+| Servicio | URL |
+|----------|-----|
+| Firebase Emulator UI | http://127.0.0.1:4000 |
+| Firestore emulator | 127.0.0.1:8080 |
+| Auth emulator | 127.0.0.1:9099 |
+| Storage emulator | http://127.0.0.1:9199 |
+| API health | http://127.0.0.1:8081/v1/health |
+| Frontend | http://127.0.0.1:5173 |
+
+### Flags locales (sin secrets)
+
+| Variable | Valor dev | Efecto |
+|----------|-----------|--------|
+| `IA_MOCK` (api/.env) | `true` | STT + LLM mock en `/v1/ia/*` |
+| `VITE_USE_API_IA` | `true` | Transcripción/SOAP vía API |
+| `VITE_USE_API_HC` | `true` | Numeración HC vía `/v1/consultas/:id/hc` |
+| `VITE_USE_API_DOCS` | `true` | PDF vía `POST /v1/consultas/:id/pdf` |
+| `EMAIL_MOCK` (api/.env) | `true` | Email simulado en `POST /v1/consultas/:id/email` (sin SendGrid/SMTP) |
+
+### Validación E2E automatizada
+
+```powershell
+cd api ; npm run e2e:runtime-smoke
+cd frontend ; npx playwright test e2e/ia-mock-local.spec.ts
+```
+
+### Email mock en local
+
+Con `EMAIL_MOCK=true` en `api/.env` (solo dev/test; **fail-closed en producción**):
+
+- No se envían correos reales ni se requiere `SENDGRID_API_KEY` / `EMAIL_PASS`.
+- `POST /v1/consultas/:id/email` responde `{ success: true, mock: true, messageId }`.
+- La API registra en log: destinatario, paciente, vet y ruta resumida del PDF.
+- Frontend: botón **Enviar por Email** en consulta aprobada (requiere `propietario.email` y `VITE_USE_API_DOCS=true`).
+
+```powershell
+# Smoke API (incluye email mock tras generar PDF)
+cd api ; npm run e2e:runtime-smoke
+
+# Playwright (flujo completo incluye email)
+cd frontend ; npx playwright test e2e/ia-mock-local.spec.ts
+```
+
+---
+
+## TL;DR legacy (puerto API 8080)
 
 ```powershell
 # 1) Emuladores (terminal 1)

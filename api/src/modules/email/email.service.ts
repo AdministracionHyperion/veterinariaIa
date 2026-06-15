@@ -11,6 +11,12 @@ export interface EmailHistorialInput {
   nombreVet?: string;
 }
 
+export interface EmailHistorialResult {
+  success: true;
+  mock?: true;
+  messageId?: string;
+}
+
 // Adaptador de email con dos proveedores intercambiables (SendGrid / SMTP). El resto del
 // codigo no sabe cual se usa; se decide por env. Asi manana cambiar de SES a SendGrid es
 // tocar config, no codigo.
@@ -21,9 +27,21 @@ export class EmailService {
 
   constructor(private readonly firebase: FirebaseService) {}
 
-  async enviarHistorial(input: EmailHistorialInput): Promise<{ success: true }> {
+  async enviarHistorial(input: EmailHistorialInput): Promise<EmailHistorialResult> {
     this.assertDestinatarioValido(input.emailDestinatario);
     await this.assertRateLimit(input.emailDestinatario);
+
+    if (this.cfg.mock) {
+      const messageId = `mock-${Date.now()}`;
+      this.logger.log(
+        `[EMAIL_MOCK] historial simulado messageId=${messageId} ` +
+          `destinatario=${input.emailDestinatario} ` +
+          `paciente=${input.nombrePaciente ?? 'n/a'} ` +
+          `vet=${input.nombreVet ?? 'n/a'} ` +
+          `pdf=${this.resumirPdfUrl(input.pdfUrl)}`,
+      );
+      return { success: true, mock: true, messageId };
+    }
 
     const subject = `Historia Clínica - ${input.nombrePaciente ?? ''}`;
     const html = this.plantilla(input);
@@ -34,6 +52,16 @@ export class EmailService {
       await this.enviarSmtp(input.emailDestinatario, subject, html);
     }
     return { success: true };
+  }
+
+  private resumirPdfUrl(url: string): string {
+    try {
+      const u = new URL(url);
+      const path = u.pathname + u.search;
+      return path.length > 96 ? `${path.slice(0, 96)}…` : path;
+    } catch {
+      return '(url-invalida)';
+    }
   }
 
   private async enviarSendgrid(to: string, subject: string, html: string): Promise<void> {

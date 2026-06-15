@@ -15,12 +15,11 @@ export class FakeFirestore {
   private seq = 0;
 
   collection(name: string) {
-    const self = this;
-    const q = self.query(name);
+    const q = this.query(name);
     return {
       doc: (id?: string): Ref => {
-        const realId = id ?? `auto_${++self.seq}`;
-        return self.makeRef(`${name}/${realId}`, realId);
+        const realId = id ?? `auto_${++this.seq}`;
+        return this.makeRef(`${name}/${realId}`, realId);
       },
       where: q.where,
       limit: q.limit,
@@ -29,7 +28,6 @@ export class FakeFirestore {
   }
 
   private query(name: string) {
-    const self = this;
     const prefix = `${name}/`;
     const filtros: Array<[string, unknown]> = [];
     const q = {
@@ -39,7 +37,7 @@ export class FakeFirestore {
       },
       limit: () => q,
       get: async () => {
-        const docs = [...self.store.entries()]
+        const docs = [...this.store.entries()]
           .filter(([k]) => k.startsWith(prefix))
           .map(([k, v]) => ({ id: k.slice(prefix.length), data: () => v, ...v }))
           .filter((d) => filtros.every(([c, val]) => (d as Record<string, unknown>)[c] === val));
@@ -50,29 +48,27 @@ export class FakeFirestore {
   }
 
   makeRef(path: string, id: string): Ref {
-    const self = this;
     return {
       path,
       id,
-      get: async () => ({ exists: self.store.has(path), data: () => self.store.get(path) }),
+      get: async () => ({ exists: this.store.has(path), data: () => this.store.get(path) }),
       set: async (data, opts) => {
-        const prev = opts?.merge ? (self.store.get(path) ?? {}) : {};
-        self.store.set(path, { ...prev, ...data });
+        const prev = opts?.merge ? (this.store.get(path) ?? {}) : {};
+        this.store.set(path, { ...prev, ...data });
       },
       delete: async () => {
-        self.store.delete(path);
+        this.store.delete(path);
       },
     };
   }
 
   async runTransaction<T>(fn: (tx: TxLike) => Promise<T>): Promise<T> {
-    const self = this;
     const tx: TxLike = {
       get: (ref: Ref) =>
-        Promise.resolve({ exists: self.store.has(ref.path), data: () => self.store.get(ref.path) }),
+        Promise.resolve({ exists: this.store.has(ref.path), data: () => this.store.get(ref.path) }),
       set: (ref: Ref, data: Record<string, unknown>, opts?: { merge?: boolean }) => {
-        const prev = opts?.merge ? (self.store.get(ref.path) ?? {}) : {};
-        self.store.set(ref.path, { ...prev, ...data });
+        const prev = opts?.merge ? (this.store.get(ref.path) ?? {}) : {};
+        this.store.set(ref.path, { ...prev, ...data });
       },
     };
     return fn(tx);

@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { HcService, NumeroHcResult } from './hc.service';
 import { PdfService } from './pdf.service';
 import { ConsultasService, AprobarResult } from './consultas.service';
@@ -41,6 +42,19 @@ export class ConsultasController {
   @Get(':id/pdf-url')
   async pdfUrl(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<{ url: string }> {
     return this.pdf.generar(id, user);
+  }
+
+  // GET /v1/consultas/:id/pdf/download -> stream PDF (emulador: sustituto de signed URL).
+  @Get(':id/pdf/download')
+  async descargarPdf(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { buffer, filename } = await this.pdf.descargar(id, user);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
   }
 
   // POST /v1/consultas/:id/email -> { success: true }.

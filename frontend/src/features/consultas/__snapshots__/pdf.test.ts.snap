@@ -21,7 +21,7 @@ exports[`buildHistoriaClinicaModel (golden / texto en vez de binario) > arma el 
   "paciente": {
     "chip": "123",
     "color": "Marrón",
-    "edad": "7 años",
+    "edad": "6 años",
     "especie": "perro",
     "nombre": "Firulais",
     "peso": "10 kg",

@@ -13,6 +13,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, googleProvider, db } from '../../lib/firebase';
 import { toDate } from '../../lib/mappers';
 import { setAuthErrorHandler } from '../../lib/apiClient';
+import { stripUndefinedFields } from '../../lib/firestoreData';
 import type { Veterinario } from '../../types';
 
 interface AuthContextType {
@@ -109,7 +110,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             foto: fUser.photoURL || undefined,
             creadoEn: new Date(),
           };
-          await setDoc(vetDocRef, newVet);
+          await setDoc(vetDocRef, stripUndefinedFields(newVet));
           setUser(newVet);
         }
       } catch (error) {

@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useCallback, useState, useRef, useEffect } from 'react';
 import { Mic, Square, AlertCircle, RefreshCw } from 'lucide-react';
 import { pickSupportedAudioMime } from '../lib/audioMime';
+import { getErrorMessage } from '../lib/errors';
 
 interface AudioRecorderProps {
   onAudioRecorded: (blob: Blob) => void;
@@ -16,12 +17,6 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({ onAudioRecorded, isProces
   const audioChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    return () => {
-      stopTimer();
-    };
-  }, []);
-
   const startTimer = () => {
     setSeconds(0);
     timerRef.current = window.setInterval(() => {
@@ -29,12 +24,18 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({ onAudioRecorded, isProces
     }, 1000);
   };
 
-  const stopTimer = () => {
+  const stopTimer = useCallback(() => {
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopTimer();
+    };
+  }, [stopTimer]);
 
   const formatTime = (totalSeconds: number) => {
     const mins = Math.floor(totalSeconds / 60);
@@ -76,9 +77,9 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({ onAudioRecorded, isProces
       mediaRecorder.start(250); // Capture data chunks every 250ms
       setIsRecording(true);
       startTimer();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Microphone error:', err);
-      setError(err.message || 'No se pudo acceder al micrófono. Por favor otorga los permisos necesarios.');
+      setError(getErrorMessage(err, 'No se pudo acceder al micrófono. Por favor otorga los permisos necesarios.'));
     }
   };
 

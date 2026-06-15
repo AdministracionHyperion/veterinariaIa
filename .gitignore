@@ -18,3 +18,10 @@ frontend/dist/
 # System
 .DS_Store
 Thumbs.db
+
+# Firebase / Playwright local (no versionar)
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+frontend/test-results/
+frontend/e2e-screenshots/

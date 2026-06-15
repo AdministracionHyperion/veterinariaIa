@@ -5,6 +5,7 @@ import { useConsultas } from '../hooks/useConsultas';
 import type { Paciente } from '../types';
 import AudioRecorder from '../components/AudioRecorder';
 import { ArrowLeft, AlertCircle, Sparkles, HelpCircle } from 'lucide-react';
+import { getErrorMessage } from '../lib/errors';
 
 const NuevaConsulta: React.FC = () => {
   const { pacienteId } = useParams<{ pacienteId: string }>();
@@ -50,9 +51,9 @@ const NuevaConsulta: React.FC = () => {
       } else {
         throw new Error('El procesamiento del audio o SOAP falló.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setError(err.message || 'Error durante el procesamiento. Por favor intenta de nuevo.');
+      setError(getErrorMessage(err, 'Error durante el procesamiento. Por favor intenta de nuevo.'));
       setIsProcessing(false);
     }
   };

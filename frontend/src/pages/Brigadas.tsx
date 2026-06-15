@@ -2,6 +2,29 @@ import React, { useState } from 'react';
 import { useBrigadas } from '../hooks/useBrigadas';
 import type { Brigada } from '../types';
 import { MapPin, Plus, X, Calendar, Users, Activity, CheckCircle2, AlertCircle } from 'lucide-react';
+import { getErrorMessage } from '../lib/errors';
+
+interface BrigadaForm {
+  nombre: string;
+  fecha: string;
+  direccion: string;
+  ciudad: string;
+}
+
+interface BrigadaFormField {
+  name: keyof BrigadaForm;
+  label: string;
+  placeholder: string;
+  type?: string;
+  required?: boolean;
+}
+
+const BRIGADA_FORM_FIELDS: BrigadaFormField[] = [
+  { name: 'nombre', label: 'Nombre de la Brigada', placeholder: 'Ej. Brigada Norte 2025', required: true },
+  { name: 'fecha', label: 'Fecha', placeholder: '', type: 'date', required: true },
+  { name: 'ciudad', label: 'Ciudad', placeholder: 'Ej. Bogotá', required: true },
+  { name: 'direccion', label: 'Dirección (Opcional)', placeholder: 'Ej. Cra 7 # 32-16' },
+];
 
 const ESTADO_CONFIG = {
   planificada: { label: 'Planificada', classes: 'bg-slate-100 text-slate-600 border-slate-200', dot: 'bg-slate-400' },
@@ -14,7 +37,7 @@ const Brigadas: React.FC = () => {
 
   const [showModal, setShowModal] = useState(false);
   const [selectedBrigada, setSelectedBrigada] = useState<Brigada | null>(null);
-  const [form, setForm] = useState({ nombre: '', fecha: '', direccion: '', ciudad: '' });
+  const [form, setForm] = useState<BrigadaForm>({ nombre: '', fecha: '', direccion: '', ciudad: '' });
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -46,8 +69,8 @@ const Brigadas: React.FC = () => {
         setShowModal(false);
         setForm({ nombre: '', fecha: '', direccion: '', ciudad: '' });
       }
-    } catch (err: any) {
-      setFormError(err.message || 'Error al crear la brigada.');
+    } catch (err: unknown) {
+      setFormError(getErrorMessage(err, 'Error al crear la brigada.'));
     } finally {
       setSubmitting(false);
     }
@@ -174,12 +197,7 @@ const Brigadas: React.FC = () => {
             )}
 
             <form onSubmit={handleCreate} className="space-y-4">
-              {[
-                { name: 'nombre', label: 'Nombre de la Brigada', placeholder: 'Ej. Brigada Norte 2025', required: true },
-                { name: 'fecha', label: 'Fecha', placeholder: '', type: 'date', required: true },
-                { name: 'ciudad', label: 'Ciudad', placeholder: 'Ej. Bogotá', required: true },
-                { name: 'direccion', label: 'Dirección (Opcional)', placeholder: 'Ej. Cra 7 # 32-16' },
-              ].map(({ name, label, placeholder, type, required }) => (
+              {BRIGADA_FORM_FIELDS.map(({ name, label, placeholder, type, required }) => (
                 <div key={name}>
                   <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">
                     {label} {required && <span className="text-red-500">*</span>}
@@ -187,7 +205,7 @@ const Brigadas: React.FC = () => {
                   <input
                     type={type || 'text'}
                     name={name}
-                    value={(form as any)[name]}
+                    value={form[name]}
                     onChange={handleChange}
                     placeholder={placeholder}
                     required={required}
