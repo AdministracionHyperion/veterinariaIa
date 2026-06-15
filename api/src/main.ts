@@ -1,4 +1,8 @@
 import 'reflect-metadata';
+import * as dotenv from 'dotenv';
+// Carga api/.env en local/dev (en Cloud Run las envs vienen del entorno/Secret Manager,
+// y si no hay .env esto es no-op). Debe correr ANTES de leer cualquier process.env.
+dotenv.config();
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { AppModule } from './app.module';
