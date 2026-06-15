@@ -13,6 +13,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, googleProvider, db } from '../../lib/firebase';
 import { toDate } from '../../lib/mappers';
 import { setAuthErrorHandler } from '../../lib/apiClient';
+import { isAxiosError } from 'axios';
 import { stripUndefinedFields } from '../../lib/firestoreData';
 import { getFeatureFlags } from '../../lib/featureFlags';
 import { obtenerMe } from '../tenant/api';
@@ -58,6 +59,14 @@ const vetFromFirebaseUser = (fUser: FirebaseUser): Veterinario => ({
   creadoEn: new Date(),
 });
 
+const apiErrorMessage = (error: unknown): string | null => {
+  if (!isAxiosError(error)) return null;
+  const raw = error.response?.data?.message;
+  if (typeof raw === 'string') return raw;
+  if (Array.isArray(raw) && typeof raw[0] === 'string') return raw[0];
+  return null;
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [user, setUser] = useState<Veterinario | null>(null);
@@ -78,7 +87,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       setFirebaseUser(fUser);
 
-      // ── Verificacion de acceso (whitelist) ──
+      if (getFeatureFlags().useApiCRUD) {
+        try {
+          const me = await obtenerMe();
+          setUser(mapMeToVeterinario(me));
+        } catch (error) {
+          if (isAxiosError(error)) {
+            const status = error.response?.status;
+            if (status === 403) {
+              setAccessDeniedMessage(apiErrorMessage(error) ?? MSG_DENEGADO);
+              await signOut(auth);
+              setFirebaseUser(null);
+              setUser(null);
+              setLoading(false);
+              return;
+            }
+            if (status === 503) {
+              setAccessDeniedMessage(apiErrorMessage(error) ?? MSG_NO_VERIFICABLE);
+              await signOut(auth);
+              setFirebaseUser(null);
+              setUser(null);
+              setLoading(false);
+              return;
+            }
+          }
+          console.error('Error cargando perfil vía /v1/me:', error);
+          setUser(vetFromFirebaseUser(fUser));
+        }
+        setLoading(false);
+        return;
+      }
+
+      // ── Verificacion de acceso (whitelist) legacy Firestore ──
       // OJO: esto es FAIL-CLOSED. Antes, si la lectura de la whitelist tiraba error
       // se dejaba pasar igual (fail-open "para dev"), lo cual es justo lo que un
       // atacante quiere. Ahora: si no podemos VERIFICAR el acceso, negamos.
@@ -113,19 +153,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
-      // ── Carga/creacion del doc de veterinario ──
-      if (getFeatureFlags().useApiCRUD) {
-        try {
-          const me = await obtenerMe();
-          setUser(mapMeToVeterinario(me));
-        } catch (error) {
-          console.error('Error cargando perfil vía /v1/me:', error);
-          setUser(vetFromFirebaseUser(fUser));
-        }
-        setLoading(false);
-        return;
-      }
-
+      // ── Carga/creacion del doc de veterinario (legacy) ──
       const vetDocRef = doc(db, 'veterinarios', fUser.uid);
       try {
         const vetDocSnap = await getDoc(vetDocRef);

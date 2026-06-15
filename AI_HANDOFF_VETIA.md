@@ -39,7 +39,7 @@ CRUD consultas con `VITE_USE_API_CRUD=true`: POST/GET/PATCH/DELETE `/v1/consulta
 
 Dashboard y Pacientes consumen citas vía `listarCitas()` (`/v1/citas`); sin lecturas Firestore directas en esas pantallas.
 
-Con `VITE_USE_API_CRUD=true`, perfil veterinario y contexto auth vía `GET/PATCH /v1/me` (Perfil, DetalleConsulta PDF/WhatsApp, bootstrap sin `setDoc` cliente). Brigadas vía `GET/POST/PATCH /v1/brigadas`. Legacy Firestore en rama flag off.
+Con `VITE_USE_API_CRUD=true`, perfil veterinario y contexto auth vía `GET/PATCH /v1/me` (incluye validación whitelist server-side); Brigadas vía `GET/POST/PATCH /v1/brigadas`. Legacy Firestore en rama flag off.
 
 ## Validaciones verdes
 
@@ -49,11 +49,11 @@ Con `VITE_USE_API_CRUD=true`, perfil veterinario y contexto auth vía `GET/PATCH
 | PDF server-side | `POST /pdf` + `GET /pdf/download` (emulador) o signed URL Storage (prod) |
 | Email mock | `EMAIL_MOCK=true`, `POST /email`, Playwright botón email |
 | WhatsApp + PDF | `sharing.test.ts`, Playwright popup WhatsApp |
-| API unit | `npm run test:unit` — 172/172 |
+| API unit | `npm run test:unit` — 177/177 |
 | API integration consultas | `consultas.integration.spec.ts` — **12/12** (requiere emuladores; ver abajo) |
-| API integration me | `me.integration.spec.ts` — **3/3** (GET/PATCH perfil, rechazo orgId/rol) |
+| API integration me | `me.integration.spec.ts` — **7/7** (GET/PATCH perfil, whitelist vacía/permitida/denegada/doc ausente) |
 | API integration brigadas | `brigadas.integration.spec.ts` — **4/4** (CRUD tenant, cross-tenant 403) |
-| Frontend unit | `npm run test:run` — 121/121 |
+| Frontend unit | `npm run test:run` — 123/123 |
 
 ## Integration consultas (emuladores)
 
@@ -94,8 +94,8 @@ Cubre POST/PATCH/DELETE/aprobar incl. DELETE tenant OK, cross-tenant 403, 404, a
 
 ## Siguiente paso
 
-Whitelist `configuracion/acceso` sigue en cliente (fail-closed UX). `lib/orgContext.ts` sin cablear.
+`lib/orgContext.ts` sin cablear. Legacy flag off conserva whitelist Firestore cliente.
 
 ---
 
-_Última actualización: 2026-06-15 (P2 brigadas tenant vía /v1/brigadas)_
+_Última actualización: 2026-06-15 (whitelist acceso vía GET /v1/me)_

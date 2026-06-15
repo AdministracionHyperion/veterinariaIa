@@ -7,10 +7,11 @@ import {
 import { AuditoriaService } from './auditoria.service';
 import { NotificacionesService } from './notificaciones.service';
 import { MetricasService } from './metricas.service';
+import { AccesoService } from './acceso.service';
 
 @Module({
   controllers: [NotificacionesController, MetricasController, AuditoriaController],
-  providers: [AuditoriaService, NotificacionesService, MetricasService],
-  exports: [AuditoriaService, NotificacionesService, MetricasService],
+  providers: [AuditoriaService, NotificacionesService, MetricasService, AccesoService],
+  exports: [AuditoriaService, NotificacionesService, MetricasService, AccesoService],
 })
 export class PlataformaModule {}

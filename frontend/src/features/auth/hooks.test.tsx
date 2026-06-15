@@ -69,6 +69,7 @@ vi.mock('firebase/firestore', () => ({
 import { AuthProvider, useAuth } from './hooks';
 import { getDoc, setDoc } from 'firebase/firestore';
 import { obtenerMe } from '../tenant/api';
+import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <AuthProvider>{children}</AuthProvider>
@@ -138,6 +139,62 @@ describe('useAuth - verificacion de acceso (whitelist)', () => {
     expect(obtenerMe).toHaveBeenCalled();
     expect(result.current.user?.nombre).toBe('Vet API');
     expect(setDoc).not.toHaveBeenCalled();
+    const accesoCalls = vi.mocked(getDoc).mock.calls.filter(
+      ([ref]) => (ref as { path: string }).path === 'configuracion/acceso',
+    );
+    expect(accesoCalls).toHaveLength(0);
+  });
+
+  it('con useApiCRUD=true deniega acceso si /v1/me responde 403', async () => {
+    h.useApiCRUD = true;
+    vi.mocked(obtenerMe).mockRejectedValueOnce(
+      new AxiosError(
+        'Forbidden',
+        '403',
+        {} as InternalAxiosRequestConfig,
+        undefined,
+        {
+          status: 403,
+          data: { message: 'Tu cuenta no tiene acceso a VetIA.' },
+          headers: {},
+          statusText: 'Forbidden',
+          config: {} as InternalAxiosRequestConfig,
+        },
+      ),
+    );
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(async () => {
+      await h.authCallback?.(fakeUser);
+    });
+    expect(result.current.user).toBeNull();
+    expect(result.current.accessDeniedMessage).toMatch(/no tiene acceso/i);
+    expect(h.signOutMock).toHaveBeenCalled();
+  });
+
+  it('con useApiCRUD=true fail-closed si /v1/me responde 503', async () => {
+    h.useApiCRUD = true;
+    vi.mocked(obtenerMe).mockRejectedValueOnce(
+      new AxiosError(
+        'Service Unavailable',
+        '503',
+        {} as InternalAxiosRequestConfig,
+        undefined,
+        {
+          status: 503,
+          data: { message: 'No pudimos verificar tu acceso' },
+          headers: {},
+          statusText: 'Service Unavailable',
+          config: {} as InternalAxiosRequestConfig,
+        },
+      ),
+    );
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(async () => {
+      await h.authCallback?.(fakeUser);
+    });
+    expect(result.current.user).toBeNull();
+    expect(result.current.accessDeniedMessage).toMatch(/no pudimos verificar/i);
+    expect(h.signOutMock).toHaveBeenCalled();
   });
 
   it('con useApiCRUD=false usa Firestore veterinarios/{uid}', async () => {

@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { TenantService } from './tenant.service';
+import { AccesoService } from '../plataforma/acceso.service';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthUser, Rol } from '../../common/auth/auth-user.interface';
 import { ActualizarPerfilDto } from './dto/actualizar-perfil.dto';
@@ -23,10 +24,14 @@ export interface MeResponse {
 // GET/PATCH /v1/me -> identidad, claims, membresia y perfil veterinario del usuario actual.
 @Controller('me')
 export class MeController {
-  constructor(private readonly tenant: TenantService) {}
+  constructor(
+    private readonly tenant: TenantService,
+    private readonly acceso: AccesoService,
+  ) {}
 
   @Get()
   async me(@CurrentUser() user: AuthUser): Promise<MeResponse> {
+    await this.acceso.validarEmailPermitido(user.email);
     return this.buildMeResponse(user, true);
   }
 
@@ -35,6 +40,7 @@ export class MeController {
     @CurrentUser() user: AuthUser,
     @Body() dto: ActualizarPerfilDto,
   ): Promise<MeResponse> {
+    await this.acceso.validarEmailPermitido(user.email);
     await this.tenant.asegurarPerfilVeterinario(user.uid, {
       nombre: user.email ? undefined : 'Veterinario',
       email: user.email ?? null,

@@ -53,6 +53,15 @@ describeIf('Me (integracion con emulador)', () => {
       telefono: '+57 111',
       creadoEn: admin.firestore.FieldValue.serverTimestamp(),
     });
+    await firebase.firestore.collection(COLLECTIONS.configuracion).doc('acceso').set({
+      emailsPermitidos: [],
+    });
+    try {
+      await admin.auth().getUser(UID);
+      await admin.auth().updateUser(UID, { email: EMAIL, emailVerified: true });
+    } catch {
+      await admin.auth().createUser({ uid: UID, email: EMAIL, emailVerified: true });
+    }
   });
 
   afterAll(async () => {
@@ -97,5 +106,52 @@ describeIf('Me (integracion con emulador)', () => {
       .set('Authorization', `Bearer ${idToken}`)
       .send({ orgId: 'org-hack', rol: 'admin', uid: 'otro', email: 'hack@x.com' })
       .expect(400);
+  });
+
+  it('GET /v1/me permite whitelist vacia', async () => {
+    await firebase.firestore.collection(COLLECTIONS.configuracion).doc('acceso').set({
+      emailsPermitidos: [],
+    });
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    await request(app.getHttpServer())
+      .get('/v1/me')
+      .set('Authorization', `Bearer ${idToken}`)
+      .expect(200);
+  });
+
+  it('GET /v1/me permite email en whitelist', async () => {
+    await firebase.firestore.collection(COLLECTIONS.configuracion).doc('acceso').set({
+      emailsPermitidos: [EMAIL],
+    });
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    await request(app.getHttpServer())
+      .get('/v1/me')
+      .set('Authorization', `Bearer ${idToken}`)
+      .expect(200);
+  });
+
+  it('GET /v1/me rechaza email fuera de whitelist', async () => {
+    await firebase.firestore.collection(COLLECTIONS.configuracion).doc('acceso').set({
+      emailsPermitidos: ['otro@vetia.local'],
+    });
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    const res = await request(app.getHttpServer())
+      .get('/v1/me')
+      .set('Authorization', `Bearer ${idToken}`)
+      .expect(403);
+
+    expect(res.body.message).toMatch(/no tiene acceso/i);
+  });
+
+  it('GET /v1/me permite si doc acceso no existe', async () => {
+    await firebase.firestore.collection(COLLECTIONS.configuracion).doc('acceso').delete();
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    await request(app.getHttpServer())
+      .get('/v1/me')
+      .set('Authorization', `Bearer ${idToken}`)
+      .expect(200);
+    await firebase.firestore.collection(COLLECTIONS.configuracion).doc('acceso').set({
+      emailsPermitidos: [],
+    });
   });
 });

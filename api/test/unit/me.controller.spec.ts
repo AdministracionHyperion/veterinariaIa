@@ -1,5 +1,6 @@
 import { MeController } from '../../src/modules/tenant/me.controller';
 import { TenantService } from '../../src/modules/tenant/tenant.service';
+import { AccesoService } from '../../src/modules/plataforma/acceso.service';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
 
 const perfilBase = {
@@ -31,9 +32,13 @@ describe('MeController', () => {
     } as unknown as TenantService;
   };
 
+  const accesoOk = () =>
+    ({ validarEmailPermitido: jest.fn().mockResolvedValue(undefined) }) as unknown as AccesoService;
+
   it('usa los claims del token cuando estan presentes (sin lookup miembro)', async () => {
     const tenant = tenantWith({ miembro: null });
-    const ctrl = new MeController(tenant);
+    const acceso = accesoOk();
+    const ctrl = new MeController(tenant, acceso);
     const user: AuthUser = { uid: 'u1', email: 'a@b.com', orgId: 'orgA', rol: 'admin' };
     const res = await ctrl.me(user);
     expect(res).toMatchObject({
@@ -47,11 +52,12 @@ describe('MeController', () => {
     });
     expect(tenant.obtenerMiembro).not.toHaveBeenCalled();
     expect(tenant.asegurarPerfilVeterinario).toHaveBeenCalledWith('u1', { email: 'a@b.com' });
+    expect(acceso.validarEmailPermitido).toHaveBeenCalledWith('a@b.com');
   });
 
   it('cae al doc de miembro si faltan claims', async () => {
     const tenant = tenantWith({ miembro: { orgId: 'orgB', rol: 'vet' }, perfil: { ...perfilBase, uid: 'u2', email: null } });
-    const ctrl = new MeController(tenant);
+    const ctrl = new MeController(tenant, accesoOk());
     const res = await ctrl.me({ uid: 'u2' });
     expect(res).toMatchObject({ uid: 'u2', orgId: 'orgB', rol: 'vet' });
     expect(tenant.obtenerMiembro).toHaveBeenCalledWith('u2');
@@ -66,7 +72,8 @@ describe('MeController', () => {
       actualizarPerfilVeterinario: jest.fn().mockResolvedValue(perfilActualizado),
       obtenerNombreOrganizacion: jest.fn().mockResolvedValue(null),
     } as unknown as TenantService;
-    const ctrl = new MeController(tenant);
+    const acceso = accesoOk();
+    const ctrl = new MeController(tenant, acceso);
     const user: AuthUser = { uid: 'u1', email: 'a@b.com', orgId: 'orgA', rol: 'vet' };
     const res = await ctrl.actualizarPerfil(user, { telefono: '999', veterinaria: 'Nueva' });
     expect(tenant.actualizarPerfilVeterinario).toHaveBeenCalledWith('u1', {

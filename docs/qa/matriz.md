@@ -60,6 +60,7 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R52 | Dashboard/Pacientes citas sin Firestore directo (`listarCitas` /v1, filtro cliente) | E4/E11 | `frontend test:run` + Playwright tenant | OK |
 | R53 | Perfil/vet context tenant (`GET/PATCH /v1/me`, Perfil/DetalleConsulta/auth sin FS vet con `CRUD=true`) | E6/E8 | `me.integration.spec.ts` + `tenant/api.test.ts` + `auth/hooks.test.tsx` + Playwright | OK |
 | R54 | Brigadas tenant (`GET/POST/PATCH /v1/brigadas`, orgId server-side, cross-tenant 403) | E6/E8 | `brigadas.service.spec.ts` + `brigadas.integration.spec.ts` + `brigadas/api.test.ts` | OK |
+| R55 | Whitelist acceso tenant (`GET /v1/me` valida `configuracion/acceso` server-side; auth sin FS con `CRUD=true`) | E6/E8 | `acceso.service.spec.ts` + `me.integration.spec.ts` + `auth/hooks.test.tsx` | OK |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.
