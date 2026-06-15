@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Environment variables - NUNCA subir a GitHub
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+# Claves filtradas de otros proyectos (no deben volver al repo)
+dossier-forge-keys.env.txt
+
+# Build
+frontend/dist/
+
+# System
+.DS_Store
+Thumbs.db

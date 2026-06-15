@@ -1,0 +1,295 @@
+# RUNBOOK — levantar y operar VetIA
+
+Guía práctica para correr todo en local, hacer la migración, desplegar a Cloud Run y salir de los
+líos típicos. Los comandos son para **Windows / PowerShell** (usá `;` para encadenar, no `&&`).
+
+> Pre-requisitos: Node 20, `firebase-tools` global (`npm i -g firebase-tools`), y opcional `gcloud`
+> para deploy. Proyecto Firebase por defecto: `vetia-dd652` (en `.firebaserc`).
+
+---
+
+## TL;DR (todo en local con emuladores)
+
+```powershell
+# 1) Emuladores (terminal 1)
+firebase emulators:start --project vetia-dd652            # UI en http://localhost:4000
+
+# 2) API (terminal 2)
+cd api
+copy .env.example .env
+npm install
+$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"; $env:STORAGE_EMULATOR_HOST="http://127.0.0.1:9199"; $env:GCLOUD_PROJECT="vetia-dd652"
+npm run start:dev                                          # http://localhost:8080/v1/health
+
+# 3) Frontend (terminal 3)
+cd frontend
+copy .env.example .env.local
+npm install
+npm run dev                                                # http://localhost:5173
+```
+
+---
+
+## Emuladores de Firebase
+
+`firebase.json` declara los emuladores: auth **9099**, firestore **8080**, storage **9199**,
+functions **5001**, UI **4000**.
+
+```powershell
+firebase emulators:start --project vetia-dd652
+# o solo los que necesitás:
+firebase emulators:start --only firestore,auth,storage --project vetia-dd652
+```
+
+Para que `firebase-admin` (en la API y los scripts) hable con los emuladores en vez de la nube,
+exportá **antes** de arrancar:
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"
+$env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"
+$env:STORAGE_EMULATOR_HOST="http://127.0.0.1:9199"
+$env:GCLOUD_PROJECT="vetia-dd652"
+```
+
+---
+
+## API (NestJS)
+
+```powershell
+cd api
+copy .env.example .env      # completá GEMINI_API_KEY, email, etc.
+npm install
+npm run start:dev           # ts-node, http://localhost:8080/v1/health
+```
+
+Otros scripts útiles:
+
+```powershell
+npm run typecheck           # tsc --noEmit (estricto)
+npm run lint                # eslint
+npm run build               # compila a dist/
+npm run start               # node dist/main.js (prod local)
+```
+
+---
+
+## Frontend
+
+```powershell
+cd frontend
+copy .env.example .env.local
+npm install
+npm run dev                 # http://localhost:5173
+```
+
+Otros scripts:
+
+```powershell
+npm run typecheck           # tsc -b
+npm run build               # tsc -b ; vite build
+npm run preview             # sirve el build
+npm run lint                # eslint .
+```
+
+Para apuntar el front a la API local, dejá `VITE_API_BASE_URL=http://localhost:8080`. Para empezar
+a usar la API de a poco, prendé un flag (ver [API.md](./API.md#feature-flags)):
+
+```dotenv
+VITE_USE_API_HC=true
+```
+
+---
+
+## Migración multi-tenant
+
+La migración es **idempotente** y **reversible**. Probala siempre primero contra el emulador.
+
+```powershell
+cd api
+$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:GCLOUD_PROJECT="vetia-dd652"
+npm run seed:emulator        # datos de ejemplo (exige emulador; no corre contra prod)
+npm run migrate              # crea org por defecto, miembros y backfillea orgId
+npm run migrate -- --revert  # rollback: quita orgId, borra miembros migrados, limpia claims
+```
+
+Variables opcionales:
+
+| Var | Default | Qué hace |
+|---|---|---|
+| `MIGRATION_ORG_ID` | `org-default` | id de la org por defecto |
+| `MIGRATION_ORG_NOMBRE` | `Clinica VetIA (migrada)` | nombre de la org |
+
+> Para correr contra **producción**, no setees `FIRESTORE_EMULATOR_HOST` y asegurate de tener las
+> credenciales GCP correctas (`gcloud auth application-default login` o un service account). Hacé
+> backup antes.
+
+---
+
+## Cloud Functions (legacy)
+
+Las funciones viven en `functions/` (`generarNumeroHC`, `enviarHistorialEmail`). El email usa
+secrets:
+
+```powershell
+cd functions
+npm install
+firebase functions:secrets:set EMAIL_PASS
+firebase functions:secrets:set SENDGRID_API_KEY     # opcional; si no, cae a SMTP
+firebase deploy --only functions
+```
+
+---
+
+## Deploy a Cloud Run (API)
+
+> Pendiente de ejecutar en un entorno con credenciales GCP. Comandos listos:
+
+```bash
+gcloud run deploy vetia-api --source api --region us-central1 \
+  --set-env-vars QUEUE_DRIVER=cloudtasks,IA_WORKER_URL=https://<url>/v1/ia/procesar \
+  --set-secrets GEMINI_API_KEY=GEMINI_API_KEY:latest,EMAIL_PASS=EMAIL_PASS:latest
+```
+
+Crear la cola de Cloud Tasks (solo una vez):
+
+```bash
+gcloud tasks queues create vetia-ia --location us-central1
+```
+
+Pasos recomendados:
+
+1. Subí los secrets a Secret Manager (`GEMINI_API_KEY`, `EMAIL_PASS`, opcional `SENDGRID_API_KEY`).
+2. Creá la cola `vetia-ia`.
+3. `gcloud run deploy` con `QUEUE_DRIVER=cloudtasks` e `IA_WORKER_URL` apuntando a tu propia URL
+   (`/v1/ia/procesar`).
+4. Seteá `IA_WORKER_SECRET` (o configurá OIDC con `CLOUD_TASKS_INVOKER_SA`) para proteger el worker.
+5. Restringí `CORS_ORIGIN` al dominio real del frontend.
+6. Apuntá el front (`VITE_API_BASE_URL`) a la URL de Cloud Run y prendé flags de a uno.
+
+---
+
+## Variables de entorno (API)
+
+De `api/src/common/config/env.ts` y `main.ts`:
+
+| Var | Default | Notas |
+|---|---|---|
+| `PORT` | `8080` | Cloud Run lo inyecta |
+| `API_PREFIX` | `v1` | prefijo global |
+| `CORS_ORIGIN` | (abierto) | CSV de orígenes; en prod restringí |
+| `FIREBASE_PROJECT_ID` | `vetia-dd652` | |
+| `GCLOUD_PROJECT` | (cae a `FIREBASE_PROJECT_ID`) | |
+| `STORAGE_BUCKET` | `vetia-dd652.appspot.com` | |
+| `FIRESTORE_EMULATOR_HOST` | (vacío) | si está → usa emuladores |
+| `FIREBASE_AUTH_EMULATOR_HOST` | (vacío) | |
+| `STORAGE_EMULATOR_HOST` | `http://127.0.0.1:9199` | usado por storage en modo emulador |
+| `GEMINI_API_KEY` | `''` | **requerida** para IA real |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | |
+| `GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta` | |
+| `SENDGRID_API_KEY` | (vacío) | si está → SendGrid; si no → SMTP |
+| `EMAIL_FROM` | (cae a `EMAIL_USER`) | |
+| `EMAIL_USER` | `vetiasoporte@gmail.com` | |
+| `EMAIL_HOST` | (vacío) | si vacío → Gmail service |
+| `EMAIL_PORT` | `587` | |
+| `EMAIL_SECURE` | `false` | |
+| `EMAIL_PASS` | (vacío) | |
+| `EMAIL_RATE_LIMIT_MAX` | `5` | envíos por ventana por destinatario |
+| `EMAIL_RATE_LIMIT_WINDOW_MS` | `60000` | ventana del rate limit |
+| `QUEUE_DRIVER` | `inmemory` | `cloudtasks` para prod |
+| `CLOUD_TASKS_LOCATION` | `us-central1` | |
+| `CLOUD_TASKS_QUEUE` | `vetia-ia` | |
+| `IA_WORKER_URL` | `''` | URL de `/v1/ia/procesar` |
+| `CLOUD_TASKS_INVOKER_SA` | (vacío) | service account OIDC opcional |
+| `IA_WORKER_SECRET` | (vacío) | si está → exige header `x-worker-secret` en el worker |
+
+### Variables del frontend (`VITE_`)
+
+| Var | Default | Notas |
+|---|---|---|
+| `VITE_FIREBASE_*` | — | config pública del cliente (no son secretos) |
+| `VITE_API_BASE_URL` | `http://localhost:8080` | base de la API |
+| `VITE_USE_API_HC` | `false` | flag Strangler |
+| `VITE_USE_API_IA` | `false` | flag Strangler |
+| `VITE_USE_API_DOCS` | `false` | flag Strangler (PDF + email) |
+| `VITE_WHATSAPP_COUNTRY_CODE` | `57` | prefijo por defecto si el propietario no trae `codigoPais` |
+
+> **La key de Gemini NO va en el frontend.** Vive solo server-side (`api/` y `functions/`).
+
+### Secrets
+
+| Secret | Dónde | Cómo |
+|---|---|---|
+| `GEMINI_API_KEY` | API (Cloud Run) | Secret Manager → `--set-secrets` |
+| `EMAIL_PASS` | API + Functions | `firebase functions:secrets:set EMAIL_PASS` / Secret Manager |
+| `SENDGRID_API_KEY` | API + Functions (opcional) | íd. |
+| `IA_WORKER_SECRET` | API | env var en Cloud Run |
+
+---
+
+## Troubleshooting
+
+### El build del frontend falla por el binding nativo de rolldown (Vite 8)
+
+Vite 8 usa **rolldown**, que trae un binding nativo por plataforma. Si el binding correcto no quedó
+instalado (típico tras copiar `node_modules` entre máquinas/SO, o instalaciones interrumpidas), el
+`vite build` revienta con un error de módulo nativo no encontrado.
+
+**Arreglo:** reinstalá limpio para que baje el binario de tu plataforma.
+
+```powershell
+cd frontend
+Remove-Item -Recurse -Force node_modules
+Remove-Item -Force package-lock.json     # solo si sigue fallando
+npm install
+npm run build
+```
+
+### Disco lleno (instalaciones que fallan a mitad)
+
+Síntomas: `npm install` o `playwright install` se cortan, errores `ENOSPC` o binarios incompletos
+(ver el ítem de rolldown). Es lo que pasó al instalar los navegadores de Playwright.
+
+**Arreglo:**
+
+```powershell
+npm cache clean --force
+# liberá espacio y reintentá
+cd frontend
+npm install
+```
+
+### Navegadores de Playwright no instalados
+
+Los e2e necesitan Chromium. Si nunca se instaló (por disco/red):
+
+```powershell
+cd frontend
+npm run e2e:install      # playwright install
+npm run e2e
+```
+
+### La API no se conecta a Firebase / pega a producción sin querer
+
+Verificá las env de emulador **antes** de arrancar la API (`FIRESTORE_EMULATOR_HOST`, etc.). Si
+están seteadas, `firebase-admin` usa los emuladores; si no, intenta ir a la nube (y necesita
+credenciales).
+
+### `401` en todos los endpoints
+
+Falta el header `Authorization: Bearer <ID token>` o el token expiró. En el front lo agrega el
+interceptor de `apiClient` automáticamente; si pegás a mano (curl/Postman), conseguí un ID token
+válido del usuario logueado.
+
+### `403` aunque el usuario está logueado
+
+El recurso es de otro tenant/dueño (`assertAcceso`), o el endpoint pide rol `admin` y el usuario no
+lo tiene. Revisá los custom claims del usuario (`GET /v1/organizaciones/me`).
+
+### El seed se niega a correr
+
+`seed-emulator.ts` **exige** `FIRESTORE_EMULATOR_HOST` para no tocar prod por accidente. Seteala.
+
+---
+
+> Relacionado: [TESTING](./TESTING.md) para correr las suites, [API](./API.md) para el contrato y
+> [PASO-A-PASO](./PASO-A-PASO.md) para el contexto de qué se hizo.

@@ -1,0 +1,145 @@
+rules_version = '2';
+
+// VetIA - reglas de Firestore.
+// Estrategia: durante la migracion multi-tenant convivimos con datos viejos que
+// solo tienen veterinarioId y datos nuevos que ya traen orgId. Por eso cada chequeo
+// intenta primero el aislamiento por orgId (request.auth.token.orgId, seteado via
+// custom claims) y si el doc todavia no tiene orgId cae al dueño legacy (veterinarioId).
+// Ojo: cuando todos los docs tengan orgId conviene borrar el fallback para cerrar del todo.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helpers ────────────────────────────────────────────────
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    // El orgId vive en los custom claims que setea el backend (Admin SDK).
+    function tokenOrg() {
+      return request.auth.token.orgId;
+    }
+
+    function hasOrgClaim() {
+      return isSignedIn() && 'orgId' in request.auth.token && request.auth.token.orgId != null;
+    }
+
+    function rol() {
+      return hasOrgClaim() && 'rol' in request.auth.token ? request.auth.token.rol : 'vet';
+    }
+
+    function isAdmin() {
+      return rol() == 'admin';
+    }
+
+    // Acceso a un doc existente con veterinarioId: mismo tenant, o dueño legacy.
+    function ownsByVet(data) {
+      return (hasOrgClaim() && 'orgId' in data && data.orgId == tokenOrg())
+             || (!('orgId' in data) && data.veterinarioId == uid());
+    }
+
+    // Igual que arriba pero para brigadas, que reparten varios vets en un array.
+    function ownsByVetList(data) {
+      return (hasOrgClaim() && 'orgId' in data && data.orgId == tokenOrg())
+             || (!('orgId' in data) && uid() in data.veterinarioIds);
+    }
+
+    // En creates validamos el payload entrante (request.resource), no el doc viejo.
+    function createOrgOk(data) {
+      // si el usuario tiene org, lo que escribe debe quedar en SU org.
+      // si todavia no tiene org (legacy), exigimos que el doc sea suyo por veterinarioId.
+      return (hasOrgClaim() && 'orgId' in data && data.orgId == tokenOrg())
+             || (!hasOrgClaim() && data.veterinarioId == uid());
+    }
+
+    // ── organizaciones ─────────────────────────────────────────
+    // Lectura solo para miembros de esa org. La escritura la maneja el backend con
+    // Admin SDK (se salta las reglas), por eso aqui la dejamos solo a admin del propio tenant.
+    match /organizaciones/{orgId} {
+      allow read: if hasOrgClaim() && tokenOrg() == orgId;
+      allow create, update, delete: if isAdmin() && tokenOrg() == orgId;
+    }
+
+    // ── miembros ───────────────────────────────────────────────
+    // Cada quien lee su propia membresia; un admin lee/gestiona las de su org.
+    // El alta real la hace el backend (setea custom claims), aqui solo permitimos
+    // que el admin ajuste roles dentro de su tenant.
+    match /miembros/{memberUid} {
+      allow read: if isSignedIn() && (memberUid == uid()
+                  || (isAdmin() && resource.data.orgId == tokenOrg()));
+      allow create, update: if isAdmin()
+                  && request.resource.data.orgId == tokenOrg();
+      // en delete no hay request.resource.data; validamos contra el doc existente.
+      allow delete: if isAdmin() && resource.data.orgId == tokenOrg();
+    }
+
+    // ── veterinarios (perfil) ──────────────────────────────────
+    // Perfil personal: cada quien gestiona el suyo. Lo dejamos por uid del doc.
+    match /veterinarios/{vetUid} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && vetUid == uid();
+      allow delete: if isSignedIn() && vetUid == uid();
+    }
+
+    // ── pacientes ──────────────────────────────────────────────
+    match /pacientes/{pacienteId} {
+      allow read: if isSignedIn() && ownsByVet(resource.data);
+      allow create: if isSignedIn() && createOrgOk(request.resource.data);
+      allow update: if isSignedIn() && ownsByVet(resource.data)
+                    && ownsByVet(request.resource.data);
+      // borrar: admin del tenant o el dueño legacy. El asistente no borra.
+      allow delete: if isSignedIn() && ownsByVet(resource.data)
+                    && (isAdmin() || rol() == 'vet' || !hasOrgClaim());
+    }
+
+    // ── consultas ──────────────────────────────────────────────
+    match /consultas/{consultaId} {
+      allow read: if isSignedIn() && ownsByVet(resource.data);
+      allow create: if isSignedIn() && createOrgOk(request.resource.data);
+      allow update: if isSignedIn() && ownsByVet(resource.data)
+                    && ownsByVet(request.resource.data);
+      allow delete: if isSignedIn() && ownsByVet(resource.data)
+                    && (isAdmin() || rol() == 'vet' || !hasOrgClaim());
+    }
+
+    // ── citas ──────────────────────────────────────────────────
+    match /citas/{citaId} {
+      allow read: if isSignedIn() && ownsByVet(resource.data);
+      allow create: if isSignedIn() && createOrgOk(request.resource.data);
+      allow update: if isSignedIn() && ownsByVet(resource.data)
+                    && ownsByVet(request.resource.data);
+      allow delete: if isSignedIn() && ownsByVet(resource.data);
+    }
+
+    // ── brigadas ───────────────────────────────────────────────
+    match /brigadas/{brigadaId} {
+      allow read: if isSignedIn() && ownsByVetList(resource.data);
+      allow create: if isSignedIn()
+                    && ((hasOrgClaim() && request.resource.data.orgId == tokenOrg())
+                        || (!hasOrgClaim() && uid() in request.resource.data.veterinarioIds));
+      allow update: if isSignedIn() && ownsByVetList(resource.data);
+      allow delete: if isSignedIn() && ownsByVetList(resource.data)
+                    && (isAdmin() || !hasOrgClaim());
+    }
+
+    // ── configuracion ──────────────────────────────────────────
+    // El contador HC y la whitelist los toca el backend (Admin SDK, se salta reglas).
+    // Desde el cliente: lectura para usuarios autenticados, escritura prohibida.
+    // Ojo: NUNCA dejes el contador escribible desde el cliente o cualquiera puede
+    // pisar la numeracion de historias clinicas.
+    match /configuracion/{docId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    // Por defecto: nada. Si aparece una coleccion nueva, que falle ruidosamente
+    // en vez de quedar abierta por accidente.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

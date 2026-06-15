@@ -1,0 +1,73 @@
+import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
+import { HcService, NumeroHcResult } from './hc.service';
+import { PdfService } from './pdf.service';
+import { EmailConsultaDto } from './dto/email.dto';
+import { EmailService } from '../email/email.service';
+import { IaService } from '../ia/ia.service';
+import { ConsultasRepository } from './consultas.repository';
+import { ProcesarConsultaDto } from '../ia/dto/procesar.dto';
+import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { AuthUser } from '../../common/auth/auth-user.interface';
+import { assertAcceso } from '../../common/auth/access';
+
+@Controller('consultas')
+export class ConsultasController {
+  constructor(
+    private readonly hc: HcService,
+    private readonly pdf: PdfService,
+    private readonly email: EmailService,
+    private readonly ia: IaService,
+    private readonly consultas: ConsultasRepository,
+  ) {}
+
+  // POST /v1/consultas/:id/hc -> { numeroHC }. Reemplaza la Cloud Function generarNumeroHC
+  // pero con numeracion por clinica (sin el contador global que se congestiona).
+  @Post(':id/hc')
+  @HttpCode(200)
+  async generarHc(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<NumeroHcResult> {
+    return this.hc.generarParaConsulta(id, user);
+  }
+
+  // POST /v1/consultas/:id/pdf -> { url } (signed URL temporal).
+  @Post(':id/pdf')
+  @HttpCode(200)
+  async generarPdf(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<{ url: string }> {
+    return this.pdf.generar(id, user);
+  }
+
+  // POST /v1/consultas/:id/email -> { success: true }.
+  @Post(':id/email')
+  @HttpCode(200)
+  async enviarEmail(
+    @Param('id') id: string,
+    @Body() dto: EmailConsultaDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<{ success: true }> {
+    // chequeo de tenant: solo mandas el email de una consulta a la que tienes acceso.
+    const consulta = await this.consultas.getById(id);
+    assertAcceso(user, consulta);
+    return this.email.enviarHistorial(dto);
+  }
+
+  // POST /v1/consultas/:id/procesar -> encola el pipeline async de IA (no en el contrato base,
+  // es el camino escalable de la fase 5: el cliente sube el audio a Storage y manda audioPath).
+  @Post(':id/procesar')
+  @HttpCode(202)
+  async procesar(
+    @Param('id') id: string,
+    @Body() dto: ProcesarConsultaDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<{ estado: 'procesando' }> {
+    const consulta = await this.consultas.getById(id);
+    assertAcceso(user, consulta);
+    await this.ia.encolarProcesamiento({
+      consultaId: id,
+      orgId: user.orgId ?? consulta.orgId,
+      veterinarioId: consulta.veterinarioId,
+      audioPath: dto.audioPath,
+      audioBase64: dto.audioBase64,
+      mimeType: dto.mimeType,
+    });
+    return { estado: 'procesando' };
+  }
+}

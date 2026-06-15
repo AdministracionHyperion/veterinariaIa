@@ -1,0 +1,45 @@
+rules_version = '2';
+
+// VetIA - reglas de Storage.
+// Dos arboles importantes:
+//   audios/{uid}/...      -> grabaciones de consulta, las sube el dueño.
+//   historiales/...       -> PDFs de historia clinica.
+// El backend (Admin SDK) se salta estas reglas, asi que estos chequeos son para el
+// acceso directo del cliente. Mantenemos el modelo "el uid de la carpeta manda" que
+// ya usaba la app (audios/{veterinarioId}/...) y por ahora seguimos atando historiales
+// al usuario autenticado. Cuando el PDF pase 100% por la API (signed URLs) se puede
+// cerrar historiales del todo al cliente.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Audios: solo el dueño de la carpeta (su propio uid) lee/escribe.
+    // Limitamos tamaño y content-type para no usar el bucket como vertedero.
+    match /audios/{userId}/{allPaths=**} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow write: if isSignedIn() && request.auth.uid == userId
+                   && request.resource.size < 50 * 1024 * 1024
+                   && request.resource.contentType.matches('audio/.*');
+    }
+
+    // Historiales (PDFs). Hoy el nombre es historiales/{consultaId}.pdf y no lleva uid,
+    // asi que no podemos atar por carpeta sin romper la app actual. Permitimos lectura/escritura
+    // a usuarios autenticados (la autorizacion fina la hace la API al generar signed URLs).
+    // Pendiente de endurecer: mover a historiales/{orgId}/{consultaId}.pdf y validar tenant.
+    match /historiales/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+                   && request.resource.size < 20 * 1024 * 1024
+                   && request.resource.contentType == 'application/pdf';
+    }
+
+    // Resto: cerrado por defecto.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

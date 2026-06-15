@@ -1,0 +1,160 @@
+import { createContext, useContext, useEffect, useState } from 'react';
+import type { User as FirebaseUser } from 'firebase/auth';
+import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, googleProvider, db } from '../../lib/firebase';
+import { toDate } from '../../lib/mappers';
+import type { Veterinario } from '../../types';
+
+interface AuthContextType {
+  user: Veterinario | null;
+  firebaseUser: FirebaseUser | null;
+  loading: boolean;
+  accessDeniedMessage: string | null;
+  loginWithGoogle: () => Promise<void>;
+  logout: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const MSG_DENEGADO = 'Tu cuenta no tiene acceso a VetIA. Contacta al administrador.';
+const MSG_NO_VERIFICABLE =
+  'No pudimos verificar tu acceso en este momento. Intenta de nuevo más tarde o contacta al administrador.';
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [user, setUser] = useState<Veterinario | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [accessDeniedMessage, setAccessDeniedMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (fUser) => {
+      setLoading(true);
+      setAccessDeniedMessage(null);
+
+      if (!fUser) {
+        setFirebaseUser(null);
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+
+      setFirebaseUser(fUser);
+
+      // ── Verificacion de acceso (whitelist) ──
+      // OJO: esto es FAIL-CLOSED. Antes, si la lectura de la whitelist tiraba error
+      // se dejaba pasar igual (fail-open "para dev"), lo cual es justo lo que un
+      // atacante quiere. Ahora: si no podemos VERIFICAR el acceso, negamos.
+      // Las reglas de verdad viven server-side (firestore.rules / API); esto es solo
+      // una primera barrera de UX.
+      try {
+        const accesoSnap = await getDoc(doc(db, 'configuracion', 'acceso'));
+
+        if (accesoSnap.exists()) {
+          const data = accesoSnap.data();
+          const emailsPermitidos: string[] = data.emailsPermitidos || [];
+          // lista vacia = whitelist no configurada (no es un fallo de verificacion):
+          // se permite entrar. Lista con elementos = se exige pertenecer.
+          if (emailsPermitidos.length > 0 && !emailsPermitidos.includes(fUser.email || '')) {
+            setAccessDeniedMessage(MSG_DENEGADO);
+            await signOut(auth);
+            setFirebaseUser(null);
+            setUser(null);
+            setLoading(false);
+            return;
+          }
+        }
+        // doc inexistente = sin whitelist configurada -> se permite (single-tenant inicial)
+      } catch (error) {
+        console.error('Error verificando whitelist de acceso:', error);
+        // No pudimos leer la config: NO sabemos si tiene acceso => denegamos.
+        setAccessDeniedMessage(MSG_NO_VERIFICABLE);
+        await signOut(auth);
+        setFirebaseUser(null);
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+
+      // ── Carga/creacion del doc de veterinario ──
+      const vetDocRef = doc(db, 'veterinarios', fUser.uid);
+      try {
+        const vetDocSnap = await getDoc(vetDocRef);
+        if (vetDocSnap.exists()) {
+          const data = vetDocSnap.data();
+          setUser({
+            uid: data.uid,
+            nombre: data.nombre,
+            email: data.email,
+            foto: data.foto,
+            creadoEn: toDate(data.creadoEn),
+          });
+        } else {
+          const newVet: Veterinario = {
+            uid: fUser.uid,
+            nombre: fUser.displayName || 'Veterinario',
+            email: fUser.email || '',
+            foto: fUser.photoURL || undefined,
+            creadoEn: new Date(),
+          };
+          await setDoc(vetDocRef, newVet);
+          setUser(newVet);
+        }
+      } catch (error) {
+        console.error('Error obteniendo/creando el registro de veterinario:', error);
+        // El acceso YA quedo verificado arriba; aca solo cargamos el perfil. Si
+        // Firestore falla, damos un estado minimo basado en Auth (no es un agujero
+        // de seguridad: la identidad ya esta validada por Firebase Auth).
+        setUser({
+          uid: fUser.uid,
+          nombre: fUser.displayName || 'Veterinario',
+          email: fUser.email || '',
+          foto: fUser.photoURL || undefined,
+          creadoEn: new Date(),
+        });
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const loginWithGoogle = async () => {
+    setLoading(true);
+    setAccessDeniedMessage(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (error) {
+      console.error('Error logging in with Google:', error);
+      setLoading(false);
+      throw error;
+    }
+  };
+
+  const logout = async () => {
+    setLoading(true);
+    try {
+      await signOut(auth);
+    } catch (error) {
+      console.error('Error logging out:', error);
+      setLoading(false);
+      throw error;
+    }
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{ user, firebaseUser, loading, accessDeniedMessage, loginWithGoogle, logout }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth debe ser utilizado dentro de un AuthProvider');
+  }
+  return context;
+};

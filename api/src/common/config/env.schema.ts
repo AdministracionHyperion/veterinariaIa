@@ -1,0 +1,103 @@
+// Validacion fail-fast de las variables de entorno al boot. Si falta algo critico o
+// un valor es invalido, la API NO arranca y dice exactamente que esta mal. Esto evita
+// el clasico "arranco pero explota en runtime" cuando una env esta mal escrita.
+//
+// Filosofia: en dev/test/emulador somos permisivos (casi todo tiene default), pero en
+// produccion exigimos las claves de los proveedores que de verdad vamos a usar segun
+// STT_PROVIDER / LLM_PROVIDER / QUEUE_DRIVER. Asi el deploy falla temprano, no a mitad
+// de una consulta clinica.
+import { z } from 'zod';
+
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().max(65535).default(8080),
+    API_PREFIX: z.string().min(1).default('v1'),
+    CORS_ORIGIN: z.string().optional(),
+
+    // Firebase / GCP
+    GCLOUD_PROJECT: z.string().optional(),
+    FIREBASE_PROJECT_ID: z.string().optional(),
+    STORAGE_BUCKET: z.string().optional(),
+    FIRESTORE_EMULATOR_HOST: z.string().optional(),
+    FIREBASE_AUTH_EMULATOR_HOST: z.string().optional(),
+    STORAGE_EMULATOR_HOST: z.string().optional(),
+
+    // Seleccion de proveedores de IA (adaptadores intercambiables).
+    STT_PROVIDER: z.enum(['openai', 'gemini']).default('openai'),
+    LLM_PROVIDER: z.enum(['anthropic', 'openai', 'gemini']).default('anthropic'),
+
+    // Claves de IA (SOLO server-side). Opcionales en dev/test; requeridas en prod segun proveedor.
+    ANTHROPIC_API_KEY: z.string().optional(),
+    ANTHROPIC_MODEL: z.string().default('claude-sonnet-4-6'),
+    ANTHROPIC_MODEL_COMPLEX: z.string().default('claude-opus-4-8'),
+    OPENAI_API_KEY: z.string().optional(),
+    OPENAI_STT_MODEL: z.string().default('gpt-4o-transcribe'),
+    GEMINI_API_KEY: z.string().optional(),
+    GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+    GEMINI_BASE_URL: z.string().url().default('https://generativelanguage.googleapis.com/v1beta'),
+
+    // Email
+    EMAIL_FROM: z.string().default('vetiasoporte@gmail.com'),
+    SENDGRID_API_KEY: z.string().optional(),
+    EMAIL_HOST: z.string().optional(),
+    EMAIL_PORT: z.coerce.number().int().positive().default(587),
+    EMAIL_SECURE: z
+      .preprocess((v) => v === 'true' || v === '1' || v === true, z.boolean())
+      .default(false),
+    EMAIL_USER: z.string().optional(),
+    EMAIL_PASS: z.string().optional(),
+    EMAIL_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
+    EMAIL_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
+
+    // Cola IA asincrona
+    QUEUE_DRIVER: z.enum(['inmemory', 'cloudtasks']).default('inmemory'),
+    CLOUD_TASKS_LOCATION: z.string().default('us-central1'),
+    CLOUD_TASKS_QUEUE: z.string().default('vetia-ia'),
+    IA_WORKER_URL: z.string().optional(),
+    CLOUD_TASKS_INVOKER_SA: z.string().optional(),
+    IA_WORKER_SECRET: z.string().optional(),
+
+    // Pagos Wompi (sandbox/prod). Opcionales hasta activar pagos.
+    WOMPI_PUBLIC_KEY: z.string().optional(),
+    WOMPI_PRIVATE_KEY: z.string().optional(),
+    WOMPI_EVENTS_SECRET: z.string().optional(),
+    WOMPI_BASE_URL: z.string().url().default('https://sandbox.wompi.co/v1'),
+
+    // Sesion
+    SESSION_INACTIVITY_HOURS: z.coerce.number().positive().default(8),
+  })
+  .superRefine((env, ctx) => {
+    // En produccion real (no emulador) exigimos las claves de los proveedores elegidos.
+    const usaEmulador = !!env.FIRESTORE_EMULATOR_HOST;
+    const esProd = env.NODE_ENV === 'production' && !usaEmulador;
+    if (!esProd) return;
+
+    const requerir = (cond: boolean, campo: string, motivo: string): void => {
+      if (cond) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [campo], message: motivo });
+      }
+    };
+
+    requerir(env.LLM_PROVIDER === 'anthropic' && !env.ANTHROPIC_API_KEY, 'ANTHROPIC_API_KEY', 'requerida porque LLM_PROVIDER=anthropic');
+    requerir(env.LLM_PROVIDER === 'openai' && !env.OPENAI_API_KEY, 'OPENAI_API_KEY', 'requerida porque LLM_PROVIDER=openai');
+    requerir(env.LLM_PROVIDER === 'gemini' && !env.GEMINI_API_KEY, 'GEMINI_API_KEY', 'requerida porque LLM_PROVIDER=gemini');
+    requerir(env.STT_PROVIDER === 'openai' && !env.OPENAI_API_KEY, 'OPENAI_API_KEY', 'requerida porque STT_PROVIDER=openai');
+    requerir(env.STT_PROVIDER === 'gemini' && !env.GEMINI_API_KEY, 'GEMINI_API_KEY', 'requerida porque STT_PROVIDER=gemini');
+    requerir(env.QUEUE_DRIVER === 'cloudtasks' && !env.IA_WORKER_URL, 'IA_WORKER_URL', 'requerida porque QUEUE_DRIVER=cloudtasks');
+    requerir(env.QUEUE_DRIVER === 'cloudtasks' && !env.IA_WORKER_SECRET && !env.CLOUD_TASKS_INVOKER_SA, 'IA_WORKER_SECRET', 'requiere IA_WORKER_SECRET o CLOUD_TASKS_INVOKER_SA (OIDC)');
+  });
+
+export type Env = z.infer<typeof envSchema>;
+
+// Parsea y valida. Lanza un Error claro y agregado si algo no cuadra.
+export function validateEnv(raw: NodeJS.ProcessEnv = process.env): Env {
+  const parsed = envSchema.safeParse(raw);
+  if (!parsed.success) {
+    const detalle = parsed.error.issues
+      .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`)
+      .join('; ');
+    throw new Error(`Configuracion de entorno invalida -> ${detalle}`);
+  }
+  return parsed.data;
+}

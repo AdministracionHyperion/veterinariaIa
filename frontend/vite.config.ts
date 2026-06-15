@@ -1,0 +1,50 @@
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+import { VitePWA } from 'vite-plugin-pwa'
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['favicon.svg'],
+      manifest: {
+        name: 'VetIA - Notas Clínicas Veterinarias',
+        short_name: 'VetIA',
+        description: 'Historias clínicas veterinarias con IA: graba, transcribe y estructura en SOAP.',
+        theme_color: '#0f6e56',
+        background_color: '#0a0f1a',
+        display: 'standalone',
+        orientation: 'portrait',
+        start_url: '/',
+        scope: '/',
+        lang: 'es',
+        icons: [
+          { src: '/icons/icon.svg', sizes: '192x192', type: 'image/svg+xml' },
+          { src: '/icons/icon.svg', sizes: '512x512', type: 'image/svg+xml' },
+          { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        navigateFallback: '/index.html',
+        runtimeCaching: [
+          {
+            // datos GET de la API: stale-while-revalidate para que la app abra offline
+            urlPattern: ({ url }) => url.pathname.startsWith('/v1') && url.search === '',
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'vetia-api',
+              networkTimeoutSeconds: 5,
+              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 },
+            },
+          },
+        ],
+      },
+      devOptions: { enabled: false },
+    }),
+  ],
+})

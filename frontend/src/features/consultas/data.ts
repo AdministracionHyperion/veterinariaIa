@@ -1,0 +1,120 @@
+import {
+  collection,
+  query,
+  where,
+  getDocs,
+  doc,
+  getDoc,
+  addDoc,
+  updateDoc,
+  orderBy,
+  deleteDoc,
+} from 'firebase/firestore';
+import { db } from '../../lib/firebase';
+import { toDate } from '../../lib/mappers';
+import { AppError } from '../../lib/errors';
+import type { Consulta } from '../../types';
+
+// Acceso a datos de consultas (Firestore). La parte de IA/HC/docs (con feature flags)
+// vive en api.ts; esto es solo CRUD puro de la coleccion 'consultas'.
+
+const mapConsulta = (id: string, data: Record<string, unknown>): Consulta =>
+  ({
+    id,
+    ...data,
+    fechaHora: toDate(data.fechaHora),
+    creadoEn: toDate(data.creadoEn),
+  }) as Consulta;
+
+export const listarConsultasPorPaciente = async (
+  uid: string,
+  pacienteId: string
+): Promise<Consulta[]> => {
+  const q = query(
+    collection(db, 'consultas'),
+    where('pacienteId', '==', pacienteId),
+    where('veterinarioId', '==', uid),
+    orderBy('fechaHora', 'desc')
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => mapConsulta(d.id, d.data()));
+};
+
+export const listarTodasConsultas = async (uid: string): Promise<Consulta[]> => {
+  const q = query(
+    collection(db, 'consultas'),
+    where('veterinarioId', '==', uid),
+    orderBy('fechaHora', 'desc')
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => mapConsulta(d.id, d.data()));
+};
+
+export const obtenerConsulta = async (id: string, uid: string): Promise<Consulta | null> => {
+  const snap = await getDoc(doc(db, 'consultas', id));
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  if (data.veterinarioId !== uid) {
+    throw new AppError('No tienes permiso para acceder a esta consulta.', 'consultas/forbidden');
+  }
+  return mapConsulta(snap.id, data);
+};
+
+export const crearConsultaDoc = async (
+  uid: string,
+  pacienteId: string,
+  numeroHC?: string
+): Promise<string> => {
+  const nuevaConsulta: Omit<Consulta, 'id'> = {
+    pacienteId,
+    veterinarioId: uid,
+    fechaHora: new Date(),
+    estado: 'borrador',
+    creadoEn: new Date(),
+  };
+  if (numeroHC) nuevaConsulta.numeroHC = numeroHC;
+  const ref = await addDoc(collection(db, 'consultas'), nuevaConsulta);
+  return ref.id;
+};
+
+/**
+ * Actualiza una consulta. Si pasa a 'aprobada', propaga peso/talla al paciente
+ * (ultimoPeso/ultimaTalla). BUGFIX: antes leia signosVitales.talla/altura pero ni
+ * la IA ni el form lo producian, asi que ultimaTalla casi nunca se seteaba. Ahora
+ * 'talla' es el campo canonico (lo captura el form) y dejamos 'altura' como fallback
+ * para datos viejos.
+ */
+export const actualizarConsultaDoc = async (
+  id: string,
+  campos: Partial<Consulta>
+): Promise<void> => {
+  const docRef = doc(db, 'consultas', id);
+  await updateDoc(docRef, campos);
+
+  if (campos.estado === 'aprobada') {
+    const snap = await getDoc(docRef);
+    if (!snap.exists()) return;
+    const consData = snap.data();
+    const pacienteId: string | undefined = consData.pacienteId;
+    const signosVitales = consData.signosVitales as
+      | { peso?: number; talla?: number; altura?: number }
+      | undefined;
+    if (pacienteId && signosVitales) {
+      const updates: Record<string, number> = {};
+      if (signosVitales.peso !== undefined && signosVitales.peso !== null) {
+        updates.ultimoPeso = Number(signosVitales.peso);
+      }
+      const talla = signosVitales.talla ?? signosVitales.altura;
+      if (talla !== undefined && talla !== null) {
+        updates.ultimaTalla = Number(talla);
+      }
+      if (Object.keys(updates).length > 0) {
+        await updateDoc(doc(db, 'pacientes', pacienteId), updates);
+      }
+    }
+  }
+};
+
+export const eliminarConsultaDoc = async (id: string): Promise<void> => {
+  await deleteDoc(doc(db, 'consultas', id));
+};
