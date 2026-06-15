@@ -13,6 +13,7 @@ import * as admin from 'firebase-admin';
 const E2E_EMAIL = process.env.E2E_EMAIL ?? 'vet@vetia.local';
 const E2E_PASSWORD = process.env.E2E_PASSWORD ?? 'VetIA-Local-2026!';
 const E2E_DISPLAY = process.env.E2E_DISPLAY ?? 'Vet E2E Local';
+const E2E_ORG_ID = process.env.E2E_ORG_ID ?? 'org-e2e-local';
 
 function init(): admin.app.App {
   if (!process.env.FIRESTORE_EMULATOR_HOST) {
@@ -61,6 +62,25 @@ async function main(): Promise<void> {
     { merge: true },
   );
   console.log(`[seed:e2e] veterinarios/${user.uid} listo`);
+
+  await db.collection('organizaciones').doc(E2E_ORG_ID).set(
+    {
+      nombre: 'Clínica E2E Local',
+      creadoEn: admin.firestore.FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  );
+  await db.collection('miembros').doc(user.uid).set(
+    {
+      orgId: E2E_ORG_ID,
+      rol: 'vet',
+      email: E2E_EMAIL,
+      creadoEn: admin.firestore.FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  );
+  await auth.setCustomUserClaims(user.uid, { orgId: E2E_ORG_ID, rol: 'vet' });
+  console.log(`[seed:e2e] tenant: orgId=${E2E_ORG_ID}, miembros/${user.uid}, claims orgId+rol=vet`);
 
   console.log('\nCredenciales E2E:');
   console.log(`  email: ${E2E_EMAIL}`);

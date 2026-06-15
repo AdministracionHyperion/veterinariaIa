@@ -1,0 +1,149 @@
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import axios from 'axios';
+import * as admin from 'firebase-admin';
+import { AppModule } from '../../src/app.module';
+import { FirebaseService } from '../../src/common/firebase/firebase.service';
+import { ConsultasRepository } from '../../src/modules/consultas/consultas.repository';
+import { ConsultasService } from '../../src/modules/consultas/consultas.service';
+import { ConsumoService } from '../../src/modules/saas/consumo.service';
+import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
+import { COLLECTIONS } from '../../src/common/firebase/collections';
+import { AuthUser } from '../../src/common/auth/auth-user.interface';
+
+// Integracion REAL contra emuladores Firestore + Auth.
+// Valida crear/listar consultas con orgId y POST /v1/consultas con claims.
+//
+// REQUISITO: emuladores firestore + auth. Local:
+//   firebase emulators:start --only firestore,auth
+//   npm run test:integration
+
+const hayEmulador =
+  !!process.env.FIRESTORE_EMULATOR_HOST && !!process.env.FIREBASE_AUTH_EMULATOR_HOST;
+const describeIf = hayEmulador ? describe : describe.skip;
+
+const ORG_ID = 'org-consultas-int';
+const UID = 'vet-consultas-int';
+const EMAIL = 'consultas-int@vetia.local';
+const PASSWORD = 'Consultas-Int-2026!';
+
+async function idTokenFor(uid: string, claims: { orgId: string; rol: string }): Promise<string> {
+  const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099';
+  const customToken = await admin.auth().createCustomToken(uid, claims);
+  const res = await axios.post(
+    `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=fake-api-key`,
+    { token: customToken, returnSecureToken: true },
+  );
+  return res.data.idToken as string;
+}
+
+describeIf('Consultas (integracion con emulador)', () => {
+  let firebase: FirebaseService;
+  let repo: ConsultasRepository;
+  let svc: ConsultasService;
+  let app: INestApplication;
+  let pacienteId: string;
+  const user: AuthUser = { uid: UID, orgId: ORG_ID, rol: 'vet', email: EMAIL };
+
+  beforeAll(async () => {
+    process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT ?? 'vetia-dd652';
+    process.env.IA_MOCK = 'true';
+    process.env.NODE_ENV = 'test';
+
+    firebase = new FirebaseService();
+    firebase.init();
+    repo = new ConsultasRepository(firebase);
+    const consumo = {
+      registrarUso: jest.fn(),
+      puedeGenerar: jest.fn(async () => true),
+    } as unknown as ConsumoService;
+    const subs = { limiteHistoriasMes: jest.fn(async () => 10) } as unknown as SuscripcionesService;
+    const auditoria = { registrar: jest.fn().mockResolvedValue({ id: 'log' }) };
+    const notificaciones = {
+      crear: jest.fn(),
+      notificarAdminsEntidad: jest.fn(),
+    };
+    svc = new ConsultasService(
+      firebase,
+      repo,
+      consumo,
+      subs,
+      auditoria as never,
+      notificaciones as never,
+    );
+
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('v1');
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    await app.init();
+  }, 60_000);
+
+  afterAll(async () => {
+    if (app) await app.close();
+  });
+
+  beforeEach(async () => {
+    const auth = admin.auth();
+    const db = firebase.firestore;
+
+    try {
+      await auth.getUser(UID);
+    } catch {
+      await auth.createUser({ uid: UID, email: EMAIL, password: PASSWORD, emailVerified: true });
+    }
+    await auth.setCustomUserClaims(UID, { orgId: ORG_ID, rol: 'vet' });
+
+    await db.collection(COLLECTIONS.organizaciones).doc(ORG_ID).set({ nombre: 'Org integracion' });
+    await db.collection(COLLECTIONS.miembros).doc(UID).set({ orgId: ORG_ID, rol: 'vet', email: EMAIL });
+
+    const pacRef = db.collection(COLLECTIONS.pacientes).doc();
+    pacienteId = pacRef.id;
+    await pacRef.set({
+      orgId: ORG_ID,
+      veterinarioId: UID,
+      nombre: 'Paciente integracion',
+      especie: 'perro',
+    });
+
+    const consultas = await db.collection(COLLECTIONS.consultas).where('orgId', '==', ORG_ID).get();
+    const batch = db.batch();
+    consultas.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  });
+
+  it('ConsultasService.crear persiste orgId, veterinarioId y estado borrador', async () => {
+    const creada = await svc.crear({ pacienteId }, user);
+    expect(creada.id).toBeTruthy();
+    expect(creada.orgId).toBe(ORG_ID);
+    expect(creada.veterinarioId).toBe(UID);
+    expect(creada.estado).toBe('borrador');
+    expect(creada.pacienteId).toBe(pacienteId);
+  });
+
+  it('ConsultasService.listar filtra por orgId y pacienteId opcional', async () => {
+    await svc.crear({ pacienteId }, user);
+    const todas = await svc.listar(user);
+    expect(todas.length).toBeGreaterThanOrEqual(1);
+    expect(todas.every((c) => c.orgId === ORG_ID)).toBe(true);
+
+    const filtradas = await svc.listar(user, pacienteId);
+    expect(filtradas.every((c) => c.pacienteId === pacienteId)).toBe(true);
+  });
+
+  it('POST /v1/consultas crea consulta con claims de tenant', async () => {
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    const res = await request(app.getHttpServer())
+      .post('/v1/consultas')
+      .set('Authorization', `Bearer ${idToken}`)
+      .send({ pacienteId })
+      .expect(201);
+
+    expect(res.body.id).toBeTruthy();
+    expect(res.body.orgId).toBe(ORG_ID);
+    expect(res.body.veterinarioId).toBe(UID);
+    expect(res.body.estado).toBe('borrador');
+    expect(res.body.pacienteId).toBe(pacienteId);
+  });
+});

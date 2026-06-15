@@ -35,6 +35,42 @@ export class ConsultasRepository {
     await this.ref(id).set(data, { merge: true });
   }
 
+  async crear(data: Omit<ConsultaDoc, 'id'>): Promise<ConsultaDoc> {
+    const ref = this.col.doc();
+    await ref.set({
+      ...data,
+      fechaHora: admin.firestore.FieldValue.serverTimestamp(),
+      creadoEn: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    const snap = await ref.get();
+    return this.fromSnap(snap);
+  }
+
+  async listar(
+    tenant: { orgId?: string; uid?: string },
+    pacienteId?: string,
+  ): Promise<ConsultaDoc[]> {
+    let q: admin.firestore.Query = this.col;
+    if (tenant.orgId) {
+      q = q.where('orgId', '==', tenant.orgId);
+      if (pacienteId) q = q.where('pacienteId', '==', pacienteId);
+      q = q.orderBy('fechaHora', 'desc');
+    } else if (tenant.uid) {
+      if (pacienteId) {
+        q = q
+          .where('pacienteId', '==', pacienteId)
+          .where('veterinarioId', '==', tenant.uid)
+          .orderBy('fechaHora', 'desc');
+      } else {
+        q = q.where('veterinarioId', '==', tenant.uid).orderBy('fechaHora', 'desc');
+      }
+    } else {
+      return [];
+    }
+    const snap = await q.get();
+    return snap.docs.map((d) => this.fromSnap(d));
+  }
+
   // mapeo defensivo: solo extraemos campos conocidos y con el tipo esperado.
   fromSnap(
     snap:
@@ -53,6 +89,8 @@ export class ConsultasRepository {
       audioUrl: str(d.audioUrl),
       audioPath: str(d.audioPath),
       transcripcion: str(d.transcripcion),
+      fechaHora: d.fechaHora,
+      creadoEn: d.creadoEn,
     };
   }
 }

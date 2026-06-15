@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ConsultasService } from '../../src/modules/consultas/consultas.service';
 import { ConsultasRepository } from '../../src/modules/consultas/consultas.repository';
 import { ConsumoService } from '../../src/modules/saas/consumo.service';
@@ -43,6 +43,94 @@ function build(consulta: ConsultaDoc) {
   );
   return { svc, repo, consumo, subs, fs, repoState, auditoria, notificaciones };
 }
+
+function buildCrud() {
+  const { fb, fs } = fakeFirebase();
+  fs.store.set('pacientes/p1', { orgId: 'orgA', veterinarioId: 'u1', nombre: 'Rex' });
+  const repo = {
+    crear: jest.fn(async (data: Omit<ConsultaDoc, 'id'>) => ({
+      id: 'c-new',
+      ...data,
+      fechaHora: new Date(),
+      creadoEn: new Date(),
+    })),
+    listar: jest.fn(async () => []),
+    getById: jest.fn(),
+    update: jest.fn(),
+  } as unknown as ConsultasRepository;
+  const consumo = {
+    registrarUso: jest.fn(),
+    puedeGenerar: jest.fn(async () => true),
+  } as unknown as ConsumoService;
+  const subs = { limiteHistoriasMes: jest.fn(async () => 10) } as unknown as SuscripcionesService;
+  const auditoria = { registrar: jest.fn().mockResolvedValue({ id: 'log' }) };
+  const notificaciones = {
+    crear: jest.fn(),
+    notificarAdminsEntidad: jest.fn(),
+  };
+  const svc = new ConsultasService(
+    fb,
+    repo,
+    consumo,
+    subs,
+    auditoria as never,
+    notificaciones as never,
+  );
+  return { svc, repo, fs };
+}
+
+describe('ConsultasService.crear', () => {
+  it('persiste orgId, veterinarioId y estado borrador', async () => {
+    const { svc, repo } = buildCrud();
+    const res = await svc.crear({ pacienteId: 'p1' }, user);
+    expect(repo.crear).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pacienteId: 'p1',
+        orgId: 'orgA',
+        veterinarioId: 'u1',
+        estado: 'borrador',
+      }),
+    );
+    expect(res.id).toBe('c-new');
+    expect(res.orgId).toBe('orgA');
+  });
+
+  it('rechaza paciente inexistente', async () => {
+    const { svc } = buildCrud();
+    await expect(svc.crear({ pacienteId: 'missing' }, user)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('rechaza paciente de otro tenant', async () => {
+    const { svc, fs } = buildCrud();
+    fs.store.set('pacientes/p2', { orgId: 'orgB', veterinarioId: 'u2' });
+    await expect(svc.crear({ pacienteId: 'p2' }, user)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+});
+
+describe('ConsultasService.listar', () => {
+  it('filtra por orgId del usuario', async () => {
+    const { svc, repo } = buildCrud();
+    await svc.listar(user);
+    expect(repo.listar).toHaveBeenCalledWith({ orgId: 'orgA' }, undefined);
+  });
+
+  it('pasa pacienteId opcional al repositorio', async () => {
+    const { svc, repo } = buildCrud();
+    await svc.listar(user, 'p1');
+    expect(repo.listar).toHaveBeenCalledWith({ orgId: 'orgA' }, 'p1');
+  });
+
+  it('usuario legacy usa uid en lugar de orgId', async () => {
+    const { svc, repo } = buildCrud();
+    const legacy: AuthUser = { uid: 'legacy-vet', rol: 'vet' };
+    await svc.listar(legacy);
+    expect(repo.listar).toHaveBeenCalledWith({ uid: 'legacy-vet' }, undefined);
+  });
+});
 
 describe('ConsultasService.aprobar', () => {
   it('aprueba un borrador, descuenta 1 del consumo y propaga peso/talla', async () => {

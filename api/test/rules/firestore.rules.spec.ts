@@ -72,6 +72,29 @@ describeIf('firestore.rules - aislamiento por tenant', () => {
     await assertFails(getDoc(doc(db, 'consultas/c-orgA')));
   });
 
+  it('tenant con claims: create consulta sin orgId DENY', async () => {
+    const db = ctxOrg('vetA', 'orgA', 'vet').firestore();
+    await assertFails(
+      setDoc(doc(db, 'consultas/c-sin-org'), {
+        pacienteId: 'p1',
+        veterinarioId: 'vetA',
+        estado: 'borrador',
+      }),
+    );
+  });
+
+  it('tenant con claims: create consulta con orgId correcto OK', async () => {
+    const db = ctxOrg('vetA', 'orgA', 'vet').firestore();
+    await assertSucceeds(
+      setDoc(doc(db, 'consultas/c-con-org'), {
+        orgId: 'orgA',
+        pacienteId: 'p1',
+        veterinarioId: 'vetA',
+        estado: 'borrador',
+      }),
+    );
+  });
+
   it('sin auth: NO puede leer', async () => {
     const db = testEnv.unauthenticatedContext().firestore();
     await assertFails(getDoc(doc(db, 'consultas/c-orgA')));

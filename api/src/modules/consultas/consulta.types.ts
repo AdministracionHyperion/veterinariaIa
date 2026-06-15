@@ -11,4 +11,6 @@ export interface ConsultaDoc {
   audioUrl?: string;
   audioPath?: string;
   transcripcion?: string;
+  fechaHora?: unknown;
+  creadoEn?: unknown;
 }

@@ -1,9 +1,11 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { HcService, NumeroHcResult } from './hc.service';
 import { PdfService } from './pdf.service';
 import { ConsultasService, AprobarResult } from './consultas.service';
 import { EmailConsultaDto } from './dto/email.dto';
+import { CrearConsultaDto } from './dto/crear-consulta.dto';
+import { ConsultaDoc } from './consulta.types';
 import { EmailService } from '../email/email.service';
 import { IaService } from '../ia/ia.service';
 import { ConsultasRepository } from './consultas.repository';
@@ -22,6 +24,28 @@ export class ConsultasController {
     private readonly ia: IaService,
     private readonly consultas: ConsultasRepository,
   ) {}
+
+  @Get()
+  async listar(
+    @CurrentUser() user: AuthUser,
+    @Query('pacienteId') pacienteId?: string,
+  ): Promise<ConsultaDoc[]> {
+    return this.consultasSvc.listar(user, pacienteId);
+  }
+
+  @Post()
+  @HttpCode(201)
+  async crear(
+    @Body() dto: CrearConsultaDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<ConsultaDoc> {
+    return this.consultasSvc.crear(dto, user);
+  }
+
+  @Get(':id')
+  async obtener(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<ConsultaDoc> {
+    return this.consultasSvc.obtener(id, user);
+  }
 
   // POST /v1/consultas/:id/hc -> { numeroHC }. Reemplaza la Cloud Function generarNumeroHC
   // pero con numeracion por clinica (sin el contador global que se congestiona).

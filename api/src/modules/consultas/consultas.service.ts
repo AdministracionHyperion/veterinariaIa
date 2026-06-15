@@ -1,8 +1,10 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
 import { ConsultasRepository } from './consultas.repository';
+import { ConsultaDoc } from './consulta.types';
+import { CrearConsultaDto } from './dto/crear-consulta.dto';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import { assertAcceso } from '../../common/auth/access';
 import { ConsumoService, EstadoConsumo } from '../saas/consumo.service';
@@ -30,6 +32,42 @@ export class ConsultasService {
     private readonly auditoria: AuditoriaService,
     private readonly notificaciones: NotificacionesService,
   ) {}
+
+  async crear(dto: CrearConsultaDto, user: AuthUser): Promise<ConsultaDoc> {
+    const pacSnap = await this.firebase.firestore
+      .collection(COLLECTIONS.pacientes)
+      .doc(dto.pacienteId)
+      .get();
+    if (!pacSnap.exists) {
+      throw new NotFoundException(`Paciente ${dto.pacienteId} no existe.`);
+    }
+    const pacData = pacSnap.data() ?? {};
+    assertAcceso(user, {
+      orgId: typeof pacData.orgId === 'string' ? pacData.orgId : undefined,
+      veterinarioId: typeof pacData.veterinarioId === 'string' ? pacData.veterinarioId : undefined,
+    });
+
+    const doc: Omit<ConsultaDoc, 'id'> = {
+      pacienteId: dto.pacienteId,
+      veterinarioId: user.uid,
+      orgId: user.orgId,
+      estado: 'borrador',
+      ...(dto.numeroHC ? { numeroHC: dto.numeroHC } : {}),
+    };
+    const creada = await this.consultas.crear(doc);
+    return creada;
+  }
+
+  async listar(user: AuthUser, pacienteId?: string): Promise<ConsultaDoc[]> {
+    const tenant = user.orgId ? { orgId: user.orgId } : { uid: user.uid };
+    return this.consultas.listar(tenant, pacienteId);
+  }
+
+  async obtener(id: string, user: AuthUser): Promise<ConsultaDoc> {
+    const consulta = await this.consultas.getById(id);
+    assertAcceso(user, consulta);
+    return consulta;
+  }
 
   // Gate previo a encolar IA: si el plan llego al 100%, no se permite generar (PDF 06.D).
   // Tambien deja el evento 'soap.inicio' en auditoria (PDF 07.C).
