@@ -1,0 +1,105 @@
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { PacientesService } from '../../src/modules/pacientes/pacientes.service';
+import { PacientesRepository } from '../../src/modules/pacientes/pacientes.repository';
+import { PacienteDoc } from '../../src/modules/pacientes/paciente.types';
+import { AuthUser } from '../../src/common/auth/auth-user.interface';
+import { formatoPacId } from '../../src/common/firebase/collections';
+
+// Repo en memoria: simula Firestore para probar la logica del service sin emulador.
+class FakeRepo {
+  store = new Map<string, PacienteDoc>();
+  contador = new Map<string, number>();
+  private seq = 0;
+
+  async crear(data: Omit<PacienteDoc, 'id' | 'codigo'>, tenant: string): Promise<PacienteDoc> {
+    const n = (this.contador.get(tenant) ?? 0) + 1;
+    this.contador.set(tenant, n);
+    const id = `p${++this.seq}`;
+    const doc: PacienteDoc = { ...(data as PacienteDoc), id, codigo: formatoPacId(n), deletedAt: null };
+    this.store.set(id, doc);
+    return doc;
+  }
+  async getById(id: string): Promise<PacienteDoc> {
+    const d = this.store.get(id);
+    if (!d) throw new NotFoundException();
+    return { ...d };
+  }
+  async actualizar(id: string, data: Partial<PacienteDoc>): Promise<void> {
+    this.store.set(id, { ...(this.store.get(id) as PacienteDoc), ...data });
+  }
+  async softDelete(id: string): Promise<void> {
+    this.store.set(id, { ...(this.store.get(id) as PacienteDoc), deletedAt: '2026-01-01' });
+  }
+  async listar(tenant: { orgId?: string; uid?: string }): Promise<PacienteDoc[]> {
+    return [...this.store.values()]
+      .filter((p) => (tenant.orgId ? p.orgId === tenant.orgId : p.veterinarioId === tenant.uid))
+      .filter((p) => p.deletedAt == null);
+  }
+}
+
+const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
+const otro: AuthUser = { uid: 'u2', orgId: 'orgB', rol: 'vet' };
+
+function svcWith(): { svc: PacientesService; repo: FakeRepo } {
+  const repo = new FakeRepo();
+  const svc = new PacientesService(repo as unknown as PacientesRepository);
+  return { svc, repo };
+}
+
+describe('PacientesService', () => {
+  it('crea paciente con id legible PAC-XXXXXX por tenant', async () => {
+    const { svc } = svcWith();
+    const p1 = await svc.crear({ nombre: 'Firulais' }, user);
+    const p2 = await svc.crear({ nombre: 'Michi' }, user);
+    expect(p1.codigo).toBe('PAC-000001');
+    expect(p2.codigo).toBe('PAC-000002');
+    expect(p1.orgId).toBe('orgA');
+    expect(p1.veterinarioId).toBe('u1');
+  });
+
+  it('contador de codigo es independiente por tenant', async () => {
+    const { svc } = svcWith();
+    const a = await svc.crear({ nombre: 'A' }, user);
+    const b = await svc.crear({ nombre: 'B' }, otro);
+    expect(a.codigo).toBe('PAC-000001');
+    expect(b.codigo).toBe('PAC-000001');
+  });
+
+  it('soft delete: no aparece en listado ni es accesible, pero persiste en BD', async () => {
+    const { svc, repo } = svcWith();
+    const p = await svc.crear({ nombre: 'Rex' }, user);
+    await svc.eliminar(p.id, user);
+
+    const listado = await svc.listar(user);
+    expect(listado.find((x) => x.id === p.id)).toBeUndefined();
+    await expect(svc.obtener(p.id, user)).rejects.toBeInstanceOf(NotFoundException);
+    // sigue existiendo fisicamente
+    const enBd = await repo.getById(p.id);
+    expect(enBd).toBeDefined();
+    expect(enBd.deletedAt).not.toBeNull();
+  });
+
+  it('no permite acceder a paciente de otro tenant', async () => {
+    const { svc } = svcWith();
+    const p = await svc.crear({ nombre: 'Rex' }, user);
+    await expect(svc.obtener(p.id, otro)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('actualizar respeta acceso y persiste cambios', async () => {
+    const { svc } = svcWith();
+    const p = await svc.crear({ nombre: 'Rex' }, user);
+    const upd = await svc.actualizar(p.id, { nombre: 'Rex II', ultimoPeso: 12 }, user);
+    expect(upd.nombre).toBe('Rex II');
+    expect(upd.ultimoPeso).toBe(12);
+  });
+
+  it('listar excluye eliminados y filtra por tenant', async () => {
+    const { svc } = svcWith();
+    await svc.crear({ nombre: 'A' }, user);
+    const b = await svc.crear({ nombre: 'B' }, user);
+    await svc.crear({ nombre: 'C' }, otro);
+    await svc.eliminar(b.id, user);
+    const listado = await svc.listar(user);
+    expect(listado.map((p) => p.nombre).sort()).toEqual(['A']);
+  });
+});

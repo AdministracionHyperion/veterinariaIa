@@ -33,3 +33,9 @@ export const CONTADOR_HC_LEGACY = 'contadorHC';
 
 // Prefijo del contador por clinica (uno por org -> sin contencion entre clinicas).
 export const contadorHcDocId = (orgId: string): string => `contadorHC_${orgId}`;
+
+// Contador de IDs legibles de paciente (PAC-000256) por clinica.
+export const contadorPacDocId = (orgId: string): string => `contadorPac_${orgId}`;
+
+// Formato del id legible de paciente.
+export const formatoPacId = (n: number): string => `PAC-${String(n).padStart(6, '0')}`;
