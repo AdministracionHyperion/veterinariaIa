@@ -1,0 +1,18 @@
+import { Module } from '@nestjs/common';
+import {
+  PlanesController,
+  SuscripcionesController,
+  ConsumoController,
+  PagosController,
+} from './saas.controller';
+import { PlanesService } from './planes.service';
+import { SuscripcionesService } from './suscripciones.service';
+import { ConsumoService } from './consumo.service';
+import { WompiService } from './wompi.service';
+
+@Module({
+  controllers: [PlanesController, SuscripcionesController, ConsumoController, PagosController],
+  providers: [PlanesService, SuscripcionesService, ConsumoService, WompiService],
+  exports: [PlanesService, SuscripcionesService, ConsumoService, WompiService],
+})
+export class SaasModule {}

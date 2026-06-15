@@ -12,6 +12,7 @@ import { StorageModule } from './modules/storage/storage.module';
 import { PacientesModule } from './modules/pacientes/pacientes.module';
 import { CitasModule } from './modules/citas/citas.module';
 import { VacunasModule } from './modules/vacunas/vacunas.module';
+import { SaasModule } from './modules/saas/saas.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { VacunasModule } from './modules/vacunas/vacunas.module';
     PacientesModule,
     CitasModule,
     VacunasModule,
+    SaasModule,
   ],
   providers: [
     // AuthGuard global: TODO endpoint exige Firebase ID token salvo los @Public().

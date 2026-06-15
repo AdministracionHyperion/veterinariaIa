@@ -91,6 +91,16 @@ export class GeminiService {
     }
   }
 
+  // Generacion de texto cruda a partir de un prompt (la usa el adaptador LlmProvider de
+  // Gemini; el parsing/validacion del SOAP lo hace SoapService, no aca).
+  async completarTexto(prompt: string): Promise<string> {
+    this.assertKey();
+    return this.generate({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: 'application/json' },
+    });
+  }
+
   private promptSoap(transcription: string): string {
     return `Eres un asistente clínico veterinario experto. Analiza la transcripción de una consulta veterinaria y extrae toda la información disponible.
 

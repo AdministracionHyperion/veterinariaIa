@@ -1,0 +1,70 @@
+import { BadRequestException } from '@nestjs/common';
+import { ConsultasService } from '../../src/modules/consultas/consultas.service';
+import { ConsultasRepository } from '../../src/modules/consultas/consultas.repository';
+import { ConsumoService } from '../../src/modules/saas/consumo.service';
+import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
+import { ConsultaDoc } from '../../src/modules/consultas/consulta.types';
+import { AuthUser } from '../../src/common/auth/auth-user.interface';
+import { fakeFirebase } from './saas.fakes';
+
+const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
+
+function build(consulta: ConsultaDoc) {
+  const { fb, fs } = fakeFirebase();
+  // doc crudo de la consulta (con signos vitales) para propagacion.
+  fs.store.set(`consultas/${consulta.id}`, {
+    signosVitales: { peso: 12, talla: 30 },
+    pacienteId: consulta.pacienteId,
+  });
+  const repoState = { ...consulta };
+  const repo = {
+    getById: jest.fn(async () => ({ ...repoState })),
+    update: jest.fn(async (_id: string, data: Partial<ConsultaDoc>) => {
+      Object.assign(repoState, data);
+    }),
+  } as unknown as ConsultasRepository;
+  const consumo = { registrarUso: jest.fn(async () => ({ usados: 1 })) } as unknown as ConsumoService;
+  const subs = { limiteHistoriasMes: jest.fn(async () => 10) } as unknown as SuscripcionesService;
+  const svc = new ConsultasService(fb, repo, consumo, subs);
+  return { svc, repo, consumo, subs, fs, repoState };
+}
+
+describe('ConsultasService.aprobar', () => {
+  it('aprueba un borrador, descuenta 1 del consumo y propaga peso/talla', async () => {
+    const { svc, consumo, fs } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    const res = await svc.aprobar('c1', user);
+    expect(res.estado).toBe('aprobada');
+    expect(consumo.registrarUso).toHaveBeenCalledTimes(1);
+    // propago peso/talla al paciente
+    expect(fs.store.get('pacientes/p1')).toMatchObject({ ultimoPeso: 12, ultimaTalla: 30 });
+  });
+
+  it('re-aprobar una ya aprobada es idempotente: NO descuenta de nuevo', async () => {
+    const { svc, consumo } = build({ id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA' });
+    const res = await svc.aprobar('c1', user);
+    expect(res.consumo).toBeNull();
+    expect(consumo.registrarUso).not.toHaveBeenCalled();
+  });
+
+  it('no se puede aprobar una consulta en procesando/error', async () => {
+    const { svc } = build({ id: 'c1', estado: 'procesando', pacienteId: 'p1', orgId: 'orgA' });
+    await expect(svc.aprobar('c1', user)).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('ConsultasService.crearEnmienda', () => {
+  it('crea una enmienda enlazada sin sobrescribir la original', async () => {
+    const { svc, fs } = build({ id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA' });
+    const { enmiendaId } = await svc.crearEnmienda('c1', user, { plan: 'corregido' });
+    expect(enmiendaId).toBeTruthy();
+    const enmienda = fs.store.get(`enmiendas/${enmiendaId}`);
+    expect(enmienda).toMatchObject({ consultaIdOrigen: 'c1', autorUid: 'u1' });
+    // la consulta original sigue intacta (la enmienda es un doc aparte)
+    expect(fs.store.get('consultas/c1')).toBeDefined();
+  });
+
+  it('solo se enmiendan historias aprobadas', async () => {
+    const { svc } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    await expect(svc.crearEnmienda('c1', user, {})).rejects.toBeInstanceOf(BadRequestException);
+  });
+});

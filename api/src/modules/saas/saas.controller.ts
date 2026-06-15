@@ -1,0 +1,97 @@
+import { Body, Controller, Get, Param, Patch, Post, HttpCode } from '@nestjs/common';
+import { PlanesService } from './planes.service';
+import { SuscripcionesService } from './suscripciones.service';
+import { ConsumoService } from './consumo.service';
+import { WompiService, WompiEvent } from './wompi.service';
+import {
+  CrearPlanDto,
+  ActualizarPlanDto,
+  CambiarEstadoSuscripcionDto,
+  CheckoutDto,
+} from './dto/saas.dto';
+import { PlanDoc } from './plan.types';
+import { Roles } from '../../common/auth/roles.decorator';
+import { Public } from '../../common/auth/public.decorator';
+import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { AuthUser } from '../../common/auth/auth-user.interface';
+
+// ── Planes (catalogo) ─ solo superadmin escribe ─────────────────────
+@Controller('planes')
+export class PlanesController {
+  constructor(private readonly planes: PlanesService) {}
+
+  @Get()
+  listar(): Promise<PlanDoc[]> {
+    return this.planes.listar(false);
+  }
+
+  @Roles('superadmin')
+  @Post()
+  crear(@Body() dto: CrearPlanDto): Promise<PlanDoc> {
+    return this.planes.crear(dto);
+  }
+
+  @Roles('superadmin')
+  @Patch(':id')
+  actualizar(@Param('id') id: string, @Body() dto: ActualizarPlanDto): Promise<PlanDoc> {
+    return this.planes.actualizar(id, dto);
+  }
+}
+
+// ── Suscripciones + consumo ─────────────────────────────────────────
+@Controller('suscripciones')
+export class SuscripcionesController {
+  constructor(
+    private readonly subs: SuscripcionesService,
+    private readonly consumo: ConsumoService,
+  ) {}
+
+  @Get('me')
+  async mia(@CurrentUser() user: AuthUser) {
+    const sub = await this.subs.obtenerDeUsuario(user);
+    const asientos = await this.subs.asientosDisponibles(user);
+    return { suscripcion: sub, asientos };
+  }
+
+  // cambiar estado: admin de la entidad o superadmin.
+  @Roles('admin')
+  @Patch(':id/estado')
+  cambiarEstado(@Param('id') id: string, @Body() dto: CambiarEstadoSuscripcionDto) {
+    return this.subs.cambiarEstado(id, dto.estado);
+  }
+}
+
+@Controller('consumo')
+export class ConsumoController {
+  constructor(
+    private readonly consumo: ConsumoService,
+    private readonly subs: SuscripcionesService,
+  ) {}
+
+  @Get()
+  async actual(@CurrentUser() user: AuthUser) {
+    const limite = await this.subs.limiteHistoriasMes(user);
+    return this.consumo.estado(user, limite);
+  }
+}
+
+// ── Pagos (Wompi) ───────────────────────────────────────────────────
+@Controller('pagos')
+export class PagosController {
+  constructor(private readonly wompi: WompiService) {}
+
+  @Post('checkout')
+  @HttpCode(200)
+  checkout(@Body() dto: CheckoutDto) {
+    return this.wompi.crearCheckout(dto);
+  }
+
+  // Webhook publico (no lleva ID token de usuario); se valida por FIRMA de Wompi.
+  @Public()
+  @Post('webhook')
+  @HttpCode(200)
+  async webhook(@Body() event: WompiEvent): Promise<{ ok: boolean; status?: string }> {
+    const res = await this.wompi.procesarWebhook(event);
+    return { ok: res.procesado, status: res.status };
+  }
+}

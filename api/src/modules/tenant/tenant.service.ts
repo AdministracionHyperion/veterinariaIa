@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
@@ -25,7 +25,15 @@ export class TenantService {
   constructor(private readonly firebase: FirebaseService) {}
 
   // Crea la org y deja al usuario que la crea como admin (onboarding self-service).
+  // GUARDA: si el usuario YA pertenece a una org, NO creamos otra ni le pisamos los claims
+  // (eso lo dejaria fuera de su org actual). Debe salir de la org previa primero.
   async crearOrganizacion(input: OrganizacionInput, ownerUid: string): Promise<{ orgId: string }> {
+    const existente = await this.obtenerMiembro(ownerUid);
+    if (existente) {
+      throw new ConflictException(
+        'Ya perteneces a una organizacion; no puedes crear otra sin salir de la actual.',
+      );
+    }
     const db = this.firebase.firestore;
     const orgRef = db.collection(COLLECTIONS.organizaciones).doc();
     await orgRef.set({

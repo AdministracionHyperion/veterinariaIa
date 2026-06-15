@@ -1,5 +1,6 @@
 import { BadRequestException, Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { GeminiService } from './gemini.service';
+import { SttService } from './stt.service';
+import { SoapService } from './soap.service';
 import { SoapResult } from './interfaces/gemini.interface';
 import { StorageService } from '../storage/storage.service';
 import { ConsultasRepository } from '../consultas/consultas.repository';
@@ -22,7 +23,8 @@ export class IaService implements IaProcessor, OnModuleInit {
   private readonly logger = new Logger(IaService.name);
 
   constructor(
-    private readonly gemini: GeminiService,
+    private readonly stt: SttService,
+    private readonly soap: SoapService,
     private readonly storage: StorageService,
     private readonly consultas: ConsultasRepository,
     @Inject(IA_QUEUE) private readonly queue: IaQueue,
@@ -50,12 +52,12 @@ export class IaService implements IaProcessor, OnModuleInit {
 
   async transcribir(input: TranscribirInput): Promise<{ transcripcion: string }> {
     const { base64, mimeType } = await this.resolverAudio(input);
-    const transcripcion = await this.gemini.transcribir(base64, mimeType);
+    const transcripcion = await this.stt.transcribir(base64, mimeType);
     return { transcripcion };
   }
 
   async generarSoap(transcripcion: string): Promise<SoapResult> {
-    return this.gemini.generarSoap(transcripcion);
+    return this.soap.generarSoap(transcripcion);
   }
 
   // Encola el procesamiento y marca la consulta como 'procesando'. El cliente sube el audio
@@ -71,10 +73,10 @@ export class IaService implements IaProcessor, OnModuleInit {
     const { consultaId } = job;
     try {
       const { base64, mimeType } = await this.resolverAudio(job);
-      const transcripcion = await this.gemini.transcribir(base64, mimeType);
+      const transcripcion = await this.stt.transcribir(base64, mimeType);
       await this.consultas.update(consultaId, { transcripcion });
 
-      const soap = await this.gemini.generarSoap(transcripcion);
+      const soap = await this.soap.generarSoap(transcripcion);
       // guardamos en el MISMO shape que espera el frontend (soap + campos sueltos).
       await this.consultas.mergeRaw(consultaId, {
         ...this.mapSoapAConsulta(soap),

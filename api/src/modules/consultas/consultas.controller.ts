@@ -1,6 +1,7 @@
 import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
 import { HcService, NumeroHcResult } from './hc.service';
 import { PdfService } from './pdf.service';
+import { ConsultasService, AprobarResult } from './consultas.service';
 import { EmailConsultaDto } from './dto/email.dto';
 import { EmailService } from '../email/email.service';
 import { IaService } from '../ia/ia.service';
@@ -15,6 +16,7 @@ export class ConsultasController {
   constructor(
     private readonly hc: HcService,
     private readonly pdf: PdfService,
+    private readonly consultasSvc: ConsultasService,
     private readonly email: EmailService,
     private readonly ia: IaService,
     private readonly consultas: ConsultasRepository,
@@ -69,5 +71,24 @@ export class ConsultasController {
       mimeType: dto.mimeType,
     });
     return { estado: 'procesando' };
+  }
+
+  // POST /v1/consultas/:id/aprobar -> aprueba (solo lectura), propaga peso/talla y
+  // descuenta 1 del consumo del plan. Idempotente.
+  @Post(':id/aprobar')
+  @HttpCode(200)
+  async aprobar(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<AprobarResult> {
+    return this.consultasSvc.aprobar(id, user);
+  }
+
+  // POST /v1/consultas/:id/enmienda -> crea una enmienda enlazada (no sobrescribe la aprobada).
+  @Post(':id/enmienda')
+  @HttpCode(201)
+  async enmienda(
+    @Param('id') id: string,
+    @Body() contenido: Record<string, unknown>,
+    @CurrentUser() user: AuthUser,
+  ): Promise<{ enmiendaId: string }> {
+    return this.consultasSvc.crearEnmienda(id, user, contenido);
   }
 }
