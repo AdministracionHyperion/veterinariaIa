@@ -35,7 +35,9 @@ Requiere emuladores Auth/Firestore activos.
 
 Prerrequisitos: emuladores Firebase, API `:8081` (`IA_MOCK`, `EMAIL_MOCK`), seed E2E.
 
-CRUD consultas con `VITE_USE_API_CRUD=true`: POST/GET/PATCH `/v1/consultas`; aprobación **solo** vía `POST /v1/consultas/:id/aprobar` (consumo + auditoría + peso/talla). PATCH rechaza `estado: 'aprobada'` (400) y consultas ya aprobadas son inmutables (enmienda vía `POST /enmienda`).
+CRUD consultas con `VITE_USE_API_CRUD=true`: POST/GET/PATCH/DELETE `/v1/consultas`; aprobación **solo** vía `POST /v1/consultas/:id/aprobar` (consumo + auditoría + peso/talla). PATCH rechaza `estado: 'aprobada'` (400) y consultas ya aprobadas son inmutables (enmienda vía `POST /enmienda`). DELETE hard-delete borradores; aprobada → 400.
+
+Dashboard y Pacientes consumen citas vía `listarCitas()` (`/v1/citas`); sin lecturas Firestore directas en esas pantallas.
 
 ## Validaciones verdes
 
@@ -67,8 +69,8 @@ CRUD consultas con `VITE_USE_API_CRUD=true`: POST/GET/PATCH `/v1/consultas`; apr
 
 ## Siguiente paso
 
-Brigadas/perfil tenant (fuera de alcance actual). Migrar legacy Firestore restante donde aplique.
+Brigadas/perfil tenant (fuera de alcance actual). Migrar legacy Firestore restante donde aplique (p. ej. soft delete consultas).
 
 ---
 
-_Última actualización: 2026-06-15 (PATCH hardening aprobación consultas)_
+_Última actualización: 2026-06-15 (P0 Firestore gaps: DELETE consultas, citas Dashboard/Pacientes vía /v1)_

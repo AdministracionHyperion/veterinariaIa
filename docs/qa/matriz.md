@@ -56,6 +56,8 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R48 | WhatsApp local + PDF server-side (`VITE_USE_API_DOCS`, wa.me con `/pdf/download`) | E10 | `sharing.test.ts` + Playwright WhatsApp | OK |
 | R49 | Consultas CRUD multi-tenant (`VITE_USE_API_CRUD=true`, POST/GET/PATCH `/v1/consultas`, POST `/aprobar`, orgId) | E6/E8 | `consultas.integration.spec.ts` + Playwright `ia-mock-local.spec.ts` | OK |
 | R50 | PATCH consultas no puede aprobar (`estado: aprobada` → 400; aprobación solo `/aprobar`; aprobadas inmutables) | E6/E8 | `consultas.service.spec.ts` + `consultas.integration.spec.ts` | OK |
+| R51 | DELETE consultas multi-tenant (`DELETE /v1/consultas/:id`, hard delete borrador, aprobada bloqueada, cross-tenant 403) | E6/E8 | `consultas.service.spec.ts` + `consultas.integration.spec.ts` + `data.test.ts` | OK |
+| R52 | Dashboard/Pacientes citas sin Firestore directo (`listarCitas` /v1, filtro cliente) | E4/E11 | `frontend test:run` + Playwright tenant | OK |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

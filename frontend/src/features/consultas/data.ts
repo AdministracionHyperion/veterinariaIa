@@ -171,5 +171,9 @@ export const aprobarConsultaDoc = async (id: string): Promise<{ estado: 'aprobad
 };
 
 export const eliminarConsultaDoc = async (id: string): Promise<void> => {
+  if (getFeatureFlags().useApiCRUD) {
+    await apiClient.delete(`/v1/consultas/${id}`);
+    return;
+  }
   await deleteDoc(doc(db, 'consultas', id));
 };

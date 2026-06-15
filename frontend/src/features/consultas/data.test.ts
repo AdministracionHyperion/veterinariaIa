@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const { flagState, api, firestoreCalls } = vi.hoisted(() => ({
   flagState: { useApiCRUD: false },
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
-  firestoreCalls: { updateDoc: vi.fn() },
+  firestoreCalls: { updateDoc: vi.fn(), deleteDoc: vi.fn() },
 }));
 vi.mock('../../lib/featureFlags', () => ({
   getFeatureFlags: () => ({
@@ -24,11 +24,11 @@ vi.mock('firebase/firestore', () => ({
   getDocs: vi.fn(),
   addDoc: vi.fn(),
   updateDoc: (...a: unknown[]) => firestoreCalls.updateDoc(...a),
-  deleteDoc: vi.fn(),
+  deleteDoc: (...a: unknown[]) => firestoreCalls.deleteDoc(...a),
 }));
 vi.mock('../../lib/firebase', () => ({ db: {} }));
 
-import { actualizarConsultaDoc, aprobarConsultaDoc } from './data';
+import { actualizarConsultaDoc, aprobarConsultaDoc, eliminarConsultaDoc } from './data';
 
 describe('features/consultas/data actualizarConsultaDoc', () => {
   beforeEach(() => {
@@ -80,5 +80,27 @@ describe('features/consultas/data aprobarConsultaDoc', () => {
     await aprobarConsultaDoc('c1');
     expect(api.post).not.toHaveBeenCalled();
     expect(firestoreCalls.updateDoc).toHaveBeenCalled();
+  });
+});
+
+describe('features/consultas/data eliminarConsultaDoc', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    flagState.useApiCRUD = true;
+  });
+
+  it('usa DELETE /v1/consultas/:id cuando useApiCRUD esta on', async () => {
+    api.delete.mockResolvedValue({ data: { eliminado: true } });
+    await eliminarConsultaDoc('c1');
+    expect(api.delete).toHaveBeenCalledWith('/v1/consultas/c1');
+    expect(firestoreCalls.deleteDoc).not.toHaveBeenCalled();
+  });
+
+  it('con flag off usa Firestore deleteDoc legacy', async () => {
+    flagState.useApiCRUD = false;
+    firestoreCalls.deleteDoc.mockResolvedValue(undefined);
+    await eliminarConsultaDoc('c1');
+    expect(api.delete).not.toHaveBeenCalled();
+    expect(firestoreCalls.deleteDoc).toHaveBeenCalled();
   });
 });

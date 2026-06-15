@@ -68,6 +68,10 @@ function buildCrud() {
       const existing = fs.store.get('consultas/c-new') ?? {};
       fs.store.set('consultas/c-new', { ...existing, ...data });
     }),
+    eliminar: jest.fn(async (id: string) => {
+      fs.store.delete(`consultas/${id}`);
+      if (repoState.id === id) repoState.estado = undefined;
+    }),
   } as unknown as ConsultasRepository;
   const consumo = {
     registrarUso: jest.fn(),
@@ -180,6 +184,39 @@ describe('ConsultasService.actualizar', () => {
     await expect(svc.actualizar('c-new', { motivo: 'x' }, user)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
+  });
+});
+
+describe('ConsultasService.eliminar', () => {
+  it('elimina borrador del propio tenant (hard delete)', async () => {
+    const { svc, repo, fs, repoState } = buildCrud();
+    repoState.id = 'c-new';
+    repoState.estado = 'borrador';
+    const res = await svc.eliminar('c-new', user);
+    expect(res.eliminado).toBe(true);
+    expect(repo.eliminar).toHaveBeenCalledWith('c-new');
+    expect(fs.store.has('consultas/c-new')).toBe(false);
+  });
+
+  it('rechaza eliminar consulta aprobada', async () => {
+    const { svc, repoState, repo } = buildCrud();
+    repoState.id = 'c-new';
+    repoState.estado = 'aprobada';
+    await expect(svc.eliminar('c-new', user)).rejects.toBeInstanceOf(BadRequestException);
+    expect(repo.eliminar).not.toHaveBeenCalled();
+  });
+
+  it('rechaza cross-tenant', async () => {
+    const { svc, repoState } = buildCrud();
+    repoState.orgId = 'orgB';
+    repoState.veterinarioId = 'u2';
+    await expect(svc.eliminar('c-new', user)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rechaza consulta inexistente', async () => {
+    const { svc, repo } = buildCrud();
+    (repo.getById as jest.Mock).mockRejectedValueOnce(new NotFoundException('no existe'));
+    await expect(svc.eliminar('missing', user)).rejects.toBeInstanceOf(NotFoundException);
   });
 });
 

@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { usePacientes } from '../hooks/usePacientes';
-import { useAuth } from '../hooks/useAuth';
-import { db } from '../services/firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { listarCitas, type Cita as CitaApi } from '../features/citas/api';
 import PacienteCard from '../components/PacienteCard';
 import { Search, Plus, Filter, AlertCircle, LayoutGrid, List } from 'lucide-react';
 import type { Cita } from '../types';
@@ -12,9 +10,29 @@ const SPECIES_EMOJI: Record<string, string> = {
   perro: '🐶', gato: '🐱', ave: '🦜', reptil: '🦎', otro: '🐾'
 };
 
+const fechaDiaLocal = (iso: string): string => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const horaDesdeIso = (iso: string): string =>
+  new Date(iso).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+const mapCitaApi = (c: CitaApi): Cita => ({
+  id: c.id,
+  pacienteId: c.pacienteId ?? '',
+  nombrePaciente: c.titulo,
+  veterinarioId: '',
+  fecha: fechaDiaLocal(c.fecha),
+  horaInicio: horaDesdeIso(c.fecha),
+  duracion: 30,
+  motivo: c.titulo,
+  estado: c.estado,
+  creadoEn: new Date(),
+});
+
 const Pacientes: React.FC = () => {
   const { pacientes, loading, error } = usePacientes();
-  const { user } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedEspecie, setSelectedEspecie] = useState<string>('todos');
   const [viewMode, setViewMode] = useState<'card' | 'list'>('card');
@@ -29,28 +47,22 @@ const Pacientes: React.FC = () => {
     { value: 'otro', label: 'Otros', emoji: '🦄' },
   ];
 
-  // Load upcoming appointments for badge display
+  // Próximas citas programadas via /v1/citas (badge en tarjeta/lista).
   useEffect(() => {
-    if (!user) return;
     const fetchCitas = async () => {
       try {
-        const q = query(
-          collection(db, 'citas'),
-          where('veterinarioId', '==', user.uid),
-          where('estado', '==', 'programada')
+        const apiCitas = await listarCitas();
+        setCitas(
+          apiCitas
+            .filter((c) => c.estado === 'programada')
+            .map(mapCitaApi),
         );
-        const snap = await getDocs(q);
-        const list: Cita[] = [];
-        snap.forEach((doc) => {
-          list.push({ id: doc.id, ...doc.data() } as Cita);
-        });
-        setCitas(list);
       } catch (e) {
         console.error('Error loading citas for badge:', e);
       }
     };
     fetchCitas();
-  }, [user]);
+  }, []);
 
   const getUpcomingCita = (pacienteId: string): Cita | null => {
     const now = new Date();

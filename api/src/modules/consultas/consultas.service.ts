@@ -70,6 +70,22 @@ export class ConsultasService {
     return consulta;
   }
 
+  // Hard delete (legacy deleteDoc). Soft delete seria preferible para auditoria/HC,
+  // pero mantenemos paridad con el cliente Firestore hasta una migracion dedicada.
+  async eliminar(id: string, user: AuthUser): Promise<{ eliminado: true }> {
+    const consulta = await this.consultas.getById(id);
+    assertAcceso(user, consulta);
+
+    if (consulta.estado === 'aprobada') {
+      throw new BadRequestException(
+        'Las consultas aprobadas no se pueden eliminar; use POST /v1/consultas/:id/enmienda para correcciones.',
+      );
+    }
+
+    await this.consultas.eliminar(id);
+    return { eliminado: true };
+  }
+
   async actualizar(id: string, dto: ActualizarConsultaDto, user: AuthUser): Promise<ConsultaDoc> {
     const consulta = await this.consultas.getById(id);
     assertAcceso(user, consulta);

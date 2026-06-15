@@ -245,4 +245,67 @@ describeIf('Consultas (integracion con emulador)', () => {
       .set('Authorization', `Bearer ${otherToken}`)
       .expect(403);
   });
+
+  it('DELETE /v1/consultas/:id elimina borrador del tenant', async () => {
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    const created = await request(app.getHttpServer())
+      .post('/v1/consultas')
+      .set('Authorization', `Bearer ${idToken}`)
+      .send({ pacienteId })
+      .expect(201);
+    const consultaId = created.body.id as string;
+
+    await request(app.getHttpServer())
+      .delete(`/v1/consultas/${consultaId}`)
+      .set('Authorization', `Bearer ${idToken}`)
+      .expect(200)
+      .expect({ eliminado: true });
+
+    const snap = await firebase.firestore.collection(COLLECTIONS.consultas).doc(consultaId).get();
+    expect(snap.exists).toBe(false);
+  });
+
+  it('DELETE /v1/consultas/:id rechaza cross-tenant', async () => {
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    const created = await request(app.getHttpServer())
+      .post('/v1/consultas')
+      .set('Authorization', `Bearer ${idToken}`)
+      .send({ pacienteId })
+      .expect(201);
+    const consultaId = created.body.id as string;
+
+    const otherToken = await idTokenFor('vet-other-delete', { orgId: 'org-other', rol: 'vet' });
+    await request(app.getHttpServer())
+      .delete(`/v1/consultas/${consultaId}`)
+      .set('Authorization', `Bearer ${otherToken}`)
+      .expect(403);
+  });
+
+  it('DELETE /v1/consultas/:id rechaza consulta inexistente', async () => {
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    await request(app.getHttpServer())
+      .delete('/v1/consultas/consulta-inexistente-xyz')
+      .set('Authorization', `Bearer ${idToken}`)
+      .expect(404);
+  });
+
+  it('DELETE /v1/consultas/:id rechaza consulta aprobada', async () => {
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    const created = await request(app.getHttpServer())
+      .post('/v1/consultas')
+      .set('Authorization', `Bearer ${idToken}`)
+      .send({ pacienteId })
+      .expect(201);
+    const consultaId = created.body.id as string;
+    await firebase.firestore.collection(COLLECTIONS.consultas).doc(consultaId).update({ estado: 'aprobada' });
+
+    const res = await request(app.getHttpServer())
+      .delete(`/v1/consultas/${consultaId}`)
+      .set('Authorization', `Bearer ${idToken}`)
+      .expect(400);
+
+    expect(res.body.message).toContain('aprobadas no se pueden eliminar');
+    const snap = await firebase.firestore.collection(COLLECTIONS.consultas).doc(consultaId).get();
+    expect(snap.exists).toBe(true);
+  });
 });

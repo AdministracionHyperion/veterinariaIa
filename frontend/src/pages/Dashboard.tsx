@@ -3,8 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { usePacientes } from '../hooks/usePacientes';
 import { useConsultas } from '../hooks/useConsultas';
-import { db } from '../services/firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { listarCitas, type Cita as CitaApi } from '../features/citas/api';
 import { 
   Users, 
   FileText, 
@@ -17,6 +16,27 @@ import {
   ArrowRight
 } from 'lucide-react';
 import type { Consulta, Paciente, Cita } from '../types';
+
+const fechaDiaLocal = (iso: string): string => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const horaDesdeIso = (iso: string): string =>
+  new Date(iso).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+const mapCitaApi = (c: CitaApi, nombrePaciente: string): Cita => ({
+  id: c.id,
+  pacienteId: c.pacienteId ?? '',
+  nombrePaciente,
+  veterinarioId: '',
+  fecha: fechaDiaLocal(c.fecha),
+  horaInicio: horaDesdeIso(c.fecha),
+  duracion: 30,
+  motivo: c.titulo,
+  estado: c.estado,
+  creadoEn: new Date(),
+});
 
 const Dashboard: React.FC = () => {
   const { user } = useAuth();
@@ -34,32 +54,21 @@ const Dashboard: React.FC = () => {
         const list = await fetchTodasConsultas();
         setTodasConsultas(list || []);
 
-        // Fetch today's appointments
+        // Citas de hoy via /v1/citas (filtro cliente, mismo criterio que legacy Firestore).
         try {
           const today = new Date();
           const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-          const q = query(
-            collection(db, 'citas'),
-            where('veterinarioId', '==', user.uid),
-            where('fecha', '==', todayStr)
-          );
-          const snapshot = await getDocs(q);
-          const cList: Cita[] = [];
-          snapshot.forEach((d) => {
-            const data = d.data();
-            cList.push({
-              id: d.id,
-              pacienteId: data.pacienteId,
-              nombrePaciente: data.nombrePaciente,
-              veterinarioId: data.veterinarioId,
-              fecha: data.fecha,
-              horaInicio: data.horaInicio,
-              duracion: Number(data.duracion),
-              motivo: data.motivo,
-              estado: data.estado,
-              creadoEn: data.creadoEn?.toDate ? data.creadoEn.toDate() : new Date(data.creadoEn)
-            });
-          });
+          const apiCitas = await listarCitas();
+          const cList = apiCitas
+            .filter((c) => fechaDiaLocal(c.fecha) === todayStr)
+            .map((c) =>
+              mapCitaApi(
+                c,
+                c.pacienteId
+                  ? pacientes.find((p) => p.id === c.pacienteId)?.nombre ?? c.titulo
+                  : c.titulo,
+              ),
+            );
           cList.sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
           setCitasHoy(cList);
         } catch {
@@ -70,7 +79,7 @@ const Dashboard: React.FC = () => {
       }
     };
     loadDashboardData();
-  }, [user, fetchTodasConsultas]);
+  }, [user, fetchTodasConsultas, pacientes]);
 
   // Statistics
   const totalPacientes = pacientes.length;

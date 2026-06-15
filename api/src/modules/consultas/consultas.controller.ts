@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Roles } from '../../common/auth/roles.decorator';
 import type { Response } from 'express';
 import { HcService, NumeroHcResult } from './hc.service';
 import { PdfService } from './pdf.service';
@@ -55,6 +56,17 @@ export class ConsultasController {
     @CurrentUser() user: AuthUser,
   ): Promise<ConsultaDoc> {
     return this.consultasSvc.actualizar(id, dto, user);
+  }
+
+  // DELETE /v1/consultas/:id -> hard delete; bloquea consultas aprobadas (inmutables).
+  @Roles('vet')
+  @Delete(':id')
+  @HttpCode(200)
+  async eliminar(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<{ eliminado: true }> {
+    return this.consultasSvc.eliminar(id, user);
   }
 
   // POST /v1/consultas/:id/hc -> { numeroHC }. Reemplaza la Cloud Function generarNumeroHC

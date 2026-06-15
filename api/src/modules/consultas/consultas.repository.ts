@@ -35,6 +35,10 @@ export class ConsultasRepository {
     await this.ref(id).set(data, { merge: true });
   }
 
+  async eliminar(id: string): Promise<void> {
+    await this.ref(id).delete();
+  }
+
   async crear(data: Omit<ConsultaDoc, 'id'>): Promise<ConsultaDoc> {
     const ref = this.col.doc();
     await ref.set({
