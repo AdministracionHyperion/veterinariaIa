@@ -1,0 +1,45 @@
+import { describe, it, expect } from 'vitest';
+import { puedeVerModulo, nivelAcceso, rolLabel } from './rbac';
+
+describe('rbac (matriz de modulos por rol)', () => {
+  it('vet NO ve entidades/veterinarios/planes/configuracion (restringido)', () => {
+    expect(puedeVerModulo('entidades', 'vet')).toBe(false);
+    expect(puedeVerModulo('veterinarios', 'vet')).toBe(false);
+    expect(puedeVerModulo('planes', 'vet')).toBe(false);
+    expect(puedeVerModulo('configuracion', 'vet')).toBe(false);
+  });
+
+  it('vet SI ve pacientes/consultaIA/pdf/agenda/vacunas/metricas/notificaciones', () => {
+    for (const m of ['pacientes', 'consultaIA', 'pdf', 'agenda', 'vacunas', 'metricas', 'notificaciones'] as const) {
+      expect(puedeVerModulo(m, 'vet')).toBe(true);
+    }
+  });
+
+  it('admin ve veterinarios y planes (Total) y entidades (Parcial)', () => {
+    expect(puedeVerModulo('veterinarios', 'admin')).toBe(true);
+    expect(puedeVerModulo('planes', 'admin')).toBe(true);
+    expect(puedeVerModulo('entidades', 'admin')).toBe(true);
+  });
+
+  it('superadmin ve todo', () => {
+    expect(puedeVerModulo('entidades', 'superadmin')).toBe(true);
+    expect(puedeVerModulo('auditoria', 'superadmin')).toBe(true);
+    expect(puedeVerModulo('configuracion', 'superadmin')).toBe(true);
+  });
+
+  it('sin rol no ve nada', () => {
+    expect(puedeVerModulo('pacientes', null)).toBe(false);
+  });
+
+  it('niveles correctos para auditoria', () => {
+    expect(nivelAcceso('auditoria', 'superadmin')).toBe('total');
+    expect(nivelAcceso('auditoria', 'admin')).toBe('parcial');
+    expect(nivelAcceso('auditoria', 'vet')).toBe('limitado');
+  });
+
+  it('rolLabel legible', () => {
+    expect(rolLabel('superadmin')).toBe('Super Admin');
+    expect(rolLabel('vet')).toBe('Veterinario');
+    expect(rolLabel(null)).toBe('Invitado');
+  });
+});

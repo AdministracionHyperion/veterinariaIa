@@ -24,8 +24,11 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
-  // CORS abierto al frontend. En prod conviene restringir origin por env.
-  app.enableCors({ origin: process.env.CORS_ORIGIN?.split(',') ?? true });
+  // CORS CERRADO por defecto en prod: si no se setea CORS_ORIGIN, no abrimos a cualquiera.
+  // En dev (sin NODE_ENV=production) permitimos todo para comodidad local.
+  const origins = process.env.CORS_ORIGIN?.split(',').map((o) => o.trim()).filter(Boolean);
+  const esProd = process.env.NODE_ENV === 'production';
+  app.enableCors({ origin: origins && origins.length > 0 ? origins : esProd ? false : true });
 
   // Cloud Run inyecta el puerto via env PORT. Escuchar en 0.0.0.0 es obligatorio en contenedor.
   await app.listen(cfg.port, '0.0.0.0');

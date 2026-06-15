@@ -78,12 +78,15 @@ Notas de backend/infra: [`README.infra.md`](./README.infra.md).
 
 | Frente | Comando | Estado |
 |---|---|---|
-| Frontend | `cd frontend ; npm run test:run` | 54 tests Vitest verdes |
-| API (unit) | `cd api ; npm run test:unit` | 12 tests Jest verdes |
+| Frontend | `cd frontend ; npm run test:run` | Vitest + RTL (incluye guard anti claves IA) |
+| API (unit) | `cd api ; npm run test:unit` | Jest (dominio: access, HC, consumo, suscripción, SOAP, Wompi, ...) |
 | API (reglas/integración) | en CI (emulador Firebase) | job `api-emulator` |
 
-El CI (`.github/workflows/ci.yml`) corre 4 jobs en cada PR y push a `main`. Detalle en
-[TESTING](./docs/TESTING.md).
+El CI (`.github/workflows/ci.yml`) corre los jobs de API y frontend en cada PR y push a `main`.
+**El job de frontend ahora corre `vitest` de verdad** (antes solo lint+build). Matriz
+regla→test en [`docs/qa/matriz.md`](./docs/qa/matriz.md); plan de construcción del MVP en
+[`docs/VETIA_MASTER_PROMPT`](./docs/) y decisiones en [`docs/ADR/`](./docs/ADR/). Deploy y
+observabilidad en [`docs/DEPLOY.md`](./docs/DEPLOY.md).
 
 ## Stack
 

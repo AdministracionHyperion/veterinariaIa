@@ -15,7 +15,8 @@
     "test:rules": "jest --config jest.config.js --selectProjects rules --runInBand",
     "test:integration": "jest --config jest.config.js --selectProjects integration --runInBand",
     "migrate": "ts-node scripts/migrate.ts",
-    "seed:emulator": "ts-node scripts/seed-emulator.ts"
+    "seed:emulator": "ts-node scripts/seed-emulator.ts",
+    "smoke": "ts-node scripts/smoke.ts"
   },
   "dependencies": {
     "@google-cloud/tasks": "^5.5.0",
