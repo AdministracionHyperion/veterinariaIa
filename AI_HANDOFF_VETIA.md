@@ -119,7 +119,7 @@ Comando usado:
 | Artifact Registry | `vethosia-api` (Docker, `us-central1`) |
 | Imagen | `us-central1-docker.pkg.dev/vethosia-production/vethosia-api/vetia-api:latest` |
 | Secret Manager | `GEMINI_API_KEY`, `IA_WORKER_SECRET`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` — v1/v2 enabled |
-| Cloud Run | **`vetia-api`** @ `us-central1` — rev **`vetia-api-00006-qdq`** (agenda vinculada) |
+| Cloud Run | **`vetia-api`** @ `us-central1` — rev **`vetia-api-00011-9pt`** (integración final: vacunas, PDF premium, RBAC) |
 | URL temporal | `https://vetia-api-306398232425.us-central1.run.app` |
 | Service account | `vetia-api-sa@vethosia-production.iam.gserviceaccount.com` |
 | IAM SA | `datastore.user`, `firebaseauth.admin`, `storage.objectAdmin`, `cloudtasks.enqueuer`, `secretmanager.secretAccessor`; **`serviceAccountTokenCreator` sobre sí misma** (signed URLs Storage) |
@@ -174,12 +174,16 @@ Comando usado:
 
 Commits en rama: fotos pacientes, vacunas CRUD, RBAC labels, PDF premium redesign, `fix(vaccines)` DELETE admin+vet, `chore(branding)` Vethos AI.
 
-Smoke prod pendiente manual: login roles, foto paciente `0m1p9pi9N1S1IkldsE4z`, agenda, vacunas CRUD, PDF re-export, logs Cloud Run.
+**Deploy integración 2026-06-16:** API `vetia-api-00011-9pt` + Hosting (branding **Vethos AI**). Health `GET /v1/health` → ok. Patch `vetia-local-fixes.patch` regenerado (`git diff main..HEAD`).
+
+Smoke prod **automático:** health API ok; hosting sirve título **Vethos AI** (hard refresh recomendado por PWA cache).
+
+Smoke prod **manual pendiente:** login admin/vet (labels Entidad), foto paciente `0m1p9pi9N1S1IkldsE4z`, agenda, vacunas CRUD, PDF re-export (diseño premium), logs Cloud Run sin 500.
 
 ## Siguiente paso
 
-Deploy integración (API + hosting) tras tests verdes → smoke clínico mínimo en `https://vethosia-production.web.app` → dominios custom.
+Smoke clínico manual en `https://vethosia-production.web.app` → dominios custom (`vethosia.com`).
 
 ---
 
-_Última actualización: 2026-06-16 (integración final: branding Vethos AI, RBAC vacunas DELETE, PDF server-side autoritativo)_
+_Última actualización: 2026-06-16 (deploy integración: API 00011-9pt + Hosting Vethos AI)_
