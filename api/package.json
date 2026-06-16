@@ -18,7 +18,8 @@
     "seed:emulator": "ts-node scripts/seed-emulator.ts",
     "seed:e2e-local": "ts-node scripts/seed-e2e-local.ts",
     "e2e:runtime-smoke": "ts-node scripts/e2e-runtime-smoke.ts",
-    "smoke": "ts-node scripts/smoke.ts"
+    "smoke": "ts-node scripts/smoke.ts",
+    "set-superadmin": "ts-node scripts/set-superadmin.ts"
   },
   "dependencies": {
     "@google-cloud/tasks": "^5.5.0",

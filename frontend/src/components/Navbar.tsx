@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useMe } from '../features/tenant/hooks';
+import { puedeVerModulo, rolLabel } from '../lib/rbac';
 import NotificationBell from './NotificationBell';
 import { LogOut, User, Menu, X, PlusCircle, LayoutDashboard, Users, Calendar, Activity, Building2, ShieldCheck } from 'lucide-react';
 
@@ -9,6 +10,7 @@ const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
   const { data: me } = useMe();
   const rol = me?.rol ?? null;
+  const muestraEntidad = puedeVerModulo('entidades', rol);
   const navigate = useNavigate();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
@@ -92,7 +94,7 @@ const Navbar: React.FC = () => {
                   <PlusCircle className="h-4 w-4" />
                   Nuevo Paciente
                 </Link>
-                {(rol === 'admin' || rol === 'superadmin') && (
+                {muestraEntidad && (
                   <Link
                     to="/entidad"
                     className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${isActive('/entidad') ? 'bg-[#0F6E56]/10 text-[#0F6E56]' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
@@ -136,7 +138,7 @@ const Navbar: React.FC = () => {
                     <span className="text-sm font-semibold text-slate-800 leading-none group-hover:text-[#0F6E56] transition-colors">
                       {user.nombre}
                     </span>
-                    <span className="text-xs text-slate-500 mt-0.5">Veterinario</span>
+                    <span className="text-xs text-slate-500 mt-0.5">{rolLabel(rol)}</span>
                   </div>
                 </div>
                 
@@ -229,7 +231,35 @@ const Navbar: React.FC = () => {
             <PlusCircle className="h-5 w-5" />
             Nuevo Paciente
           </Link>
-          
+          {muestraEntidad && (
+            <Link
+              to="/entidad"
+              onClick={() => setIsOpen(false)}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium ${
+                isActive('/entidad')
+                  ? 'bg-[#0F6E56]/10 text-[#0F6E56]'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <Building2 className="h-5 w-5" />
+              Entidad
+            </Link>
+          )}
+          {rol === 'superadmin' && (
+            <Link
+              to="/admin"
+              onClick={() => setIsOpen(false)}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium ${
+                isActive('/admin')
+                  ? 'bg-[#0F6E56]/10 text-[#0F6E56]'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <ShieldCheck className="h-5 w-5" />
+              Super Admin
+            </Link>
+          )}
+
           <div className="pt-4 border-t border-slate-100 mt-2">
             <div className="flex items-center gap-3 px-3 py-2 cursor-pointer" onClick={() => { setIsOpen(false); navigate('/perfil'); }}>
               {user.foto ? (
@@ -246,7 +276,7 @@ const Navbar: React.FC = () => {
               )}
               <div>
                 <div className="text-sm font-semibold text-slate-800">{user.nombre}</div>
-                <div className="text-xs text-slate-500">{user.email}</div>
+                <div className="text-xs text-slate-500">{rolLabel(rol)}</div>
               </div>
             </div>
             <button

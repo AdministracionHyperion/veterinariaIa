@@ -39,7 +39,13 @@ describe('rbac (matriz de modulos por rol)', () => {
 
   it('rolLabel legible', () => {
     expect(rolLabel('superadmin')).toBe('Super Admin');
+    expect(rolLabel('admin')).toBe('Admin Entidad');
     expect(rolLabel('vet')).toBe('Veterinario');
+    expect(rolLabel('asistente')).toBe('Asistente');
     expect(rolLabel(null)).toBe('Invitado');
+  });
+
+  it('asistente NO ve entidades', () => {
+    expect(puedeVerModulo('entidades', 'asistente')).toBe(false);
   });
 });
