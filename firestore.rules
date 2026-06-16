@@ -124,7 +124,8 @@ service cloud.firestore {
       allow create: if isSignedIn() && createOrgOk(request.resource.data);
       allow update: if isSignedIn() && ownsByVet(resource.data)
                     && ownsByVet(request.resource.data);
-      allow delete: if isSignedIn() && ownsByVet(resource.data);
+      allow delete: if isSignedIn() && ownsByVet(resource.data)
+                    && (isAdmin() || rol() == 'vet' || !hasOrgClaim());
     }
 
     // ── vacunas ────────────────────────────────────────────────
@@ -133,7 +134,8 @@ service cloud.firestore {
       allow create: if isSignedIn() && createOrgOk(request.resource.data);
       allow update: if isSignedIn() && ownsByVet(resource.data)
                     && ownsByVet(request.resource.data);
-      allow delete: if isSignedIn() && ownsByVet(resource.data);
+      allow delete: if isSignedIn() && ownsByVet(resource.data)
+                    && (isAdmin() || rol() == 'vet' || !hasOrgClaim());
     }
 
     // ── enmiendas (correcciones de historias aprobadas) ─────────

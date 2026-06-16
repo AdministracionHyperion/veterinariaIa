@@ -54,6 +54,7 @@ describeIf('firestore.rules - aislamiento por tenant', () => {
       await setDoc(doc(db, 'suscripciones/sub-orgA'), { orgId: 'orgA', estado: 'activa' });
       await setDoc(doc(db, 'auditoria/log1'), { orgId: 'orgA', accion: 'login', actorUid: 'vetA' });
       await setDoc(doc(db, 'vacunas/vac-orgA'), { orgId: 'orgA', veterinarioId: 'vetA', nombre: 'Rabia' });
+      await setDoc(doc(db, 'citas/cita-orgA'), { orgId: 'orgA', veterinarioId: 'vetA', pacienteId: 'p1', estado: 'programada' });
       await setDoc(doc(db, 'notificaciones/n1'), { orgId: 'orgA', destinatarioUid: 'vetA', leida: false });
     });
   });
@@ -120,6 +121,42 @@ describeIf('firestore.rules - aislamiento por tenant', () => {
     const { deleteDoc } = await import('firebase/firestore');
     const db = ctxOrg('adminA', 'orgA', 'admin').firestore();
     await assertSucceeds(deleteDoc(doc(db, 'consultas/c-orgA')));
+  });
+
+  it('asistente NO puede borrar vacuna de su org', async () => {
+    const { deleteDoc } = await import('firebase/firestore');
+    const db = ctxOrg('asisA', 'orgA', 'asistente').firestore();
+    await assertFails(deleteDoc(doc(db, 'vacunas/vac-orgA')));
+  });
+
+  it('vet SI puede borrar vacuna de su org', async () => {
+    const { deleteDoc } = await import('firebase/firestore');
+    const db = ctxOrg('vetA', 'orgA', 'vet').firestore();
+    await assertSucceeds(deleteDoc(doc(db, 'vacunas/vac-orgA')));
+  });
+
+  it('otro tenant NO puede borrar vacuna ajena', async () => {
+    const { deleteDoc } = await import('firebase/firestore');
+    const db = ctxOrg('vetB', 'orgB', 'admin').firestore();
+    await assertFails(deleteDoc(doc(db, 'vacunas/vac-orgA')));
+  });
+
+  it('asistente NO puede borrar cita de su org', async () => {
+    const { deleteDoc } = await import('firebase/firestore');
+    const db = ctxOrg('asisA', 'orgA', 'asistente').firestore();
+    await assertFails(deleteDoc(doc(db, 'citas/cita-orgA')));
+  });
+
+  it('admin SI puede borrar cita de su org', async () => {
+    const { deleteDoc } = await import('firebase/firestore');
+    const db = ctxOrg('adminA', 'orgA', 'admin').firestore();
+    await assertSucceeds(deleteDoc(doc(db, 'citas/cita-orgA')));
+  });
+
+  it('otro tenant NO puede borrar cita ajena', async () => {
+    const { deleteDoc } = await import('firebase/firestore');
+    const db = ctxOrg('vetB', 'orgB', 'vet').firestore();
+    await assertFails(deleteDoc(doc(db, 'citas/cita-orgA')));
   });
 
   // ── colecciones nuevas del MVP ──
