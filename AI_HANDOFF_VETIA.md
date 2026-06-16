@@ -92,6 +92,22 @@ Cubre POST/PATCH/DELETE/aprobar incl. DELETE tenant OK, cross-tenant 403, 404, a
 
 `.gitignore` cubre `.env*`, logs Firebase, `test-results/`, `e2e-screenshots/`, `vetia-local-fixes.patch`.
 
+## Producción Firebase (`vethosia-production`)
+
+| Recurso | Estado |
+|---------|--------|
+| Project ID | `vethosia-production` |
+| Web App | `Vethosia Web` (`1:306398232425:web:3d5edaa1dda496e4f2c7f8`) |
+| Storage | `vethosia-production.firebasestorage.app` |
+| Firestore | `(default)`, Standard, `us-central1` |
+| Hosting | `https://vethosia-production.web.app` (sin deploy frontend aún) |
+| Auth | Email/Password habilitado |
+| Plan | Blaze |
+| Reglas desplegadas | **2026-06-16** — `firestore.rules`, `firestore.indexes.json`, `storage.rules` |
+
+Comando usado:
+`firebase deploy --only firestore:rules,firestore:indexes,storage --project vethosia-production`
+
 ## Firebase Hosting (frontend prod)
 
 - `firebase.json` → `hosting.public`: `frontend/dist`.
@@ -103,8 +119,8 @@ Cubre POST/PATCH/DELETE/aprobar incl. DELETE tenant OK, cross-tenant 403, 404, a
 
 ## Siguiente paso
 
-Proyecto **`vethosia-production`** creado con Web App. Pendiente: Auth, Firestore, deploy reglas, Cloud Run, Hosting (ver `docs/VETHOSIA_PROD.md`).
+Reglas/indexes/storage **desplegados** en prod. Pendiente: Cloud Run (API), secrets GSM, build+deploy Hosting, dominios custom, bootstrap org.
 
 ---
 
-_Última actualización: 2026-06-15 (proyecto real `vethosia-production`; vetia-dd652 obsoleto)_
+_Última actualización: 2026-06-16 (reglas Firebase desplegadas en vethosia-production)_

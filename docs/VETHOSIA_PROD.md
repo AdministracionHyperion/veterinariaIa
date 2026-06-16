@@ -7,7 +7,9 @@ Proyecto Firebase/GCP **nuevo** para producción. El ID histórico `vetia-dd652`
 
 **Project ID en uso:** `vethosia-production`  
 **Storage bucket:** `vethosia-production.firebasestorage.app`  
-**Web App:** registrada (config pública en `frontend/.env.example`).
+**Web App:** `Vethosia Web` — config pública en `frontend/.env.example`.  
+**Hosting default:** `https://vethosia-production.web.app`  
+**Plan:** Blaze activo.
 
 IDs alternativos (solo si hubiera que recrear el proyecto):
 
@@ -42,20 +44,22 @@ Ejecutar en orden (una persona con permisos Owner en GCP). **No commitear secret
 ### 1. Proyecto y billing
 
 - [x] Crear proyecto GCP **`vethosia-production`**.
-- [ ] Vincular **billing account** (confirmar activo).
-- [ ] Anotar **Project number** (necesario para IAM).
+- [x] Vincular **billing account** (Blaze activo).
+- [x] Project number: **306398232425** (Messaging sender ID coincide).
 
 ### 2. Firebase
 
 - [x] Firebase vinculado al proyecto GCP.
-- [x] **Web App** registrada → config en `frontend/.env.example` (bloque producción).
-- [ ] **Authentication** → habilitar Email/Password y Google (según producto).
+- [x] **Web App** `Vethosia Web` → config en `frontend/.env.example`.
+- [x] **Authentication** → Email/Password habilitado.
 - [ ] **Authentication → Settings → Authorized domains** → `vethosia.com`, `www.vethosia.com`, localhost.
-- [ ] **Firestore** → crear base (modo production), región `us-central1` (o la elegida).
-- [ ] **Storage** → habilitar; bucket: **`vethosia-production.firebasestorage.app`**.
-- [ ] **Hosting** → se activa al primer deploy desde CLI.
+- [x] **Firestore** → `(default)`, Standard, `us-central1`.
+- [x] **Storage** → bucket **`vethosia-production.firebasestorage.app`**.
+- [x] **Hosting** → site `vethosia-production` (`vethosia-production.web.app`); deploy frontend pendiente.
 
 ### 3. Deploy reglas (sin datos de negocio aún)
+
+**Estado: desplegado 2026-06-16** — reglas Firestore, índices compuestos (`citas`) y reglas Storage en prod.
 
 ```bash
 firebase deploy --only firestore:rules,firestore:indexes,storage --project vethosia-production
