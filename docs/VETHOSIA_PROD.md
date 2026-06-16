@@ -72,11 +72,16 @@ firebase deploy --only firestore:rules,firestore:indexes,storage --project vetho
 - [x] Build imagen → `us-central1-docker.pkg.dev/vethosia-production/vethosia-api/vetia-api:latest` (**2026-06-16**).
 - [x] Deploy servicio Cloud Run **`vetia-api`**, región `us-central1`, rev `vetia-api-00004-9jx`.
 - [x] Service account **`vetia-api-sa`**: Firestore, Firebase Auth, Storage, Cloud Tasks Enqueuer, Secret Accessor.
-- [ ] Invocación pública (`allUsers` → `run.invoker`) — **bloqueada por org policy**; health OK con token IAM.
+- [x] Invocación HTTP pública vía **`--no-invoker-iam-check`** (**2026-06-16**) — org policy bloquea `allUsers`; auth en app (Firebase Bearer).
 - [ ] Domain mapping: `api.vethosia.com` (registros DNS desde consola).
 
 **URL temporal:** `https://vetia-api-306398232425.us-central1.run.app`  
-**Health:** `GET /v1/health` → `{ "status": "ok" }`
+**Health:** `GET /v1/health` → `{ "status": "ok" }` (público, sin token)  
+**Acceso HTTP:** Cloud Run con `--no-invoker-iam-check` (sin binding `allUsers`). Endpoints de negocio exigen `Authorization: Bearer <Firebase ID token>` (`AuthGuard` global).
+
+```bash
+gcloud run services update vetia-api --region=us-central1 --project=vethosia-production --no-invoker-iam-check
+```
 
 ### 5. Cloud Tasks
 

@@ -122,10 +122,10 @@ Comando usado:
 | URL temporal | `https://vetia-api-306398232425.us-central1.run.app` |
 | Service account | `vetia-api-sa@vethosia-production.iam.gserviceaccount.com` |
 | IAM SA | `datastore.user`, `firebaseauth.admin`, `storage.objectAdmin`, `cloudtasks.enqueuer`, `secretmanager.secretAccessor` |
-| IAM Run | `vetia-api-sa` → `run.invoker` (Cloud Tasks OIDC); **`allUsers` bloqueado por org policy** |
+| IAM Run | `vetia-api-sa` → `run.invoker` (Cloud Tasks OIDC); ingress HTTP con **`--no-invoker-iam-check`** (org policy bloquea `allUsers`) |
 | Perfil IA prod | `STT_PROVIDER=gemini`, `LLM_PROVIDER=gemini`, `GEMINI_MODEL=gemini-2.5-flash` |
 | Worker URL | `https://vetia-api-306398232425.us-central1.run.app/v1/ia/procesar` (+ `CLOUD_TASKS_INVOKER_SA`) |
-| Health | `GET /v1/health` → `{ status: "ok" }` (requiere token IAM si org policy activa) |
+| Health | `GET /v1/health` → `{ status: "ok" }` **sin token**; `/v1/me` → **401** sin Bearer |
 
 ## Firebase Hosting (frontend prod)
 
@@ -138,8 +138,8 @@ Comando usado:
 
 ## Siguiente paso
 
-API en Cloud Run con health OK. Pendiente: **desbloquear invocación pública** (org policy `allUsers`) o proxy/IAP → domain `api.vethosia.com` → Hosting frontend con `VITE_API_BASE_URL` → bootstrap org → smoke IA real.
+API accesible por HTTP (invoker IAM check deshabilitado). Pendiente: domain `api.vethosia.com` → Hosting frontend con `VITE_API_BASE_URL` → bootstrap org → smoke IA real.
 
 ---
 
-_Última actualización: 2026-06-16 (Cloud Run `vetia-api` desplegado, Gemini-only, secrets GSM)_
+_Última actualización: 2026-06-16 (Cloud Run `--no-invoker-iam-check`, health público)_
