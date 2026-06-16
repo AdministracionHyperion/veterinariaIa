@@ -31,6 +31,9 @@ class FakeRepo {
   store = new Map<string, CitaDoc>();
   private seq = 0;
   async crear(data: Omit<CitaDoc, 'id'>): Promise<CitaDoc> {
+    for (const [k, v] of Object.entries(data)) {
+      if (v === undefined) throw new Error(`Firestore rechaza undefined en ${k}`);
+    }
     const id = `cita${++this.seq}`;
     const doc = { ...data, id } as CitaDoc;
     this.store.set(id, doc);
@@ -92,6 +95,16 @@ describe('CitasService', () => {
     expect(c.pacienteId).toBe('p1');
     expect(c.pacienteNombre).toBe('Firulais');
     expect(c.motivo).toBe('Control');
+  });
+
+  it('crea cita sin notas cuando el campo viene undefined (POST prod)', async () => {
+    const { svc, repo } = build();
+    const c = await svc.crear(
+      { motivo: 'Vacuna', fecha: '2026-07-01T10:00:00Z', pacienteId: 'p1', notas: undefined },
+      user,
+    );
+    expect(c.id).toBeTruthy();
+    expect('notas' in (repo.store.get(c.id) ?? {})).toBe(false);
   });
 
   it('vincula consulta y pasa a en_atencion', async () => {

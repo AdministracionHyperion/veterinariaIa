@@ -5,6 +5,7 @@ import { AuthUser } from '../../common/auth/auth-user.interface';
 import { assertAcceso } from '../../common/auth/access';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
+import { stripUndefinedFields } from '../../common/utils/strip-undefined-fields';
 
 export interface CrearCitaInput {
   motivo: string;
@@ -37,19 +38,21 @@ export class CitasService {
     const pacienteNombre = paciente.nombre;
     const titulo = `${pacienteNombre} · ${input.motivo}`;
 
-    return this.repo.crear({
-      orgId: user.orgId,
-      veterinarioId: user.uid,
-      estado: 'programada',
-      pacienteId: paciente.id,
-      pacienteNombre,
-      propietarioNombre: paciente.propietarioNombre,
-      propietarioTelefono: paciente.propietarioTelefono,
-      motivo: input.motivo,
-      titulo,
-      fecha: input.fecha,
-      notas: input.notas,
-    });
+    return this.repo.crear(
+      stripUndefinedFields({
+        orgId: user.orgId,
+        veterinarioId: user.uid,
+        estado: 'programada',
+        pacienteId: paciente.id,
+        pacienteNombre,
+        propietarioNombre: paciente.propietarioNombre,
+        propietarioTelefono: paciente.propietarioTelefono,
+        motivo: input.motivo,
+        titulo,
+        fecha: input.fecha,
+        notas: input.notas,
+      }) as Omit<CitaDoc, 'id'>,
+    );
   }
 
   async listar(user: AuthUser): Promise<CitaDoc[]> {
@@ -85,7 +88,7 @@ export class CitasService {
       patch.titulo = `${nombre} · ${motivo}`;
     }
 
-    await this.repo.actualizar(id, patch);
+    await this.repo.actualizar(id, stripUndefinedFields(patch) as Partial<CitaDoc>);
     return this.obtener(id, user);
   }
 
