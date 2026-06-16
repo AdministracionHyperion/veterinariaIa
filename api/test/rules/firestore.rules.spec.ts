@@ -189,6 +189,43 @@ describeIf('firestore.rules - aislamiento por tenant', () => {
     await assertFails(getDoc(doc(otro, 'notificaciones/n1')));
   });
 
+  it('usuario sin rol NO puede leer consultas', async () => {
+    const db = testEnv.authenticatedContext('vetA', { orgId: 'orgA' }).firestore();
+    await assertFails(getDoc(doc(db, 'consultas/c-orgA')));
+  });
+
+  it('cliente NO puede aprobar consulta cambiando estado a aprobada', async () => {
+    const db = ctxOrg('vetA', 'orgA', 'vet').firestore();
+    await assertFails(
+      setDoc(
+        doc(db, 'consultas/c-orgA'),
+        { orgId: 'orgA', veterinarioId: 'vetA', pacienteId: 'p1', estado: 'aprobada' },
+        { merge: true },
+      ),
+    );
+  });
+
+  it('veterinarios: otro usuario NO lee perfil ajeno', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'veterinarios/vetA'), { nombre: 'Vet A' });
+    });
+    const ajeno = ctxOrg('vetX', 'orgA', 'vet').firestore();
+    await assertFails(getDoc(doc(ajeno, 'veterinarios/vetA')));
+  });
+
+  it('configuracion: vet NO puede leer contador HC', async () => {
+    const db = ctxOrg('vetA', 'orgA', 'vet').firestore();
+    await assertFails(getDoc(doc(db, 'configuracion/contadorHC_orgA')));
+  });
+
+  it('notificaciones: update solo permite marcar leida', async () => {
+    const db = ctxOrg('vetA', 'orgA', 'vet').firestore();
+    await assertSucceeds(setDoc(doc(db, 'notificaciones/n1'), { leida: true }, { merge: true }));
+    await assertFails(
+      setDoc(doc(db, 'notificaciones/n1'), { titulo: 'hack' }, { merge: true }),
+    );
+  });
+
   it('superadmin lee recursos de cualquier tenant', async () => {
     const su = testEnv.authenticatedContext('root', { rol: 'superadmin' }).firestore();
     await assertSucceeds(getDoc(doc(su, 'consultas/c-orgA')));

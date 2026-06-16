@@ -1,31 +1,50 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
+import * as admin from 'firebase-admin';
+import { FirebaseService } from '../../common/firebase/firebase.service';
+import { COLLECTIONS } from '../../common/firebase/collections';
 import { TenantService } from './tenant.service';
 import { SuscripcionesService } from '../saas/suscripciones.service';
 import { NotificacionesService } from '../plataforma/notificaciones.service';
+import { AuditoriaService } from '../plataforma/auditoria.service';
 import { AuthUser, Rol } from '../../common/auth/auth-user.interface';
 
 interface PayloadInvitacion {
+  id: string;
   orgId: string;
   email: string;
   rol: Rol;
-  exp: number; // epoch ms
+  exp: number;
 }
 
-// Invitacion por enlace unico con expiracion (PDF 07.A). El token es autocontenido y
-// firmado con HMAC (no requiere guardar estado): base64url(payload).firma. Al aceptar se
-// valida firma + expiracion, se respeta el limite de asientos y se crea el miembro+claims.
+interface InvitacionDoc {
+  orgId: string;
+  email: string;
+  rol: Rol;
+  exp: number;
+  creadoPor: string;
+  usadaEn?: admin.firestore.Timestamp;
+  usadaPor?: string;
+  revocadaEn?: admin.firestore.Timestamp;
+  revocadaPor?: string;
+}
+
+// Invitaciones persistidas, one-time-use, expirables y revocables. El token es opaco
+// (id + firma HMAC); el estado vive en Firestore para evitar reutilizacion.
 @Injectable()
 export class InvitacionesService {
   constructor(
+    private readonly firebase: FirebaseService,
     private readonly tenant: TenantService,
     private readonly subs: SuscripcionesService,
     private readonly notificaciones: NotificacionesService,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   private get secret(): string {
     return process.env.INVITE_SECRET ?? 'vetia-dev-invite-secret-cambiar-en-prod';
   }
+
   private get ttlMs(): number {
     return Number(process.env.INVITE_TTL_HORAS ?? 48) * 60 * 60 * 1000;
   }
@@ -34,27 +53,12 @@ export class InvitacionesService {
     return createHmac('sha256', this.secret).update(payloadB64).digest('base64url');
   }
 
-  // Crea el token (no se persiste). Valida asientos del plan de la entidad.
-  async crear(
-    orgId: string,
-    email: string,
-    rol: Rol,
-    admin: AuthUser,
-  ): Promise<{ token: string; expiraEn: string }> {
-    if (admin.orgId !== orgId && admin.rol !== 'superadmin') {
-      throw new ForbiddenException('Solo puedes invitar a tu propia organizacion.');
-    }
-    const disponibles = await this.subs.asientosDisponibles({ ...admin, orgId } as AuthUser);
-    if (disponibles.libres <= 0) {
-      throw new BadRequestException('No hay asientos disponibles en el plan de la entidad.');
-    }
-    const payload: PayloadInvitacion = { orgId, email, rol, exp: Date.now() + this.ttlMs };
+  private empaquetarToken(payload: PayloadInvitacion): string {
     const b64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
-    const token = `${b64}.${this.firmar(b64)}`;
-    return { token, expiraEn: new Date(payload.exp).toISOString() };
+    return `${b64}.${this.firmar(b64)}`;
   }
 
-  verificar(token: string): PayloadInvitacion {
+  private parsearToken(token: string): PayloadInvitacion {
     const [b64, firma] = token.split('.');
     if (!b64 || !firma) throw new BadRequestException('Invitacion mal formada.');
     const esperada = this.firmar(b64);
@@ -63,19 +67,133 @@ export class InvitacionesService {
     if (a.length !== b.length || !timingSafeEqual(a, b)) {
       throw new ForbiddenException('Invitacion con firma invalida.');
     }
-    const payload = JSON.parse(Buffer.from(b64, 'base64url').toString('utf8')) as PayloadInvitacion;
+    return JSON.parse(Buffer.from(b64, 'base64url').toString('utf8')) as PayloadInvitacion;
+  }
+
+  private normalizarEmail(email: string): string {
+    return email.trim().toLowerCase();
+  }
+
+  async crear(
+    orgId: string,
+    email: string,
+    rol: Rol,
+    invitador: AuthUser,
+  ): Promise<{ token: string; expiraEn: string; invitacionId: string }> {
+    if (invitador.orgId !== orgId && invitador.rol !== 'superadmin') {
+      throw new ForbiddenException('Solo puedes invitar a tu propia organizacion.');
+    }
+    const disponibles = await this.subs.asientosDisponibles({ ...invitador, orgId } as AuthUser);
+    if (disponibles.libres <= 0) {
+      throw new BadRequestException('No hay asientos disponibles en el plan de la entidad.');
+    }
+
+    const exp = Date.now() + this.ttlMs;
+    const emailNorm = this.normalizarEmail(email);
+    const ref = this.firebase.firestore.collection(COLLECTIONS.invitaciones).doc();
+    const doc: InvitacionDoc = {
+      orgId,
+      email: emailNorm,
+      rol,
+      exp,
+      creadoPor: invitador.uid,
+    };
+    await ref.set({
+      ...doc,
+      creadoEn: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    const token = this.empaquetarToken({ id: ref.id, orgId, email: emailNorm, rol, exp });
+    await this.auditoria.registrar({
+      accion: 'invitacion.crear',
+      actorUid: invitador.uid,
+      orgId,
+      recurso: ref.id,
+      meta: { email: emailNorm, rol },
+    });
+    return { token, expiraEn: new Date(exp).toISOString(), invitacionId: ref.id };
+  }
+
+  async revocar(token: string, invitador: AuthUser): Promise<{ revocada: true }> {
+    const payload = this.parsearToken(token);
+    const ref = this.firebase.firestore.collection(COLLECTIONS.invitaciones).doc(payload.id);
+    const snap = await ref.get();
+    if (!snap.exists) throw new NotFoundException('Invitacion no encontrada.');
+    const data = snap.data() as InvitacionDoc;
+    if (invitador.orgId !== data.orgId && invitador.rol !== 'superadmin') {
+      throw new ForbiddenException('Solo puedes revocar invitaciones de tu organizacion.');
+    }
+    if (data.usadaEn) {
+      throw new BadRequestException('La invitacion ya fue utilizada.');
+    }
+    if (data.revocadaEn) {
+      return { revocada: true };
+    }
+    await ref.set(
+      { revocadaEn: admin.firestore.FieldValue.serverTimestamp(), revocadaPor: invitador.uid },
+      { merge: true },
+    );
+    await this.auditoria.registrar({
+      accion: 'invitacion.revocar',
+      actorUid: invitador.uid,
+      orgId: data.orgId,
+      recurso: payload.id,
+    });
+    return { revocada: true };
+  }
+
+  verificar(token: string): PayloadInvitacion {
+    const payload = this.parsearToken(token);
     if (Date.now() > payload.exp) {
-      throw new ForbiddenException('La invitacion expiro (validez 48h).');
+      throw new ForbiddenException('La invitacion expiro.');
     }
     return payload;
   }
 
-  // Acepta la invitacion: crea el miembro + claims y notifica al admin de la entidad.
   async aceptar(token: string, user: AuthUser): Promise<{ orgId: string; rol: Rol }> {
     const payload = this.verificar(token);
-    const miembro = await this.tenant.asignarMiembro(payload.orgId, user.uid, payload.rol);
+    const emailUsuario = user.email ? this.normalizarEmail(user.email) : null;
+    if (!emailUsuario || emailUsuario !== payload.email) {
+      throw new ForbiddenException('El email de tu cuenta no coincide con la invitacion.');
+    }
+
+    const ref = this.firebase.firestore.collection(COLLECTIONS.invitaciones).doc(payload.id);
+    const invitacion = await this.firebase.firestore.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw new ForbiddenException('Invitacion no encontrada.');
+      const data = snap.data() as InvitacionDoc;
+      if (data.orgId !== payload.orgId || data.email !== payload.email) {
+        throw new ForbiddenException('Invitacion manipulada.');
+      }
+      if (data.revocadaEn) {
+        throw new ForbiddenException('La invitacion fue revocada.');
+      }
+      if (data.usadaEn) {
+        throw new BadRequestException('La invitacion ya fue utilizada.');
+      }
+      if (Date.now() > data.exp) {
+        throw new ForbiddenException('La invitacion expiro.');
+      }
+      tx.set(
+        ref,
+        {
+          usadaEn: admin.firestore.FieldValue.serverTimestamp(),
+          usadaPor: user.uid,
+        },
+        { merge: true },
+      );
+      return { orgId: data.orgId, rol: data.rol };
+    });
+
+    const miembro = await this.tenant.asignarMiembro(invitacion.orgId, user.uid, invitacion.rol);
+    await this.auditoria.registrar({
+      accion: 'invitacion.aceptar',
+      actorUid: user.uid,
+      orgId: invitacion.orgId,
+      recurso: payload.id,
+    });
     await this.notificaciones.notificarAdminsEntidad(
-      payload.orgId,
+      invitacion.orgId,
       'invitacion_aceptada',
       'Nuevo veterinario activo',
       `${user.email ?? user.uid} acepto la invitacion y se unio a la entidad.`,

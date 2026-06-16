@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
@@ -6,6 +6,7 @@ import { AuthUser } from '../../common/auth/auth-user.interface';
 import { SuscripcionDoc, LIMITE_TRIAL_DEFECTO } from './plan.types';
 import { EstadoSuscripcion, puedeTransicionarSuscripcion } from './suscripcion.state';
 import { AuditoriaService } from '../plataforma/auditoria.service';
+import { esSuperadmin } from '../../common/auth/access';
 
 @Injectable()
 export class SuscripcionesService {
@@ -23,6 +24,29 @@ export class SuscripcionesService {
     return user.orgId
       ? this.col.where('orgId', '==', user.orgId)
       : this.col.where('veterinarioId', '==', user.uid);
+  }
+
+  /** Valida que el actor pueda operar sobre la suscripcion (servicio, no solo controller). */
+  assertAccesoSuscripcion(actor: AuthUser, sub: SuscripcionDoc): void {
+    if (esSuperadmin(actor)) return;
+    if (sub.orgId) {
+      if (actor.orgId !== sub.orgId) {
+        throw new ForbiddenException('No puedes modificar la suscripcion de otra organizacion.');
+      }
+      if (actor.rol !== 'admin') {
+        throw new ForbiddenException('Solo un admin puede modificar la suscripcion de la entidad.');
+      }
+      return;
+    }
+    if (sub.veterinarioId !== actor.uid) {
+      throw new ForbiddenException('No puedes modificar la suscripcion de otro veterinario.');
+    }
+  }
+
+  async obtenerPorId(id: string): Promise<SuscripcionDoc> {
+    const snap = await this.col.doc(id).get();
+    if (!snap.exists) throw new NotFoundException(`Suscripcion ${id} no existe.`);
+    return { id: snap.id, ...(snap.data() as Omit<SuscripcionDoc, 'id'>) };
   }
 
   async obtenerDeUsuario(user: AuthUser): Promise<SuscripcionDoc | null> {
@@ -43,7 +67,8 @@ export class SuscripcionesService {
     const ref = this.col.doc(id);
     const snap = await ref.get();
     if (!snap.exists) throw new NotFoundException(`Suscripcion ${id} no existe.`);
-    const actual = (snap.data() ?? {}) as SuscripcionDoc;
+    const actual = { id: snap.id, ...(snap.data() as Omit<SuscripcionDoc, 'id'>) };
+    if (actor) this.assertAccesoSuscripcion(actor, actual);
     if (actual.estado !== nuevo && !puedeTransicionarSuscripcion(actual.estado, nuevo)) {
       throw new BadRequestException(`Transicion de suscripcion invalida: ${actual.estado} -> ${nuevo}.`);
     }
@@ -64,7 +89,8 @@ export class SuscripcionesService {
     const ref = this.col.doc(id);
     const snap = await ref.get();
     if (!snap.exists) throw new NotFoundException(`Suscripcion ${id} no existe.`);
-    const actual = (snap.data() ?? {}) as SuscripcionDoc;
+    const actual = { id: snap.id, ...(snap.data() as Omit<SuscripcionDoc, 'id'>) };
+    if (actor) this.assertAccesoSuscripcion(actor, actual);
     const base = actual.trialHasta ? new Date(actual.trialHasta) : new Date();
     const nuevoHasta = new Date(Math.max(base.getTime(), Date.now()) + dias * 24 * 60 * 60 * 1000);
     await ref.set(

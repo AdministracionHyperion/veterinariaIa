@@ -110,8 +110,9 @@ export interface EmailHistorialPayload {
   emailDestinatario: string;
   nombrePropietario: string;
   nombrePaciente: string;
-  pdfUrl: string;
   nombreVet: string;
+  /** Solo camino legacy (Cloud Function); la API resuelve el PDF server-side. */
+  pdfUrl?: string;
 }
 
 /**
@@ -136,6 +137,9 @@ export const enviarHistorialEmail = async (
       functions,
       'enviarHistorialEmail'
     );
+    if (!payload.pdfUrl) {
+      throw new Error('pdfUrl requerido para el envio legacy por Cloud Function.');
+    }
     await enviarEmail(payload);
     return true;
   } catch (err) {

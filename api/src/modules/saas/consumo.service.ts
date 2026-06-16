@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS, consumoDocId, periodoActual } from '../../common/firebase/collections';
@@ -58,6 +58,32 @@ export class ConsumoService {
   // ¿Puede generar IA? (bloqueo al 100%). Se chequea ANTES de arrancar el pipeline.
   async puedeGenerar(user: AuthUser, limite: number, hoy: Date = new Date()): Promise<boolean> {
     return !(await this.estado(user, limite, hoy)).bloqueado;
+  }
+
+  // Descuento atomico dentro de una transaccion (aprobar consulta). Falla si ya esta al limite.
+  async reservarUsoEnTransaccion(
+    tx: admin.firestore.Transaction,
+    user: AuthUser,
+    limite: number,
+    hoy: Date = new Date(),
+  ): Promise<EstadoConsumo> {
+    const scopeId = this.scopeId(user);
+    const periodo = periodoActual(hoy);
+    const ref = this.ref(scopeId, periodo);
+    const snap = await tx.get(ref);
+    const actual = snap.exists ? Number((snap.data() ?? {}).usados ?? 0) : 0;
+    if (limite > 0 && actual >= limite) {
+      throw new ForbiddenException(
+        'Limite de historias con IA del plan alcanzado para este periodo.',
+      );
+    }
+    const nuevo = actual + 1;
+    tx.set(
+      ref,
+      { usados: nuevo, scopeId, orgId: user.orgId ?? null, periodo },
+      { merge: true },
+    );
+    return this.armarEstado(scopeId, periodo, nuevo, limite);
   }
 
   // Descuento del plan: ocurre al APROBAR una historia (no al crear borrador). Incrementa

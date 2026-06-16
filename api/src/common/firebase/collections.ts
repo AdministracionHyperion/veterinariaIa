@@ -15,6 +15,7 @@ export const COLLECTIONS = {
   pagos: 'pagos',
   notificaciones: 'notificaciones',
   auditoria: 'auditoria',
+  invitaciones: 'invitaciones',
   configuracion: 'configuracion',
 } as const;
 

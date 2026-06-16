@@ -1,9 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
 import { NotificacionesService } from '../plataforma/notificaciones.service';
+import { PlanesService } from './planes.service';
+import { SuscripcionesService } from './suscripciones.service';
+import { AuthUser } from '../../common/auth/auth-user.interface';
 
 export interface WompiEvent {
   event: string;
@@ -21,9 +24,8 @@ export interface WompiTransaction {
 }
 
 export interface CheckoutInput {
-  reference: string;
-  amountInCents: number;
-  currency?: string;
+  planId: string;
+  ciclo?: 'mensual' | 'anual';
 }
 
 // Integracion con Wompi (Colombia). Dos caras:
@@ -36,6 +38,8 @@ export class WompiService {
   constructor(
     private readonly firebase: FirebaseService,
     private readonly notificaciones: NotificacionesService,
+    private readonly planes: PlanesService,
+    private readonly subs: SuscripcionesService,
   ) {}
 
   private get eventsSecret(): string {
@@ -62,13 +66,47 @@ export class WompiService {
     publicKey: string;
     signature: string;
   } {
-    const currency = input.currency ?? 'COP';
+    throw new BadRequestException('Use crearCheckoutSeguro con usuario autenticado.');
+  }
+
+  /** Calcula monto, moneda y referencia server-side; no confia en el cliente. */
+  async crearCheckoutSeguro(
+    user: AuthUser,
+    planId: string,
+    ciclo: 'mensual' | 'anual' = 'mensual',
+  ): Promise<{
+    reference: string;
+    amountInCents: number;
+    currency: string;
+    publicKey: string;
+    signature: string;
+    planId: string;
+    subscriptionId: string;
+  }> {
+    const sub = await this.subs.obtenerDeUsuario(user);
+    if (!sub) {
+      throw new BadRequestException('No hay suscripcion asociada a tu cuenta.');
+    }
+    this.subs.assertAccesoSuscripcion(user, sub);
+
+    const plan = await this.planes.obtener(planId);
+    if (!plan.activo) {
+      throw new BadRequestException('El plan seleccionado no esta activo.');
+    }
+
+    const currency = 'COP';
+    const montoPesos = ciclo === 'anual' ? plan.precioAnualCOP : plan.precioMensualCOP;
+    const amountInCents = montoPesos * 100;
+    const reference = sub.id;
+
     return {
-      reference: input.reference,
-      amountInCents: input.amountInCents,
+      reference,
+      amountInCents,
       currency,
       publicKey: this.publicKey,
-      signature: this.generarIntegridad(input.reference, input.amountInCents, currency),
+      signature: this.generarIntegridad(reference, amountInCents, currency),
+      planId,
+      subscriptionId: sub.id,
     };
   }
 

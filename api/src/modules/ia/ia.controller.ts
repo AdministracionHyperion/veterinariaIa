@@ -6,6 +6,8 @@ import { SoapResult } from './interfaces/gemini.interface';
 import { Public } from '../../common/auth/public.decorator';
 import { WorkerGuard } from './worker.guard';
 import { IaJob } from './queue/queue.interface';
+import { CurrentUser } from '../../common/auth/current-user.decorator';
+import { AuthUser } from '../../common/auth/auth-user.interface';
 
 @Controller('ia')
 export class IaController {
@@ -14,11 +16,15 @@ export class IaController {
   // POST /v1/ia/transcribir -> { transcripcion }
   @Post('transcribir')
   @HttpCode(200)
-  async transcribir(@Body() dto: TranscribirDto): Promise<{ transcripcion: string }> {
+  async transcribir(
+    @Body() dto: TranscribirDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<{ transcripcion: string }> {
     return this.ia.transcribir({
       audioPath: dto.audioPath,
       audioBase64: dto.audioBase64,
       mimeType: dto.mimeType,
+      audioContext: { uid: user.uid, orgId: user.orgId },
     });
   }
 

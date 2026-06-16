@@ -19,7 +19,12 @@ export type AccionAuditada =
   | 'plan.cambiar'
   | 'suscripcion.cambiar'
   | 'cuenta.bloquear'
-  | 'cuenta.desbloquear';
+  | 'cuenta.desbloquear'
+  | 'invitacion.crear'
+  | 'invitacion.aceptar'
+  | 'invitacion.revocar'
+  | 'invitacion.expirada'
+  | 'email.historial';
 
 export interface RegistroAuditoria {
   accion: AccionAuditada;

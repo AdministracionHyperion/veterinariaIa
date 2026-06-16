@@ -1,10 +1,45 @@
 import { createHash } from 'crypto';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { WompiService, WompiEvent, WompiTransaction } from '../../src/modules/saas/wompi.service';
+import { PlanesService } from '../../src/modules/saas/planes.service';
+import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
 import { fakeFirebase } from './saas.fakes';
+import { AuthUser } from '../../src/common/auth/auth-user.interface';
 
 const SECRET = 'test_events_secret';
 const fakeNotis = () =>
-  ({ crear: jest.fn().mockResolvedValue({ id: 'n' }), notificarAdminsEntidad: jest.fn().mockResolvedValue(undefined) }) as never;
+  ({
+    crear: jest.fn().mockResolvedValue({ id: 'n' }),
+    notificarAdminsEntidad: jest.fn().mockResolvedValue(undefined),
+  }) as never;
+
+function buildWompi() {
+  const { fb, fs } = fakeFirebase();
+  const planes = {
+    obtener: jest.fn(async (id: string) => ({
+      id,
+      nombre: 'Pro',
+      precioMensualCOP: 990,
+      precioAnualCOP: 9900,
+      activo: true,
+      asientosMax: 5,
+      limiteHistoriasMes: 100,
+      historiasGratisTrial: 0,
+      tipo: 'entidad' as const,
+    })),
+  } as unknown as PlanesService;
+  const subs = {
+    obtenerDeUsuario: jest.fn(async () => ({
+      id: 'sub-1',
+      orgId: 'orgA',
+      planId: 'plan-pro',
+      estado: 'trial_activa' as const,
+    })),
+    assertAccesoSuscripcion: jest.fn(),
+  } as unknown as SuscripcionesService;
+  const svc = new WompiService(fb, fakeNotis(), planes, subs);
+  return { svc, fs, planes, subs };
+}
 
 function firmar(event: Omit<WompiEvent, 'signature'>, props: string[]): WompiEvent {
   const tx = event.data.transaction as WompiTransaction;
@@ -30,6 +65,8 @@ function evento(status: WompiTransaction['status'], reference = 'sub-1'): WompiE
   return firmar(base, ['transaction.id', 'transaction.status', 'transaction.amount_in_cents']);
 }
 
+const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'admin' };
+
 describe('WompiService', () => {
   const OLD = process.env;
   beforeEach(() => {
@@ -40,22 +77,19 @@ describe('WompiService', () => {
   });
 
   it('valida una firma correcta', () => {
-    const { fb } = fakeFirebase();
-    const svc = new WompiService(fb, fakeNotis());
+    const { svc } = buildWompi();
     expect(svc.validarFirma(evento('APPROVED'))).toBe(true);
   });
 
   it('rechaza una firma manipulada', () => {
-    const { fb } = fakeFirebase();
-    const svc = new WompiService(fb, fakeNotis());
+    const { svc } = buildWompi();
     const ev = evento('APPROVED');
     ev.signature.checksum = 'deadbeef';
     expect(svc.validarFirma(ev)).toBe(false);
   });
 
   it('webhook con firma invalida no procesa', async () => {
-    const { fb } = fakeFirebase();
-    const svc = new WompiService(fb, fakeNotis());
+    const { svc } = buildWompi();
     const ev = evento('APPROVED');
     ev.signature.checksum = 'malo';
     const res = await svc.procesarWebhook(ev);
@@ -63,25 +97,38 @@ describe('WompiService', () => {
   });
 
   it('APPROVED valido activa la suscripcion y es idempotente', async () => {
-    const { fb, fs } = fakeFirebase();
+    const { svc, fs } = buildWompi();
     fs.store.set('suscripciones/sub-1', { estado: 'vencida', orgId: 'orgA' });
-    const svc = new WompiService(fb, fakeNotis());
-
     const r1 = await svc.procesarWebhook(evento('APPROVED', 'sub-1'));
     expect(r1.procesado).toBe(true);
     expect(fs.store.get('suscripciones/sub-1')).toMatchObject({ estado: 'activa' });
-
-    // segundo envio del MISMO evento: idempotente (no re-procesa).
     const r2 = await svc.procesarWebhook(evento('APPROVED', 'sub-1'));
     expect(r2.procesado).toBe(false);
   });
 
-  it('genera firma de integridad para el checkout', () => {
-    const { fb } = fakeFirebase();
-    const svc = new WompiService(fb, fakeNotis());
-    const out = svc.crearCheckout({ reference: 'ref-1', amountInCents: 99000 });
-    const esperado = createHash('sha256').update('ref-199000COPpriv').digest('hex');
+  it('checkout seguro calcula monto desde el plan (ignora cliente)', async () => {
+    const { svc, subs } = buildWompi();
+    const out = await svc.crearCheckoutSeguro(user, 'plan-pro', 'mensual');
+    expect(out.reference).toBe('sub-1');
+    expect(out.amountInCents).toBe(990 * 100);
+    expect(subs.assertAccesoSuscripcion).toHaveBeenCalled();
+    const esperado = createHash('sha256').update(`sub-1${99000}COPpriv`).digest('hex');
     expect(out.signature).toBe(esperado);
-    expect(out.currency).toBe('COP');
+  });
+
+  it('checkout seguro rechaza monto manipulado via plan inexistente', async () => {
+    const { svc, planes } = buildWompi();
+    (planes.obtener as jest.Mock).mockRejectedValue(new BadRequestException('Plan x no existe.'));
+    await expect(svc.crearCheckoutSeguro(user, 'plan-falso', 'mensual')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it('checkout sin suscripcion falla', async () => {
+    const { svc, subs } = buildWompi();
+    (subs.obtenerDeUsuario as jest.Mock).mockResolvedValue(null);
+    await expect(svc.crearCheckoutSeguro(user, 'plan-pro', 'mensual')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
   });
 });

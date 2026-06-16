@@ -56,7 +56,7 @@ describe('MeController', () => {
   });
 
   it('cae al doc de miembro si faltan claims', async () => {
-    const tenant = tenantWith({ miembro: { orgId: 'orgB', rol: 'vet' }, perfil: { ...perfilBase, uid: 'u2', email: null } });
+    const tenant = tenantWith({ miembro: { orgId: 'orgB', rol: 'vet' }, perfil: { ...perfilBase, uid: 'u2', email: '' } });
     const ctrl = new MeController(tenant, accesoOk());
     const res = await ctrl.me({ uid: 'u2' });
     expect(res).toMatchObject({ uid: 'u2', orgId: 'orgB', rol: 'vet' });

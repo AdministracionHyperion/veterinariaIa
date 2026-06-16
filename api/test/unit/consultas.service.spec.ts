@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { ConsultasService } from '../../src/modules/consultas/consultas.service';
 import { ConsultasRepository } from '../../src/modules/consultas/consultas.repository';
 import { ConsumoService } from '../../src/modules/saas/consumo.service';
+import { CitasService } from '../../src/modules/citas/citas.service';
 import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
 import { ConsultaDoc } from '../../src/modules/consultas/consulta.types';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
@@ -11,28 +12,33 @@ const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
 
 function build(consulta: ConsultaDoc) {
   const { fb, fs } = fakeFirebase();
-  // doc crudo de la consulta (con signos vitales) para propagacion.
   fs.store.set(`consultas/${consulta.id}`, {
+    ...consulta,
     signosVitales: { peso: 12, talla: 30 },
     pacienteId: consulta.pacienteId,
   });
+  fs.store.set(`pacientes/${consulta.pacienteId ?? 'p1'}`, { orgId: 'orgA' });
   const repoState = { ...consulta };
   const repo = {
     getById: jest.fn(async () => ({ ...repoState })),
+    ref: (id: string) => fs.makeRef(`consultas/${id}`, id),
     update: jest.fn(async (_id: string, data: Partial<ConsultaDoc>) => {
       Object.assign(repoState, data);
+      const prev = fs.store.get(`consultas/${_id}`) ?? {};
+      fs.store.set(`consultas/${_id}`, { ...prev, ...data });
     }),
   } as unknown as ConsultasRepository;
-  const consumo = {
-    registrarUso: jest.fn(async () => ({ usados: 1, limite: 10, alcanzo80: false, bloqueado: false })),
-    puedeGenerar: jest.fn(async () => true),
-  } as unknown as ConsumoService;
+  const consumo = new ConsumoService(fb);
   const subs = { limiteHistoriasMes: jest.fn(async () => 10) } as unknown as SuscripcionesService;
   const auditoria = { registrar: jest.fn().mockResolvedValue({ id: 'log' }) };
   const notificaciones = {
     crear: jest.fn().mockResolvedValue({ id: 'n' }),
     notificarAdminsEntidad: jest.fn().mockResolvedValue(undefined),
   };
+  const citas = {
+    cerrarDesdeConsulta: jest.fn().mockResolvedValue(undefined),
+    vincularConsulta: jest.fn().mockResolvedValue(undefined),
+  } as unknown as CitasService;
   const svc = new ConsultasService(
     fb,
     repo,
@@ -40,8 +46,9 @@ function build(consulta: ConsultaDoc) {
     subs,
     auditoria as never,
     notificaciones as never,
+    citas,
   );
-  return { svc, repo, consumo, subs, fs, repoState, auditoria, notificaciones };
+  return { svc, repo, consumo, subs, fs, repoState, auditoria, notificaciones, citas };
 }
 
 function buildCrud() {
@@ -83,6 +90,10 @@ function buildCrud() {
     crear: jest.fn(),
     notificarAdminsEntidad: jest.fn(),
   };
+  const citas = {
+    cerrarDesdeConsulta: jest.fn(),
+    vincularConsulta: jest.fn(),
+  } as unknown as CitasService;
   const svc = new ConsultasService(
     fb,
     repo,
@@ -90,6 +101,7 @@ function buildCrud() {
     subs,
     auditoria as never,
     notificaciones as never,
+    citas,
   );
   return { svc, repo, fs, repoState };
 }
@@ -222,19 +234,19 @@ describe('ConsultasService.eliminar', () => {
 
 describe('ConsultasService.aprobar', () => {
   it('aprueba un borrador, descuenta 1 del consumo y propaga peso/talla', async () => {
-    const { svc, consumo, fs } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    const { svc, fs } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
     const res = await svc.aprobar('c1', user);
     expect(res.estado).toBe('aprobada');
-    expect(consumo.registrarUso).toHaveBeenCalledTimes(1);
-    // propago peso/talla al paciente
+    expect(res.consumo?.usados).toBe(1);
     expect(fs.store.get('pacientes/p1')).toMatchObject({ ultimoPeso: 12, ultimaTalla: 30 });
   });
 
   it('re-aprobar una ya aprobada es idempotente: NO descuenta de nuevo', async () => {
-    const { svc, consumo } = build({ id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA' });
+    const { svc, fs } = build({ id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA' });
+    fs.store.set('consumos/orgA_2026-06', { usados: 5, scopeId: 'orgA', periodo: '2026-06' });
     const res = await svc.aprobar('c1', user);
     expect(res.consumo).toBeNull();
-    expect(consumo.registrarUso).not.toHaveBeenCalled();
+    expect(fs.store.get('consumos/orgA_2026-06')?.usados).toBe(5);
   });
 
   it('no se puede aprobar una consulta en procesando/error', async () => {
@@ -245,14 +257,14 @@ describe('ConsultasService.aprobar', () => {
 
 describe('ConsultasService.prepararProcesamiento (gate consumo 100%)', () => {
   it('lanza 403 si el consumo esta bloqueado (limite alcanzado)', async () => {
-    const { svc, consumo } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
-    (consumo.puedeGenerar as jest.Mock).mockResolvedValue(false);
+    const { svc, fs } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    const periodo = `${new Date().getUTCFullYear()}-${String(new Date().getUTCMonth() + 1).padStart(2, '0')}`;
+    fs.store.set(`consumos/orgA_${periodo}`, { usados: 10, scopeId: 'orgA', periodo });
     await expect(svc.prepararProcesamiento('c1', user)).rejects.toMatchObject({ status: 403 });
   });
 
   it('permite y audita soap.inicio cuando hay cupo', async () => {
-    const { svc, consumo, auditoria } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
-    (consumo.puedeGenerar as jest.Mock).mockResolvedValue(true);
+    const { svc, auditoria } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
     await svc.prepararProcesamiento('c1', user);
     expect(auditoria.registrar).toHaveBeenCalledWith(expect.objectContaining({ accion: 'soap.inicio' }));
   });
@@ -260,22 +272,23 @@ describe('ConsultasService.prepararProcesamiento (gate consumo 100%)', () => {
 
 describe('ConsultasService notificaciones de consumo', () => {
   it('al cruzar 100% notifica consumo_100 al vet', async () => {
-    const { svc, consumo, notificaciones } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
-    (consumo.registrarUso as jest.Mock).mockResolvedValue({ usados: 10, limite: 10, alcanzo80: true, bloqueado: true });
+    const { svc, notificaciones, fs } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    const periodo = `${new Date().getUTCFullYear()}-${String(new Date().getUTCMonth() + 1).padStart(2, '0')}`;
+    fs.store.set(`consumos/orgA_${periodo}`, { usados: 9, scopeId: 'orgA', periodo });
     await svc.aprobar('c1', user);
     expect(notificaciones.crear).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'consumo_100', destinatarioUid: 'u1' }));
   });
 
   it('al cruzar 80% exacto notifica consumo_80', async () => {
-    const { svc, consumo, notificaciones } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
-    (consumo.registrarUso as jest.Mock).mockResolvedValue({ usados: 8, limite: 10, alcanzo80: true, bloqueado: false });
+    const { svc, notificaciones, fs } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    const periodo = `${new Date().getUTCFullYear()}-${String(new Date().getUTCMonth() + 1).padStart(2, '0')}`;
+    fs.store.set(`consumos/orgA_${periodo}`, { usados: 7, scopeId: 'orgA', periodo });
     await svc.aprobar('c1', user);
     expect(notificaciones.crear).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'consumo_80' }));
   });
 
   it('por debajo del 80% no notifica', async () => {
-    const { svc, consumo, notificaciones } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
-    (consumo.registrarUso as jest.Mock).mockResolvedValue({ usados: 3, limite: 10, alcanzo80: false, bloqueado: false });
+    const { svc, notificaciones } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
     await svc.aprobar('c1', user);
     expect(notificaciones.crear).not.toHaveBeenCalled();
   });

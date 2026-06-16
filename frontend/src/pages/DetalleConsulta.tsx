@@ -231,19 +231,23 @@ const DetalleConsulta: React.FC = () => {
     }
     setIsSendingEmail(true);
     try {
-      const input = buildPdfInput();
-      if (!input) throw new Error('No se pudo generar el PDF');
-      const urlPdf = await obtenerUrlPDF(consultaId!, () =>
-        renderHistoriaClinicaPDF(input).output('blob')
-      );
-      await enviarHistorialEmail(consultaId!, {
+      const { useApiDocs } = getFeatureFlags();
+      const emailPayload = {
         emailDestinatario: paciente.propietario.email,
         nombrePropietario: paciente.propietario.nombre,
         nombrePaciente: paciente.nombre,
-        pdfUrl: urlPdf,
-        // BUGFIX: antes usaba user.displayName, que no existe en el tipo Veterinario.
         nombreVet: user?.nombre || 'Veterinario',
-      });
+      };
+      if (!useApiDocs) {
+        const input = buildPdfInput();
+        if (!input) throw new Error('No se pudo generar el PDF');
+        const urlPdf = await obtenerUrlPDF(consultaId!, () =>
+          renderHistoriaClinicaPDF(input).output('blob')
+        );
+        await enviarHistorialEmail(consultaId!, { ...emailPayload, pdfUrl: urlPdf });
+      } else {
+        await enviarHistorialEmail(consultaId!, emailPayload);
+      }
       alert('¡Correo enviado exitosamente!');
     } catch (err) {
       console.error(err);

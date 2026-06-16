@@ -19,7 +19,6 @@ service cloud.firestore {
       return request.auth.uid;
     }
 
-    // El orgId vive en los custom claims que setea el backend (Admin SDK).
     function tokenOrg() {
       return request.auth.token.orgId;
     }
@@ -28,189 +27,187 @@ service cloud.firestore {
       return isSignedIn() && 'orgId' in request.auth.token && request.auth.token.orgId != null;
     }
 
+    // Sin rol en claims NO se asume vet (fail-closed).
+    function hasRol() {
+      return isSignedIn() && 'rol' in request.auth.token && request.auth.token.rol != null;
+    }
+
     function rol() {
-      return isSignedIn() && 'rol' in request.auth.token ? request.auth.token.rol : 'vet';
+      return request.auth.token.rol;
     }
 
     function isAdmin() {
-      return rol() == 'admin' || rol() == 'superadmin';
+      return hasRol() && (rol() == 'admin' || rol() == 'superadmin');
     }
 
-    // El dueño de VetIA: supervision cross-tenant.
     function isSuperadmin() {
-      return rol() == 'superadmin';
+      return hasRol() && rol() == 'superadmin';
     }
 
-    // Acceso a un doc existente con veterinarioId: superadmin, mismo tenant, o dueño legacy.
     function ownsByVet(data) {
       return isSuperadmin()
-             || (hasOrgClaim() && 'orgId' in data && data.orgId == tokenOrg())
-             || (!('orgId' in data) && data.veterinarioId == uid());
+             || (hasOrgClaim() && hasRol() && 'orgId' in data && data.orgId == tokenOrg())
+             || (!hasOrgClaim() && !('orgId' in data) && data.veterinarioId == uid());
     }
 
-    // Igual que arriba pero para brigadas, que reparten varios vets en un array.
     function ownsByVetList(data) {
       return isSuperadmin()
-             || (hasOrgClaim() && 'orgId' in data && data.orgId == tokenOrg())
-             || (!('orgId' in data) && uid() in data.veterinarioIds);
+             || (hasOrgClaim() && hasRol() && 'orgId' in data && data.orgId == tokenOrg())
+             || (!hasOrgClaim() && !('orgId' in data) && uid() in data.veterinarioIds);
     }
 
-    // Acceso por tenant para docs que solo tienen orgId (sin veterinarioId).
     function ownsByOrg(data) {
       return isSuperadmin() || (hasOrgClaim() && 'orgId' in data && data.orgId == tokenOrg());
     }
 
-    // En creates validamos el payload entrante (request.resource), no el doc viejo.
     function createOrgOk(data) {
-      // si el usuario tiene org, lo que escribe debe quedar en SU org.
-      // si todavia no tiene org (legacy), exigimos que el doc sea suyo por veterinarioId.
-      return (hasOrgClaim() && 'orgId' in data && data.orgId == tokenOrg())
+      return (hasOrgClaim() && hasRol() && 'orgId' in data && data.orgId == tokenOrg())
              || (!hasOrgClaim() && data.veterinarioId == uid());
     }
 
+    // Bloquea aprobacion y transiciones sensibles desde el cliente (solo backend).
+    function consultaUpdateSeguro() {
+      let prevEstado = resource.data.keys().hasAny(['estado']) ? resource.data.estado : 'borrador';
+      return !('estado' in request.resource.data)
+             || request.resource.data.estado == prevEstado
+             || (request.resource.data.estado != 'aprobada'
+                 && request.resource.data.estado != 'procesando');
+    }
+
+    function notificacionSoloLeida() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leida']);
+    }
+
     // ── organizaciones ─────────────────────────────────────────
-    // Lectura solo para miembros de esa org. La escritura la maneja el backend con
-    // Admin SDK (se salta las reglas), por eso aqui la dejamos solo a admin del propio tenant.
     match /organizaciones/{orgId} {
       allow read: if hasOrgClaim() && tokenOrg() == orgId;
       allow create, update, delete: if isAdmin() && tokenOrg() == orgId;
     }
 
     // ── miembros ───────────────────────────────────────────────
-    // Cada quien lee su propia membresia; un admin lee/gestiona las de su org.
-    // El alta real la hace el backend (setea custom claims), aqui solo permitimos
-    // que el admin ajuste roles dentro de su tenant.
     match /miembros/{memberUid} {
       allow read: if isSignedIn() && (memberUid == uid()
                   || (isAdmin() && resource.data.orgId == tokenOrg()));
       allow create, update: if isAdmin()
                   && request.resource.data.orgId == tokenOrg();
-      // en delete no hay request.resource.data; validamos contra el doc existente.
       allow delete: if isAdmin() && resource.data.orgId == tokenOrg();
     }
 
+    // ── invitaciones (solo backend) ────────────────────────────
+    match /invitaciones/{invitacionId} {
+      allow read, write: if false;
+    }
+
     // ── veterinarios (perfil) ──────────────────────────────────
-    // Perfil personal: cada quien gestiona el suyo. Lo dejamos por uid del doc.
     match /veterinarios/{vetUid} {
-      allow read: if isSignedIn();
+      allow read: if isSignedIn() && vetUid == uid();
       allow create, update: if isSignedIn() && vetUid == uid();
       allow delete: if isSignedIn() && vetUid == uid();
     }
 
     // ── pacientes ──────────────────────────────────────────────
     match /pacientes/{pacienteId} {
-      allow read: if isSignedIn() && ownsByVet(resource.data);
-      allow create: if isSignedIn() && createOrgOk(request.resource.data);
-      allow update: if isSignedIn() && ownsByVet(resource.data)
+      allow read: if ownsByVet(resource.data);
+      allow create: if createOrgOk(request.resource.data);
+      allow update: if ownsByVet(resource.data)
                     && ownsByVet(request.resource.data);
-      // borrar: admin del tenant o el dueño legacy. El asistente no borra.
-      allow delete: if isSignedIn() && ownsByVet(resource.data)
-                    && (isAdmin() || rol() == 'vet' || !hasOrgClaim());
+      allow delete: if ownsByVet(resource.data)
+                    && (isAdmin() || (hasRol() && rol() == 'vet') || !hasOrgClaim());
     }
 
     // ── consultas ──────────────────────────────────────────────
     match /consultas/{consultaId} {
-      allow read: if isSignedIn() && ownsByVet(resource.data);
-      allow create: if isSignedIn() && createOrgOk(request.resource.data);
-      allow update: if isSignedIn() && ownsByVet(resource.data)
-                    && ownsByVet(request.resource.data);
-      allow delete: if isSignedIn() && ownsByVet(resource.data)
-                    && (isAdmin() || rol() == 'vet' || !hasOrgClaim());
+      allow read: if ownsByVet(resource.data);
+      allow create: if createOrgOk(request.resource.data);
+      allow update: if ownsByVet(resource.data)
+                    && ownsByVet(request.resource.data)
+                    && consultaUpdateSeguro();
+      allow delete: if ownsByVet(resource.data)
+                    && (isAdmin() || (hasRol() && rol() == 'vet') || !hasOrgClaim());
     }
 
     // ── citas ──────────────────────────────────────────────────
     match /citas/{citaId} {
-      allow read: if isSignedIn() && ownsByVet(resource.data);
-      allow create: if isSignedIn() && createOrgOk(request.resource.data);
-      allow update: if isSignedIn() && ownsByVet(resource.data)
+      allow read: if ownsByVet(resource.data);
+      allow create: if createOrgOk(request.resource.data);
+      allow update: if ownsByVet(resource.data)
                     && ownsByVet(request.resource.data);
-      allow delete: if isSignedIn() && ownsByVet(resource.data)
-                    && (isAdmin() || rol() == 'vet' || !hasOrgClaim());
+      allow delete: if ownsByVet(resource.data)
+                    && (isAdmin() || (hasRol() && rol() == 'vet') || !hasOrgClaim());
     }
 
     // ── vacunas ────────────────────────────────────────────────
     match /vacunas/{vacunaId} {
-      allow read: if isSignedIn() && ownsByVet(resource.data);
-      allow create: if isSignedIn() && createOrgOk(request.resource.data);
-      allow update: if isSignedIn() && ownsByVet(resource.data)
+      allow read: if ownsByVet(resource.data);
+      allow create: if createOrgOk(request.resource.data);
+      allow update: if ownsByVet(resource.data)
                     && ownsByVet(request.resource.data);
-      allow delete: if isSignedIn() && ownsByVet(resource.data)
-                    && (isAdmin() || rol() == 'vet' || !hasOrgClaim());
+      allow delete: if ownsByVet(resource.data)
+                    && (isAdmin() || (hasRol() && rol() == 'vet') || !hasOrgClaim());
     }
 
-    // ── enmiendas (correcciones de historias aprobadas) ─────────
+    // ── enmiendas ───────────────────────────────────────────────
     match /enmiendas/{enmiendaId} {
-      allow read: if isSignedIn() && ownsByVet(resource.data);
-      allow create: if isSignedIn() && createOrgOk(request.resource.data);
-      // una enmienda es inmutable una vez creada (trazabilidad). Solo el backend la toca.
+      allow read: if ownsByVet(resource.data);
+      allow create: if createOrgOk(request.resource.data);
       allow update, delete: if false;
     }
 
-    // ── planes (catalogo comercial) ─────────────────────────────
-    // Lectura para cualquier logueado (para mostrar precios/limites); escritura solo
-    // del backend (Admin SDK). Superadmin gestiona via API.
+    // ── planes ─────────────────────────────────────────────────
     match /planes/{planId} {
       allow read: if isSignedIn();
       allow write: if false;
     }
 
     // ── suscripciones / consumos / pagos ────────────────────────
-    // El cliente puede LEER lo de su tenant; la escritura la maneja SIEMPRE el backend
-    // (activacion por webhook, contador de consumo, cambios de estado). Nunca el cliente.
     match /suscripciones/{subId} {
-      allow read: if isSignedIn() && ownsByOrg(resource.data);
+      allow read: if hasRol() && ownsByOrg(resource.data);
       allow write: if false;
     }
     match /consumos/{consumoId} {
-      allow read: if isSignedIn() && ownsByOrg(resource.data);
+      allow read: if hasRol() && ownsByOrg(resource.data);
       allow write: if false;
     }
     match /pagos/{pagoId} {
-      allow read: if isSignedIn() && ownsByOrg(resource.data);
+      allow read: if hasRol() && ownsByOrg(resource.data);
       allow write: if false;
     }
 
     // ── notificaciones ──────────────────────────────────────────
-    // Cada quien lee las suyas (destinatarioUid) o un admin las de su org. El cliente
-    // solo puede marcar como leida (update); la creacion la hace el backend.
     match /notificaciones/{notifId} {
-      allow read: if isSignedIn()
+      allow read: if hasRol()
                   && (resource.data.destinatarioUid == uid()
                       || (isAdmin() && ownsByOrg(resource.data)));
-      allow update: if isSignedIn() && resource.data.destinatarioUid == uid();
+      allow update: if hasRol()
+                    && resource.data.destinatarioUid == uid()
+                    && notificacionSoloLeida();
       allow create, delete: if false;
     }
 
     // ── auditoria ───────────────────────────────────────────────
-    // Solo lectura para admin del tenant o superadmin. Append-only desde el backend.
     match /auditoria/{logId} {
-      allow read: if isSignedIn() && isAdmin() && ownsByOrg(resource.data);
+      allow read: if hasRol() && isAdmin() && ownsByOrg(resource.data);
       allow write: if false;
     }
 
     // ── brigadas ───────────────────────────────────────────────
     match /brigadas/{brigadaId} {
-      allow read: if isSignedIn() && ownsByVetList(resource.data);
-      allow create: if isSignedIn()
-                    && ((hasOrgClaim() && request.resource.data.orgId == tokenOrg())
-                        || (!hasOrgClaim() && uid() in request.resource.data.veterinarioIds));
-      allow update: if isSignedIn() && ownsByVetList(resource.data);
-      allow delete: if isSignedIn() && ownsByVetList(resource.data)
+      allow read: if ownsByVetList(resource.data);
+      allow create: if (hasOrgClaim() && hasRol() && request.resource.data.orgId == tokenOrg())
+                    || (!hasOrgClaim() && uid() in request.resource.data.veterinarioIds);
+      allow update: if ownsByVetList(resource.data)
+                    && ownsByVetList(request.resource.data)
+                    && (!hasOrgClaim() || request.resource.data.orgId == resource.data.orgId);
+      allow delete: if ownsByVetList(resource.data)
                     && (isAdmin() || !hasOrgClaim());
     }
 
     // ── configuracion ──────────────────────────────────────────
-    // El contador HC y la whitelist los toca el backend (Admin SDK, se salta reglas).
-    // Desde el cliente: lectura para usuarios autenticados, escritura prohibida.
-    // Ojo: NUNCA dejes el contador escribible desde el cliente o cualquiera puede
-    // pisar la numeracion de historias clinicas.
     match /configuracion/{docId} {
-      allow read: if isSignedIn();
+      allow read: if isAdmin();
       allow write: if false;
     }
 
-    // Por defecto: nada. Si aparece una coleccion nueva, que falle ruidosamente
-    // en vez de quedar abierta por accidente.
     match /{document=**} {
       allow read, write: if false;
     }

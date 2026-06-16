@@ -11,6 +11,10 @@ export class AceptarInvitacionDto {
   @IsString() @MinLength(10) token!: string;
 }
 
+export class RevocarInvitacionDto {
+  @IsString() @MinLength(10) token!: string;
+}
+
 export class BloqueoMiembroDto {
   @IsIn([true, false]) bloqueado!: boolean;
 }

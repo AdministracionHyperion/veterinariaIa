@@ -110,8 +110,8 @@ export class PagosController {
 
   @Post('checkout')
   @HttpCode(200)
-  checkout(@Body() dto: CheckoutDto) {
-    return this.wompi.crearCheckout(dto);
+  checkout(@Body() dto: CheckoutDto, @CurrentUser() user: AuthUser) {
+    return this.wompi.crearCheckoutSeguro(user, dto.planId, dto.ciclo ?? 'mensual');
   }
 
   // Webhook publico (no lleva ID token de usuario); se valida por FIRMA de Wompi.

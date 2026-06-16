@@ -105,7 +105,16 @@ export const envSchema = z
     requerir(!mockStt && env.STT_PROVIDER === 'openai' && !env.OPENAI_API_KEY, 'OPENAI_API_KEY', 'requerida porque STT_PROVIDER=openai');
     requerir(!mockStt && env.STT_PROVIDER === 'gemini' && !env.GEMINI_API_KEY, 'GEMINI_API_KEY', 'requerida porque STT_PROVIDER=gemini');
     requerir(env.QUEUE_DRIVER === 'cloudtasks' && !env.IA_WORKER_URL, 'IA_WORKER_URL', 'requerida porque QUEUE_DRIVER=cloudtasks');
-    requerir(env.QUEUE_DRIVER === 'cloudtasks' && !env.IA_WORKER_SECRET && !env.CLOUD_TASKS_INVOKER_SA, 'IA_WORKER_SECRET', 'requiere IA_WORKER_SECRET o CLOUD_TASKS_INVOKER_SA (OIDC)');
+    requerir(
+      !env.IA_WORKER_SECRET || env.IA_WORKER_SECRET.length < 32,
+      'IA_WORKER_SECRET',
+      'obligatorio en produccion (min 32 chars). Cloud Run publico (--no-invoker-iam-check): no usar JWT estructural solo.',
+    );
+    requerir(
+      env.QUEUE_DRIVER === 'cloudtasks' && !env.IA_WORKER_SECRET,
+      'IA_WORKER_SECRET',
+      'requerida porque QUEUE_DRIVER=cloudtasks',
+    );
   });
 
 export type Env = z.infer<typeof envSchema>;

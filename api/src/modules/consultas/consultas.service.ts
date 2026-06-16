@@ -135,32 +135,62 @@ export class ConsultasService {
   }
 
   async aprobar(consultaId: string, user: AuthUser): Promise<AprobarResult> {
-    const consulta = await this.consultas.getById(consultaId);
-    assertAcceso(user, consulta);
-
-    if (consulta.estado === 'aprobada') {
-      return { estado: 'aprobada', consumo: null };
-    }
-    if (consulta.estado !== 'borrador') {
-      throw new BadRequestException(
-        `Solo se puede aprobar una historia en estado 'borrador' (actual: ${consulta.estado ?? 'desconocido'}).`,
-      );
-    }
-
-    await this.consultas.update(consultaId, { estado: 'aprobada' });
-    await this.propagarSignos(consultaId, consulta.pacienteId);
-
-    if (consulta.citaId) {
-      await this.citas.cerrarDesdeConsulta(
-        consulta.citaId,
-        consultaId,
-        consulta.numeroHC,
-        user,
-      );
-    }
+    const consultaPrev = await this.consultas.getById(consultaId);
+    assertAcceso(user, consultaPrev);
 
     const limite = await this.subs.limiteHistoriasMes(user);
-    const consumo = await this.consumo.registrarUso(user, limite);
+    const db = this.firebase.firestore;
+    const consultaRef = this.consultas.ref(consultaId);
+
+    type TxResult =
+      | { kind: 'already' }
+      | { kind: 'approved'; consumo: EstadoConsumo; pacienteId?: string; citaId?: string; numeroHC?: string };
+
+    const txResult = await db.runTransaction(async (tx): Promise<TxResult> => {
+      const snap = await tx.get(consultaRef);
+      if (!snap.exists) {
+        throw new NotFoundException(`Consulta ${consultaId} no existe.`);
+      }
+      const data = snap.data() ?? {};
+      const estado = typeof data.estado === 'string' ? data.estado : undefined;
+
+      if (estado === 'aprobada') {
+        return { kind: 'already' };
+      }
+      if (estado !== 'borrador') {
+        throw new BadRequestException(
+          `Solo se puede aprobar una historia en estado 'borrador' (actual: ${estado ?? 'desconocido'}).`,
+        );
+      }
+
+      const consumo = await this.consumo.reservarUsoEnTransaccion(tx, user, limite);
+      tx.set(
+        consultaRef,
+        {
+          estado: 'aprobada',
+          actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
+        },
+        { merge: true },
+      );
+
+      return {
+        kind: 'approved',
+        consumo,
+        pacienteId: typeof data.pacienteId === 'string' ? data.pacienteId : undefined,
+        citaId: typeof data.citaId === 'string' ? data.citaId : undefined,
+        numeroHC: typeof data.numeroHC === 'string' ? data.numeroHC : undefined,
+      };
+    });
+
+    if (txResult.kind === 'already') {
+      return { estado: 'aprobada', consumo: null };
+    }
+
+    await this.propagarSignos(consultaId, txResult.pacienteId);
+
+    if (txResult.citaId) {
+      await this.citas.cerrarDesdeConsulta(txResult.citaId, consultaId, txResult.numeroHC, user);
+    }
 
     await this.auditoria.registrar({
       accion: 'historia.aprobar',
@@ -168,8 +198,8 @@ export class ConsultasService {
       orgId: user.orgId ?? null,
       recurso: consultaId,
     });
-    await this.notificarConsumo(user, consumo);
-    return { estado: 'aprobada', consumo };
+    await this.notificarConsumo(user, txResult.consumo);
+    return { estado: 'aprobada', consumo: txResult.consumo };
   }
 
   async crearEnmienda(

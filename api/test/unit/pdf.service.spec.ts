@@ -27,12 +27,6 @@ jest.mock('pdfkit', () => {
     switchToPage: chain,
     heightOfString: () => 12,
     bufferedPageRange: () => ({ start: 0, count: 1 }),
-    end() {
-      setImmediate(() => {
-        this.emit('data', Buffer.from('pdf'));
-        this.emit('end');
-      });
-    },
   };
   return class FakePDFDocument extends EventEmitter {
     page = { width: 595, height: 842, margins: { top: 50, bottom: 70, left: 50, right: 50 } };

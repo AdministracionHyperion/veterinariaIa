@@ -30,9 +30,8 @@ export class CambiarEstadoSuscripcionDto {
 }
 
 export class CheckoutDto {
-  @IsString() @MinLength(1) reference!: string;
-  @IsInt() @Min(100) amountInCents!: number;
-  @IsOptional() @IsString() currency?: string;
+  @IsString() @MinLength(1) planId!: string;
+  @IsOptional() @IsIn(['mensual', 'anual']) ciclo?: 'mensual' | 'anual';
 }
 
 export class ExtenderTrialDto {

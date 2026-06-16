@@ -8,7 +8,7 @@ function fakeFirebase(): FirebaseService {
       collection: () => ({
         doc: () => ({}),
       }),
-      runTransaction: async (fn) => {
+      runTransaction: async (fn: (tx: { get: () => Promise<{ exists: boolean; data: () => Record<string, unknown> }>; set: () => void }) => Promise<void>) => {
         const tx = {
           get: async () => ({ exists: false, data: () => ({}) }),
           set: () => undefined,
@@ -55,6 +55,41 @@ describe('EmailService mock', () => {
         pdfUrl: 'http://127.0.0.1:8081/v1/x.pdf',
       }),
     ).rejects.toThrow(/invalido/i);
+  });
+
+  it('rate limit por actor bloquea abuso', async () => {
+    process.env.EMAIL_MOCK = 'true';
+    process.env.EMAIL_RATE_LIMIT_MAX = '1';
+    const fs = new Map<string, { timestamps: number[] }>();
+    const fb = {
+      firestore: {
+        collection: () => ({
+          doc: (id: string) => ({ id }),
+        }),
+        runTransaction: async (fn: (tx: unknown) => Promise<void>) => {
+          const tx = {
+            get: async (ref: { id: string }) => ({
+              exists: fs.has(ref.id),
+              data: () => fs.get(ref.id),
+            }),
+            set: (ref: { id: string }, data: { timestamps: number[] }) => {
+              fs.set(ref.id, data);
+            },
+          };
+          await fn(tx);
+        },
+      },
+    } as unknown as FirebaseService;
+    const svc = new EmailService(fb);
+    const base = {
+      emailDestinatario: 'a@b.com',
+      pdfUrl: 'http://127.0.0.1/x.pdf',
+      actorUid: 'u1',
+    };
+    await svc.enviarHistorial(base);
+    await expect(svc.enviarHistorial({ ...base, emailDestinatario: 'b@c.com' })).rejects.toThrow(
+      /Demasiados envios/i,
+    );
   });
 
   it('EMAIL_MOCK no permitido en produccion sin emulador', () => {

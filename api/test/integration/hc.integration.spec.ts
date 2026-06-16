@@ -37,7 +37,7 @@ describeIf('HcService (integracion con emulador)', () => {
     for (const id of ids) {
       batch.delete(db.collection(COLLECTIONS.consultas).doc(id));
     }
-    batch.delete(db.collection(COLLECTIONS.configuracion).doc(contadorHcDocId(user.orgId)));
+    batch.delete(db.collection(COLLECTIONS.configuracion).doc(contadorHcDocId(user.orgId!)));
     await batch.commit();
   });
 

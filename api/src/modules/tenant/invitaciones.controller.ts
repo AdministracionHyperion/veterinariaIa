@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { InvitacionesService } from './invitaciones.service';
-import { CrearInvitacionDto, AceptarInvitacionDto } from './dto/invitacion.dto';
+import { CrearInvitacionDto, AceptarInvitacionDto, RevocarInvitacionDto } from './dto/invitacion.dto';
 import { Roles } from '../../common/auth/roles.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthUser } from '../../common/auth/auth-user.interface';
@@ -22,5 +22,12 @@ export class InvitacionesController {
   @HttpCode(200)
   aceptar(@Body() dto: AceptarInvitacionDto, @CurrentUser() user: AuthUser) {
     return this.invitaciones.aceptar(dto.token, user);
+  }
+
+  @Roles('admin')
+  @Post('revocar')
+  @HttpCode(200)
+  revocar(@Body() dto: RevocarInvitacionDto, @CurrentUser() user: AuthUser) {
+    return this.invitaciones.revocar(dto.token, user);
   }
 }

@@ -53,6 +53,18 @@ describe('validateEnv', () => {
     expect(env.NODE_ENV).toBe('production');
   });
 
+  it('en produccion exige IA_WORKER_SECRET min 32 chars', () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: 'production',
+        LLM_PROVIDER: 'anthropic',
+        STT_PROVIDER: 'openai',
+        ANTHROPIC_API_KEY: 'k',
+        OPENAI_API_KEY: 'k',
+      } as NodeJS.ProcessEnv),
+    ).toThrow(/IA_WORKER_SECRET/);
+  });
+
   it('produccion completa y valida pasa', () => {
     const env = validateEnv({
       NODE_ENV: 'production',
@@ -62,7 +74,7 @@ describe('validateEnv', () => {
       OPENAI_API_KEY: 'sk-openai-x',
       QUEUE_DRIVER: 'cloudtasks',
       IA_WORKER_URL: 'https://run.app/v1/ia/procesar',
-      IA_WORKER_SECRET: 'secreto',
+      IA_WORKER_SECRET: 'secreto-worker-produccion-min-32-chars',
     } as unknown as NodeJS.ProcessEnv);
     expect(env.LLM_PROVIDER).toBe('anthropic');
   });

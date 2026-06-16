@@ -7,11 +7,13 @@ import { ConsultasRepository } from '../consultas/consultas.repository';
 import { IA_QUEUE, IaJob, IaQueue } from './queue/queue.interface';
 import { IaProcessor } from './queue/ia-processor';
 import { InMemoryQueueService } from './queue/in-memory-queue.service';
+import { assertAudioPathPermitido, AudioPathContext } from '../../common/storage/audio-path';
 
 export interface TranscribirInput {
   audioPath?: string;
   audioBase64?: string;
   mimeType?: string;
+  audioContext?: AudioPathContext;
 }
 
 // Orquesta la IA. Expone:
@@ -41,6 +43,10 @@ export class IaService implements IaProcessor, OnModuleInit {
   // Resuelve el audio a base64: si viene audioPath lo baja de Storage, si viene inline lo usa.
   private async resolverAudio(input: TranscribirInput): Promise<{ base64: string; mimeType: string }> {
     if (input.audioPath) {
+      if (!input.audioContext) {
+        throw new BadRequestException('audioPath requiere contexto de tenant para validacion.');
+      }
+      assertAudioPathPermitido(input.audioPath, input.audioContext);
       const { buffer, contentType } = await this.storage.descargar(input.audioPath);
       return { base64: buffer.toString('base64'), mimeType: input.mimeType ?? contentType };
     }
@@ -72,7 +78,20 @@ export class IaService implements IaProcessor, OnModuleInit {
   async procesar(job: IaJob): Promise<void> {
     const { consultaId } = job;
     try {
-      const { base64, mimeType } = await this.resolverAudio(job);
+      let vetId = job.veterinarioId;
+      if (!vetId && job.audioPath) {
+        const c = await this.consultas.getById(consultaId);
+        vetId = c.veterinarioId;
+      }
+      if (job.audioPath && !vetId) {
+        throw new BadRequestException('No se pudo validar el dueno del audio.');
+      }
+      const { base64, mimeType } = await this.resolverAudio({
+        audioPath: job.audioPath,
+        audioBase64: job.audioBase64,
+        mimeType: job.mimeType,
+        audioContext: vetId ? { uid: vetId, orgId: job.orgId } : undefined,
+      });
       const transcripcion = await this.stt.transcribir(base64, mimeType);
       await this.consultas.update(consultaId, { transcripcion });
 

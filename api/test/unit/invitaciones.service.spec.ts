@@ -3,15 +3,24 @@ import { InvitacionesService } from '../../src/modules/tenant/invitaciones.servi
 import { TenantService } from '../../src/modules/tenant/tenant.service';
 import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
 import { NotificacionesService } from '../../src/modules/plataforma/notificaciones.service';
+import { AuditoriaService } from '../../src/modules/plataforma/auditoria.service';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
+import { fakeFirebase } from './saas.fakes';
 
-const admin: AuthUser = { uid: 'admin1', orgId: 'orgA', rol: 'admin' };
+const admin: AuthUser = { uid: 'admin1', orgId: 'orgA', rol: 'admin', email: 'admin@x.com' };
 
 function build(libres = 3) {
-  const tenant = { asignarMiembro: jest.fn(async () => ({ orgId: 'orgA', rol: 'vet' as const })) } as unknown as TenantService;
-  const subs = { asientosDisponibles: jest.fn(async () => ({ usados: 1, max: 1 + libres, libres })) } as unknown as SuscripcionesService;
+  const { fb, fs } = fakeFirebase();
+  const tenant = {
+    asignarMiembro: jest.fn(async () => ({ orgId: 'orgA', rol: 'vet' as const })),
+  } as unknown as TenantService;
+  const subs = {
+    asientosDisponibles: jest.fn(async () => ({ usados: 1, max: 1 + libres, libres })),
+  } as unknown as SuscripcionesService;
   const notis = { notificarAdminsEntidad: jest.fn(async () => undefined) } as unknown as NotificacionesService;
-  return { svc: new InvitacionesService(tenant, subs, notis), tenant, notis };
+  const auditoria = { registrar: jest.fn(async () => ({ id: 'log' })) } as unknown as AuditoriaService;
+  const svc = new InvitacionesService(fb, tenant, subs, notis, auditoria);
+  return { svc, tenant, notis, auditoria, fs };
 }
 
 describe('InvitacionesService', () => {
@@ -23,11 +32,16 @@ describe('InvitacionesService', () => {
     process.env = OLD;
   });
 
-  it('crea un token con expiracion ~48h cuando hay asientos', async () => {
-    const { svc } = build(2);
-    const { token, expiraEn } = await svc.crear('orgA', 'vet@x.com', 'vet', admin);
+  it('crea un token persistido con expiracion ~48h cuando hay asientos', async () => {
+    const { svc, fs } = build(2);
+    const { token, expiraEn, invitacionId } = await svc.crear('orgA', 'vet@x.com', 'vet', admin);
     expect(token).toContain('.');
     expect(new Date(expiraEn).getTime()).toBeGreaterThan(Date.now());
+    expect(fs.store.get(`invitaciones/${invitacionId}`)).toMatchObject({
+      orgId: 'orgA',
+      email: 'vet@x.com',
+      rol: 'vet',
+    });
   });
 
   it('rechaza si no hay asientos disponibles', async () => {
@@ -55,17 +69,38 @@ describe('InvitacionesService', () => {
     expect(() => svc.verificar(token)).toThrow(/expir/i);
   });
 
-  it('aceptar crea el miembro y notifica al admin', async () => {
+  it('aceptar crea el miembro cuando el email coincide', async () => {
     const { svc, tenant, notis } = build();
     const { token } = await svc.crear('orgA', 'vet@x.com', 'vet', admin);
     const res = await svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' });
     expect(res.orgId).toBe('orgA');
     expect(tenant.asignarMiembro).toHaveBeenCalledWith('orgA', 'nuevoVet', 'vet');
-    expect(notis.notificarAdminsEntidad).toHaveBeenCalledWith(
-      'orgA',
-      'invitacion_aceptada',
-      expect.any(String),
-      expect.any(String),
-    );
+    expect(notis.notificarAdminsEntidad).toHaveBeenCalled();
+  });
+
+  it('rechaza aceptar con email distinto al de la invitacion', async () => {
+    const { svc } = build();
+    const { token } = await svc.crear('orgA', 'vet@x.com', 'vet', admin);
+    await expect(
+      svc.aceptar(token, { uid: 'otro', email: 'otro@x.com' }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rechaza reutilizar un token ya aceptado', async () => {
+    const { svc } = build();
+    const { token } = await svc.crear('orgA', 'vet@x.com', 'vet', admin);
+    await svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' });
+    await expect(
+      svc.aceptar(token, { uid: 'otroVet', email: 'vet@x.com' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('revocar impide aceptar despues', async () => {
+    const { svc } = build();
+    const { token } = await svc.crear('orgA', 'vet@x.com', 'vet', admin);
+    await svc.revocar(token, admin);
+    await expect(
+      svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' }),
+    ).rejects.toThrow(/revocad/i);
   });
 });

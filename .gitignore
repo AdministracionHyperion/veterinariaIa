@@ -1,6 +1,6 @@
 # Dependencies
 node_modules/
-frontend/node_modules/
+**/node_modules/
 
 # Environment variables - NUNCA subir a GitHub
 .env
@@ -9,22 +9,28 @@ frontend/node_modules/
 **/.env
 **/.env.*
 !**/.env.example
+
 # Claves filtradas de otros proyectos (no deben volver al repo)
 dossier-forge-keys.env.txt
 
-# Build
+# Build / artefactos
 frontend/dist/
+api/dist/
+functions/lib/
+**/.firebase/
+tmp/
 
-# System
-.DS_Store
-Thumbs.db
-
-# Firebase / Playwright local (no versionar)
+# Logs y capturas temporales
+*.log
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
 frontend/test-results/
 frontend/e2e-screenshots/
+
+# System
+.DS_Store
+Thumbs.db
 
 # Patch local de fixes (generar con: git diff main..HEAD > vetia-local-fixes.patch)
 vetia-local-fixes.patch

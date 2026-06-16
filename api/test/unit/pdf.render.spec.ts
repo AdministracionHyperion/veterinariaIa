@@ -16,11 +16,16 @@ import {
 import hc000002Fixture from '../fixtures/hc000002-firulais.json';
 
 type PdfServiceTest = PdfService & {
-  render(modelo: ModeloPdf, opts?: { compress?: boolean }): Promise<Buffer>;
   construirModelo: PdfService['construirModelo'];
 };
 
 const svc = new PdfService({} as never, {} as never, {} as never, {} as never) as PdfServiceTest;
+
+function renderPdf(modelo: ModeloPdf, opts?: { compress?: boolean }): Promise<Buffer> {
+  return (
+    svc as unknown as { render(m: ModeloPdf, o?: { compress?: boolean }): Promise<Buffer> }
+  ).render(modelo, opts);
+}
 
 function modeloHc000002(): ModeloPdf {
   return svc.construirModelo(
@@ -265,8 +270,8 @@ describe('PdfService render (pdfkit real)', () => {
   });
 
   it('contenido largo antes de SOAP no deja título huérfano (render multipágina)', async () => {
-    const basePages = countPdfPages(await svc.render(modeloHc000002()));
-    const buffer = await svc.render(modeloConContenidoLargoAntesDeSoap(), { compress: false });
+    const basePages = countPdfPages(await renderPdf(modeloHc000002()));
+    const buffer = await renderPdf(modeloConContenidoLargoAntesDeSoap(), { compress: false });
     const pages = countPdfPages(buffer);
     expect(pages).toBeGreaterThan(basePages);
     assertSoapHeadingNotOrphaned(buffer);
@@ -274,7 +279,7 @@ describe('PdfService render (pdfkit real)', () => {
   });
 
   it('sample bonito mantiene título SOAP con bloque Subjetivo en la misma página', async () => {
-    const buffer = await svc.render(modeloSampleBonito(), { compress: false });
+    const buffer = await renderPdf(modeloSampleBonito(), { compress: false });
     expect(countPdfPages(buffer)).toBe(2);
     assertSoapHeadingNotOrphaned(buffer);
     expect(pdfContainsPdfKitText(buffer, 'Nota cl')).toBe(true);
@@ -282,19 +287,19 @@ describe('PdfService render (pdfkit real)', () => {
   });
 
   it('render incluye acentos UTF-8/WinAnsi en Helvetica', async () => {
-    const buffer = await svc.render(modeloHc000002(), { compress: false });
+    const buffer = await renderPdf(modeloHc000002(), { compress: false });
     expect(pdfContainsAccentMarkers(buffer)).toBe(true);
   });
 
   it('HC000002 no genera páginas fantasma (contenido ~2 páginas → ≤3 páginas)', async () => {
-    const buffer = await svc.render(modeloHc000002());
+    const buffer = await renderPdf(modeloHc000002());
     const pages = countPdfPages(buffer);
     expect(pages).toBeGreaterThan(0);
     expect(pages).toBeLessThanOrEqual(3);
   });
 
   it('footer refleja el conteo real de páginas (Kids del árbol PDF = páginas reales)', async () => {
-    const buffer = await svc.render(modeloHc000002());
+    const buffer = await renderPdf(modeloHc000002());
     const pages = countPdfPages(buffer);
     const catalog = buffer.toString('latin1');
     expect(pages).toBe(2);
@@ -303,14 +308,14 @@ describe('PdfService render (pdfkit real)', () => {
   });
 
   it('datos faltantes no repiten No documentado en el flujo renderizado', async () => {
-    const buffer = await svc.render(modeloDatosFaltantes());
+    const buffer = await renderPdf(modeloDatosFaltantes());
     expect(countPdfPages(buffer)).toBeLessThanOrEqual(4);
     const text = buffer.toString('latin1');
     expect(text).not.toContain('No documentado');
   });
 
   it('medicamentos con textos largos no disparan páginas vacías extra', async () => {
-    const buffer = await svc.render(modeloConMedicamentosLargos());
+    const buffer = await renderPdf(modeloConMedicamentosLargos());
     const pages = countPdfPages(buffer);
     expect(pages).toBeGreaterThan(0);
     expect(pages).toBeLessThanOrEqual(5);
@@ -323,7 +328,7 @@ describe('PdfService render (pdfkit real)', () => {
     expect(modelo.examenFisico.vitales[0].value).toBe('No documentado');
     expect(modelo.medicamentos[0].nombre).toContain('Ringer Lactato');
 
-    const buffer = await svc.render(modelo, { compress: false });
+    const buffer = await renderPdf(modelo, { compress: false });
     const pages = countPdfPages(buffer);
     expect(pages).toBeGreaterThan(0);
     expect(pages).toBeLessThanOrEqual(5);
@@ -333,7 +338,7 @@ describe('PdfService render (pdfkit real)', () => {
   });
 
   it('HC000002 real evita página final casi vacía solo con firma', async () => {
-    const buffer = await svc.render(modeloHc000002Real(), { compress: false });
+    const buffer = await renderPdf(modeloHc000002Real(), { compress: false });
     const pages = countPdfPages(buffer);
     expect(pages).toBe(2);
     expect(pdfContainsPdfKitText(buffer, 'FIRMA DEL PROFESIONAL')).toBe(true);

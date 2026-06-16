@@ -111,10 +111,10 @@ export class ConsultasController {
     @Body() dto: EmailConsultaDto,
     @CurrentUser() user: AuthUser,
   ): Promise<{ success: true }> {
-    // chequeo de tenant: solo mandas el email de una consulta a la que tienes acceso.
     const consulta = await this.consultas.getById(id);
     assertAcceso(user, consulta);
-    return this.email.enviarHistorial(dto);
+    const { url: pdfUrl } = await this.pdf.generar(id, user);
+    return this.email.enviarHistorial({ ...dto, pdfUrl, actorUid: user.uid, orgId: user.orgId ?? null });
   }
 
   // POST /v1/consultas/:id/procesar -> encola el pipeline async de IA (no en el contrato base,

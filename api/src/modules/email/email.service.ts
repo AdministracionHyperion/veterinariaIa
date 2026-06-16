@@ -9,6 +9,8 @@ export interface EmailHistorialInput {
   nombrePaciente?: string;
   pdfUrl: string;
   nombreVet?: string;
+  actorUid?: string;
+  orgId?: string | null;
 }
 
 export interface EmailHistorialResult {
@@ -30,6 +32,12 @@ export class EmailService {
   async enviarHistorial(input: EmailHistorialInput): Promise<EmailHistorialResult> {
     this.assertDestinatarioValido(input.emailDestinatario);
     await this.assertRateLimit(input.emailDestinatario);
+    if (input.actorUid) {
+      await this.assertRateLimitClave(`actor_${input.actorUid}`);
+    }
+    if (input.orgId) {
+      await this.assertRateLimitClave(`org_${input.orgId}`);
+    }
 
     if (this.cfg.mock) {
       const messageId = `mock-${Date.now()}`;
@@ -98,9 +106,14 @@ export class EmailService {
   // una transaccion, con ventana deslizante simple. Asi en Cloud Run con N instancias el
   // limite real es el configurado, no N x max.
   private async assertRateLimit(email: string): Promise<void> {
+    const id = `email_${Buffer.from(email).toString('base64url')}`;
+    await this.assertRateLimitClave(id);
+  }
+
+  private async assertRateLimitClave(suffix: string): Promise<void> {
     const now = Date.now();
     const ventana = this.cfg.rateLimitWindowMs;
-    const id = `email_${Buffer.from(email).toString('base64url')}`;
+    const id = suffix.startsWith('email_') ? suffix : `email_${suffix}`;
     const ref = this.firebase.firestore.collection('configuracion').doc(`rate_${id}`);
 
     await this.firebase.firestore.runTransaction(async (tx) => {

@@ -73,6 +73,16 @@ export class FakeFirestore {
     };
     return fn(tx);
   }
+
+  /** Igual que runTransaction pero serializa llamadas concurrentes (tests de contencion). */
+  async runTransactionSerial<T>(fn: (tx: TxLike) => Promise<T>): Promise<T> {
+    const run = () => this.runTransaction(fn);
+    const result = this.colaSerial.then(run, run);
+    this.colaSerial = result.catch(() => undefined);
+    return result;
+  }
+
+  private colaSerial: Promise<unknown> = Promise.resolve();
 }
 
 interface TxLike {

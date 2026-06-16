@@ -64,6 +64,10 @@ describeIf('Consultas (integracion con emulador)', () => {
       crear: jest.fn(),
       notificarAdminsEntidad: jest.fn(),
     };
+    const citas = {
+      cerrarDesdeConsulta: jest.fn(),
+      vincularConsulta: jest.fn(),
+    };
     svc = new ConsultasService(
       firebase,
       repo,
@@ -71,6 +75,7 @@ describeIf('Consultas (integracion con emulador)', () => {
       subs,
       auditoria as never,
       notificaciones as never,
+      citas as never,
     );
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();

@@ -1,6 +1,6 @@
-import { IsEmail, IsOptional, IsString, IsUrl } from 'class-validator';
+import { IsEmail, IsOptional, IsString } from 'class-validator';
 
-// body de POST /v1/consultas/:id/email. Misma forma que mandaba el front a la Cloud Function.
+// body de POST /v1/consultas/:id/email. El PDF se resuelve server-side por consultaId.
 export class EmailConsultaDto {
   @IsEmail({}, { message: 'emailDestinatario no es un correo valido.' })
   emailDestinatario!: string;
@@ -12,10 +12,6 @@ export class EmailConsultaDto {
   @IsOptional()
   @IsString()
   nombrePaciente?: string;
-
-  // permitimos URLs del emulador (http localhost) ademas de https de prod.
-  @IsUrl({ require_tld: false, require_protocol: true }, { message: 'pdfUrl invalida.' })
-  pdfUrl!: string;
 
   @IsOptional()
   @IsString()
