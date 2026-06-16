@@ -135,6 +135,9 @@ export const PDF_SIGNATURE_SECTION_PADDING = 6;
 /** Altura de un subheading antes del primer bloque de contenido. */
 export const PDF_SUBHEADING_HEIGHT = 13;
 
+/** Margen vertical que drawSoapCards aplica tras cada card (ensureSpace + avance de cursor). */
+export const PDF_SOAP_CARD_TRAILING_GAP = 8;
+
 /** Indica si conviene saltar de página antes de dibujar título + primer bloque (evita heading huérfano). */
 export function needsPageBreakBeforeBlock(
   currentY: number,
@@ -692,11 +695,12 @@ class PdfLayout {
     this.newPage();
   }
 
+  /** Altura total del primer bloque SOAP (card + gap) para el orphan guard del título de sección. */
   private measureSoapCardHeight(text: string): number {
     const body = displayPdfSection(text);
     this.doc.font('Helvetica').fontSize(8.5);
     const bodyH = this.doc.heightOfString(body, { width: this.contentWidth - 28, lineGap: 2 });
-    return bodyH + 24;
+    return bodyH + 24 + PDF_SOAP_CARD_TRAILING_GAP;
   }
 
   private measureHighlightBoxHeight(text: string): number {
