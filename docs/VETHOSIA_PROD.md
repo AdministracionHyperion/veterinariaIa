@@ -1,7 +1,7 @@
 # Vethosia — proyecto de producción (desde cero)
 
-Proyecto Firebase/GCP **nuevo** para producción. El ID histórico `vetia-dd652` queda **obsoleto**
-(no se usa en deploy ni en nuevos entornos).
+Proyecto Firebase/GCP **nuevo** para producción. Marca visible de la app: **Vethos AI**.
+El ID histórico `vetia-dd652` queda **obsoleto** (no se usa en deploy ni en nuevos entornos).
 
 ## ID de proyecto (activo)
 
@@ -132,7 +132,10 @@ gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-pr
 - [x] Login app + `GET /v1/me` con Bearer (**2026-06-16** bootstrap)
 - [x] Flujo clínico / IA + PDF (**2026-06-16**; IAM signBlob + proxy download)
 - [x] Agenda vinculada a consulta (**2026-06-16**; API `vetia-api-00006-qdq` + hosting commit `63630bb`; smoke manual pendiente)
-- [x] Fotos de paciente: Storage org-scoped + PATCH `/v1/pacientes/:id` persiste `foto` (**2026-06-16**; API `vetia-api-00009-*` — DTO POJO + strip undefined)
+- [x] Fotos de paciente: Storage org-scoped + PATCH `/v1/pacientes/:id` persiste `foto` (**2026-06-16**)
+- [x] Vacunas CRUD + DELETE solo admin/vet (**2026-06-16** integración)
+- [x] PDF premium server-side + branding **Vethos AI** (**2026-06-16**); PDFs antiguos en Storage requieren re-export manual
+- [x] Branding UI **Vethos AI** (navbar, login, PWA, PDF footers)
 - [ ] WhatsApp / email con PDF en prod
 
 ```bash
@@ -245,8 +248,21 @@ curl -sS -X POST "<API_BASE>/v1/organizaciones" \
   -d '{"nombre":"Vethosia","plan":"free","ciudad":"Colombia"}'
 ```
 
-4. **Refrescar token** en el cliente (`getIdToken(true)`) para que los claims `{ orgId, rol }` lleguen al front y a las reglas Firestore.
+4. **Refrescar token** en el cliente (`getIdToken(true)`) para que los claims `{ orgId, rol }` lleguen al front y a las reglas Firestore. Sin relogin, el navbar puede mostrar rol viejo tras cambio de claims.
 5. Verificar: `GET /v1/organizaciones/me` y `GET /v1/me`.
+
+### Roles en UI
+
+| Claim | Label navbar | Entidad visible | DELETE vacunas |
+|-------|--------------|-----------------|----------------|
+| `admin` | Admin Entidad | Sí | Sí |
+| `vet` | Veterinario | No | Sí |
+| `asistente` | (según perfil) | No | No (403 API) |
+| `superadmin` | Super Admin | Según módulo | Según endpoint |
+
+### PDF en Storage
+
+Los PDF ya generados en `historiales/{orgId}/...` **no se actualizan solos** al cambiar plantilla o branding. Para ver diseño premium / Vethos AI: abrir consulta **aprobada** → Descargar PDF (regenera vía API).
 
 ### Whitelist de acceso (opcional)
 

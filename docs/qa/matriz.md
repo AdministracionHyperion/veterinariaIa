@@ -1,4 +1,4 @@
-# Matriz regla de negocio → test (VetIA MVP)
+# Matriz regla de negocio → test (Vethos AI MVP)
 
 Cada regla del alcance (PDF §3 / plan maestro) tiene al menos un test. Una épica no es "done"
 hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` = pendiente.
@@ -63,6 +63,9 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R55 | Whitelist acceso tenant (`GET /v1/me` valida `configuracion/acceso` server-side; auth sin FS con `CRUD=true`) | E6/E8 | `acceso.service.spec.ts` + `me.integration.spec.ts` + `auth/hooks.test.tsx` | OK |
 | R56 | Fotos de pacientes Storage org-scoped (`fotos-pacientes/{orgId}/{pacienteId}/**`, cross-tenant denegado) | E3/E14 | `patientPhotoStorage.test.ts` + `storage.rules.spec.ts` | OK |
 | R57 | Foto de paciente persiste vía PATCH `/v1/pacientes/:id` (`foto` en DTO + respuesta GET) | E3 | `pacientes.service.spec.ts` | OK |
+| R58 | DELETE vacuna solo admin/vet; asistente → 403; cross-tenant vía PacientesService | E5 | `guards.spec.ts` + `vacunas.service.spec.ts` | OK |
+| R59 | Branding visible **Vethos AI** (navbar, login, PWA, PDF server-side footers) | E11/E8 | build frontend + `pdf.service.spec.ts` | OK |
+| R60 | PDF oficial server-side en prod; jsPDF cliente alineado branding (no preview contradictorio en UI) | E8 | `DetalleConsulta` download proxy + handoff | OK |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

@@ -1,9 +1,10 @@
-# AI Handoff — VetIA (local)
+# AI Handoff — Vethos AI (local)
 
 ## Contexto operativo
 
 - **Sin permisos para push/PR.** Todo queda local.
 - **Rama local:** `local/vetia-stabilization`
+- **Marca visible:** **Vethos AI** (IDs técnicos `vethosia-production`, servicio `vetia-api` sin cambio).
 - **Patch:** `vetia-local-fixes.patch` (sin `api/.env` ni `frontend/.env.local`)
 
 ## Stack local
@@ -46,14 +47,14 @@ Con `VITE_USE_API_CRUD=true`, perfil veterinario y contexto auth vía `GET/PATCH
 | Flujo | Tests |
 |-------|-------|
 | IA mock | `e2e-runtime-smoke`, Playwright |
-| PDF server-side | `POST /pdf` genera en Storage; descarga siempre vía `GET /pdf/download` (proxy autenticado, prod y emulador) |
+| PDF server-side | `POST /pdf` genera en Storage; descarga siempre vía `GET /pdf/download` (proxy autenticado, prod y emulador). **PDF oficial = server-side**; jsPDF cliente es fallback legacy (mismo branding Vethos AI). PDFs ya subidos a Storage **no se regeneran solos** — hay que re-exportar desde consulta aprobada. |
 | Email mock | `EMAIL_MOCK=true`, `POST /email`, Playwright botón email |
 | WhatsApp + PDF | `sharing.test.ts`, Playwright popup WhatsApp |
-| API unit | `npm run test:unit` — 177/177 |
+| API unit | `npm run test:unit` — 190/190 |
 | API integration consultas | `consultas.integration.spec.ts` — **12/12** (requiere emuladores; ver abajo) |
 | API integration me | `me.integration.spec.ts` — **7/7** (GET/PATCH perfil, whitelist vacía/permitida/denegada/doc ausente) |
 | API integration brigadas | `brigadas.integration.spec.ts` — **4/4** (CRUD tenant, cross-tenant 403) |
-| Frontend unit | `npm run test:run` — 123/123 |
+| Frontend unit | `npm run test:run` — 148/148 |
 
 ## Integration consultas (emuladores)
 
@@ -162,10 +163,23 @@ Comando usado:
 - Legacy (solo `titulo` libre): badge «Paciente no vinculado» + vincular manual (`PATCH /v1/citas/:id/vincular-paciente`) con sugerencia por nombre exacto.
 - No marcar `realizada` sin `consultaId` si hay `pacienteId` (400 backend).
 
+## Roles / relogin (prod)
+
+- Custom claims `{ orgId, rol }` se aplican al crear org o invitar miembro; **relogin o `getIdToken(true)`** obligatorio para ver rol en navbar.
+- Labels UI: `admin` → **Admin Entidad** (ve módulo Entidad); `vet` → **Veterinario** (no ve Entidad); `asistente` → sin borrado (vacunas DELETE bloqueado).
+- `superadmin` (dueño plataforma): cross-tenant donde esté declarado; no confundir con `admin` de entidad.
+- Usuarios bootstrap prod: `gerencia@nextvoiceia.com` (admin); vet de prueba `gerencia+veterinario@nextvoiceia.com` si existe en Auth.
+
+## Integración final (2026-06-16)
+
+Commits en rama: fotos pacientes, vacunas CRUD, RBAC labels, PDF premium redesign, `fix(vaccines)` DELETE admin+vet, `chore(branding)` Vethos AI.
+
+Smoke prod pendiente manual: login roles, foto paciente `0m1p9pi9N1S1IkldsE4z`, agenda, vacunas CRUD, PDF re-export, logs Cloud Run.
+
 ## Siguiente paso
 
-Bootstrap org listo. Pendiente: **login en** `https://vethosia-production.web.app` (refresh token) → smoke clínico mínimo → dominios custom.
+Deploy integración (API + hosting) tras tests verdes → smoke clínico mínimo en `https://vethosia-production.web.app` → dominios custom.
 
 ---
 
-_Última actualización: 2026-06-16 (IA prod: OpenAI STT + Anthropic LLM, fix 413 body limit)_
+_Última actualización: 2026-06-16 (integración final: branding Vethos AI, RBAC vacunas DELETE, PDF server-side autoritativo)_
