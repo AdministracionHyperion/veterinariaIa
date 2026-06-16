@@ -46,7 +46,7 @@ Con `VITE_USE_API_CRUD=true`, perfil veterinario y contexto auth vía `GET/PATCH
 | Flujo | Tests |
 |-------|-------|
 | IA mock | `e2e-runtime-smoke`, Playwright |
-| PDF server-side | `POST /pdf` + `GET /pdf/download` (emulador) o signed URL Storage (prod) |
+| PDF server-side | `POST /pdf` genera en Storage; descarga siempre vía `GET /pdf/download` (proxy autenticado, prod y emulador) |
 | Email mock | `EMAIL_MOCK=true`, `POST /email`, Playwright botón email |
 | WhatsApp + PDF | `sharing.test.ts`, Playwright popup WhatsApp |
 | API unit | `npm run test:unit` — 177/177 |
@@ -121,7 +121,7 @@ Comando usado:
 | Cloud Run | **`vetia-api`** @ `us-central1` — rev **`vetia-api-00005-fc2`** |
 | URL temporal | `https://vetia-api-306398232425.us-central1.run.app` |
 | Service account | `vetia-api-sa@vethosia-production.iam.gserviceaccount.com` |
-| IAM SA | `datastore.user`, `firebaseauth.admin`, `storage.objectAdmin`, `cloudtasks.enqueuer`, `secretmanager.secretAccessor` |
+| IAM SA | `datastore.user`, `firebaseauth.admin`, `storage.objectAdmin`, `cloudtasks.enqueuer`, `secretmanager.secretAccessor`; **`serviceAccountTokenCreator` sobre sí misma** (signed URLs Storage) |
 | IAM Run | `vetia-api-sa` → `run.invoker` (Cloud Tasks OIDC); ingress HTTP con **`--no-invoker-iam-check`** (org policy bloquea `allUsers`) |
 | Perfil IA prod | `STT_PROVIDER=openai`, `LLM_PROVIDER=anthropic` (defaults: `gpt-4o-transcribe`, `claude-sonnet-4-6`); `GEMINI_API_KEY` montada como fallback |
 | IA fix 2026-06-16 | Smoke falló con **413 PayloadTooLarge** en `/v1/ia/transcribir` (audio base64); API ahora acepta body JSON hasta **50mb** |
@@ -131,6 +131,7 @@ Comando usado:
 ## Firebase Hosting (frontend prod)
 
 - **Desplegado 2026-06-16** → `https://vethosia-production.web.app` / `https://vethosia-production.firebaseapp.com`
+- **Fix PDF 2026-06-16:** descarga vía `GET /pdf/download` (no `fetch` a signed URL GCS; evita CORS bucket)
 - `VITE_API_BASE_URL` temporal: `https://vetia-api-306398232425.us-central1.run.app`
 - Flags: `VITE_USE_API_CRUD/HC/IA/DOCS=true`, emuladores off
 - `firebase.json` → `hosting.public`: `frontend/dist` (gitignored; build local con `VITE_*`, no commitear env).

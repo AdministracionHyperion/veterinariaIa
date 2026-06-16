@@ -260,20 +260,12 @@ const DetalleConsulta: React.FC = () => {
 
     try {
       if (getFeatureFlags().useApiDocs) {
-      const url = await obtenerUrlPDF(consultaId, () =>
-        renderHistoriaClinicaPDF(input).output('blob')
-      );
-      let blob: Blob;
-      if (url.includes('/pdf/download')) {
+        // POST genera/sube el PDF; GET /pdf/download evita fetch cross-origin a GCS (CORS).
+        await obtenerUrlPDF(consultaId, () => renderHistoriaClinicaPDF(input).output('blob'));
         const res = await apiClient.get(`/v1/consultas/${consultaId}/pdf/download`, {
           responseType: 'blob',
         });
-        blob = res.data as Blob;
-      } else {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`PDF no disponible (${res.status})`);
-        blob = await res.blob();
-      }
+        const blob = res.data as Blob;
         const blobUrl = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = blobUrl;

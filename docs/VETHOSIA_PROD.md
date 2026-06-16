@@ -72,6 +72,7 @@ firebase deploy --only firestore:rules,firestore:indexes,storage --project vetho
 - [x] Build imagen → `us-central1-docker.pkg.dev/vethosia-production/vethosia-api/vetia-api:latest` (**2026-06-16**).
 - [x] Deploy servicio Cloud Run **`vetia-api`**, región `us-central1`, rev `vetia-api-00004-9jx`.
 - [x] Service account **`vetia-api-sa`**: Firestore, Firebase Auth, Storage, Cloud Tasks Enqueuer, Secret Accessor.
+- [x] IAM signed URL (**2026-06-16**): `vetia-api-sa` → `roles/iam.serviceAccountTokenCreator` sobre sí misma (`signBlob` para PDF).
 - [x] Invocación HTTP pública vía **`--no-invoker-iam-check`** (**2026-06-16**) — org policy bloquea `allUsers`; auth en app (Firebase Bearer).
 - [ ] Domain mapping: `api.vethosia.com` (registros DNS desde consola).
 
@@ -115,6 +116,7 @@ gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-pr
 
 - [x] Build con variables `VITE_*` de prod (**2026-06-16**, env en shell; no commitear `.env*`).
 - [x] `firebase deploy --only hosting --project vethosia-production`
+- [x] Fix descarga PDF (**2026-06-16**): frontend usa `POST /pdf` + `GET /pdf/download` (proxy API); no `fetch` cross-origin a GCS (bucket sin CORS).
 - [ ] Custom domains: `vethosia.com`, `www.vethosia.com` (DNS según consola Firebase).
 
 **URLs activas:** `https://vethosia-production.web.app`, `https://vethosia-production.firebaseapp.com`  
@@ -126,8 +128,9 @@ gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-pr
 - [x] API health público (`GET /v1/health`)
 - [x] Frontend Hosting carga (`vethosia-production.web.app`)
 - [x] Bootstrap org/admin (**2026-06-16**)
-- [ ] Login app + `GET /v1/me` con Bearer
-- [ ] Flujo clínico / IA
+- [x] Login app + `GET /v1/me` con Bearer (**2026-06-16** bootstrap)
+- [x] Flujo clínico / IA + PDF (**2026-06-16**; IAM signBlob + proxy download)
+- [ ] WhatsApp / email con PDF en prod
 
 ```bash
 cd api && SMOKE_BASE_URL=https://vetia-api-306398232425.us-central1.run.app npm run smoke
