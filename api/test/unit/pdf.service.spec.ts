@@ -4,19 +4,55 @@ import { BadRequestException } from '@nestjs/common';
 // PDFDocument minimo que emite 'end' con un buffer. Asi probamos la logica, no el render real.
 jest.mock('pdfkit', () => {
   const { EventEmitter } = jest.requireActual<typeof import('events')>('events');
+  const chain = () => chainObj;
+  const chainObj = {
+    fillColor: chain,
+    fontSize: chain,
+    font: chain,
+    text: chain,
+    moveDown: chain,
+    rect: chain,
+    roundedRect: chain,
+    fill: chain,
+    stroke: chain,
+    strokeColor: chain,
+    lineWidth: chain,
+    moveTo: chain,
+    lineTo: chain,
+    save: chain,
+    restore: chain,
+    addPage: chain,
+    switchToPage: chain,
+    heightOfString: () => 12,
+    bufferedPageRange: () => ({ start: 0, count: 1 }),
+    end() {
+      setImmediate(() => {
+        this.emit('data', Buffer.from('pdf'));
+        this.emit('end');
+      });
+    },
+  };
   return class FakePDFDocument extends EventEmitter {
-    fillColor() {
-      return this;
-    }
-    fontSize() {
-      return this;
-    }
-    text() {
-      return this;
-    }
-    moveDown() {
-      return this;
-    }
+    page = { width: 595, height: 842, margins: { top: 50, bottom: 70, left: 50, right: 50 } };
+    fillColor = chain;
+    fontSize = chain;
+    font = chain;
+    text = chain;
+    moveDown = chain;
+    rect = chain;
+    roundedRect = chain;
+    fill = chain;
+    stroke = chain;
+    strokeColor = chain;
+    lineWidth = chain;
+    moveTo = chain;
+    lineTo = chain;
+    save = chain;
+    restore = chain;
+    addPage = chain;
+    switchToPage = chain;
+    heightOfString = () => 12;
+    bufferedPageRange = () => ({ start: 0, count: 1 });
     end() {
       setImmediate(() => {
         this.emit('data', Buffer.from('pdf'));
@@ -44,12 +80,55 @@ function build(consulta: ConsultaDoc) {
     [`consultas/${consulta.id}`]: {
       numeroHC: 'HC000010',
       motivo: 'tos',
-      soap: { subjetivo: 'sub', objetivo: 'obj', analisis: 'an', plan: 'pl' },
+      prioridad: 'urgente',
+      fechaHora: new Date('2024-06-15T14:30:00.000Z'),
+      signosVitales: {
+        peso: 12,
+        talla: 35,
+        temperatura: 38.5,
+        frecuenciaCardiaca: 90,
+        mucosas: 'Rosadas, TRC < 2 s',
+      },
+      soap: {
+        subjetivo: 'Tos seca desde hace 3 días',
+        objetivo: 'Mucosas rosadas, auscultación normal',
+        analisis: 'Traqueobronquitis leve',
+        plan: 'Antitusígeno y control en 7 días',
+        medicamentosSugeridos: [
+          {
+            nombre: 'Dextrometorfano',
+            dosis: '5 mg',
+            via: 'VO',
+            frecuencia: 'c/12h',
+            duracion: '5 días',
+            indicacion: 'Tos',
+          },
+        ],
+      },
       transcripcion: 'el perro tose',
       pacienteId: consulta.pacienteId,
     },
-    'pacientes/p1': { nombre: 'Rex', especie: 'Canino', propietario: { nombre: 'Ana', telefono: '300' } },
-    'veterinarios/u1': { nombre: 'Dra. Sol', veterinaria: 'VetSol' },
+    'pacientes/p1': {
+      codigo: 'PAC-000001',
+      nombre: 'Rex',
+      especie: 'Canino',
+      raza: 'Mestizo',
+      sexo: 'macho',
+      estadoReproductivo: 'entero',
+      color: 'Dorado',
+      chip: '985112000000001',
+      fechaNacimiento: '2020-03-15',
+      propietario: { nombre: 'Ana', telefono: '300', email: 'ana@test.com' },
+    },
+    'veterinarios/u1': {
+      nombre: 'Dra. Sol',
+      veterinaria: 'VetSol',
+      sede: 'Principal',
+      ciudad: 'Bogotá',
+      telefono: '6011234567',
+      matriculaProfesional: 'MVZ-12345',
+    },
+    'organizaciones/orgA': { nombre: 'Clínica VetSol', ciudad: 'Bogotá' },
   };
   const firestore = {
     collection: (col: string) => ({
@@ -73,17 +152,53 @@ describe('PdfService', () => {
     process.env = { ...envSnapshot };
   });
 
-  it('construirModelo arma S/O/A/P, paciente y transcripcion', () => {
+  it('construirModelo mapea las 16 secciones con datos reales y fallbacks No documentado', () => {
     const { svc } = build({ id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA' });
     const modelo = svc.construirModelo(
-      { numeroHC: 'HC1', motivo: 'tos', soap: { subjetivo: 's' }, transcripcion: 't' },
-      { nombre: 'Rex', propietario: { nombre: 'Ana' } },
-      { nombre: 'Dra' },
+      {
+        numeroHC: 'HC1',
+        motivo: 'tos',
+        prioridad: 'urgente',
+        fechaHora: new Date('2024-06-15T14:30:00.000Z'),
+        signosVitales: { peso: 12, mucosas: 'Rosadas' },
+        soap: {
+          subjetivo: 'Tos',
+          objetivo: 'Normal',
+          analisis: 'Traqueobronquitis',
+          plan: 'Reposo',
+          medicamentosSugeridos: [{ nombre: 'Jarabe', dosis: '5ml', via: 'VO', frecuencia: 'c/8h', duracion: '3d', indicacion: '' }],
+        },
+        transcripcion: 't',
+      },
+      {
+        codigo: 'PAC-1',
+        nombre: 'Rex',
+        especie: 'Canino',
+        propietario: { nombre: 'Ana', telefono: '300' },
+      },
+      { nombre: 'Dra', matriculaProfesional: 'MVZ-1' },
+      { nombre: 'Clínica X', ciudad: 'Medellín' },
     );
+
     expect(modelo.numeroHC).toBe('HC1');
-    expect(modelo.soap.subjetivo).toBe('s');
-    expect(modelo.paciente.nombre).toBe('Rex');
-    expect(modelo.transcripcion).toBe('t');
+    expect(modelo.entidad.nombre).toBe('Clínica X');
+    expect(modelo.paciente.codigo).toBe('PAC-1');
+    expect(modelo.anamnesis).toContain('Motivo de consulta: tos');
+    expect(modelo.examenFisico.vitales[0]).toEqual({ label: 'Peso', value: '12 kg' });
+    expect(modelo.revisionSistemas).toContain('Mucosas: Rosadas');
+    expect(modelo.diagnostico).toBe('Traqueobronquitis');
+    expect(modelo.medicamentos).toHaveLength(1);
+    expect(modelo.observaciones).toContain('Transcripción original');
+    expect(modelo.examenesComplementarios).toBe('No documentado');
+    expect(modelo.evolucion).toBe('No documentado');
+  });
+
+  it('construirModelo usa No documentado cuando faltan campos', () => {
+    const { svc } = build({ id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA' });
+    const modelo = svc.construirModelo({}, {}, {}, {});
+    expect(modelo.propietario.nombre).toBe('No documentado');
+    expect(modelo.soap.subjetivo).toBe('No documentado');
+    expect(modelo.matricula).toBe('No documentado');
   });
 
   it('exporta aprobada en emulador: sube PDF y devuelve URL proxy /pdf/download', async () => {
