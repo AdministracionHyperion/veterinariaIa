@@ -114,6 +114,7 @@ const NuevosPaciente: React.FC = () => {
             setFormError(
               'La foto se subió pero no se pudo guardar en el expediente. Intenta editar el paciente más tarde.',
             );
+            return;
           }
         }
         navigate(`/pacientes/${docId}`);

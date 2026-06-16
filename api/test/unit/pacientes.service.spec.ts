@@ -2,6 +2,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PacientesService } from '../../src/modules/pacientes/pacientes.service';
 import { PacientesRepository } from '../../src/modules/pacientes/pacientes.repository';
 import { PacienteDoc } from '../../src/modules/pacientes/paciente.types';
+import { ActualizarPacienteDto } from '../../src/modules/pacientes/dto/paciente.dto';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
 import { formatoPacId } from '../../src/common/firebase/collections';
 
@@ -104,6 +105,24 @@ describe('PacientesService', () => {
     const upd = await svc.actualizar(p.id, { foto: url }, user);
     expect(upd.foto).toBe(url);
     expect((await svc.obtener(p.id, user)).foto).toBe(url);
+  });
+
+  it('actualizar convierte instancia DTO a POJO antes de Firestore', async () => {
+    const repo = new FakeRepo();
+    const actualizarSpy = jest.spyOn(repo, 'actualizar');
+    const auditoria = { registrar: jest.fn().mockResolvedValue({ id: 'log' }) };
+    const svc = new PacientesService(
+      repo as unknown as PacientesRepository,
+      auditoria as never,
+    );
+    const p = await svc.crear({ nombre: 'Luna' }, user);
+    const dto = Object.assign(new ActualizarPacienteDto(), {
+      foto: 'https://firebasestorage.googleapis.com/v0/b/x/o/foto.png?alt=media&token=abc',
+    });
+    await svc.actualizar(p.id, dto, user);
+    const payload = actualizarSpy.mock.calls[0]?.[1];
+    expect(Object.getPrototypeOf(payload)).toBe(Object.prototype);
+    expect(payload?.foto).toContain('firebasestorage.googleapis.com');
   });
 
   it('listar excluye eliminados y filtra por tenant', async () => {

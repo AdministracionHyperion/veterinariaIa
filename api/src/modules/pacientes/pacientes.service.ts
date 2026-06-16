@@ -50,7 +50,12 @@ export class PacientesService {
 
   async actualizar(id: string, dto: ActualizarPacienteDto, user: AuthUser): Promise<PacienteDoc> {
     await this.obtener(id, user); // valida acceso + no eliminado
-    await this.repo.actualizar(id, dto as Partial<PacienteDoc>);
+    // ValidationPipe instancia ActualizarPacienteDto; Firestore exige POJO plano sin undefined.
+    const payload = stripUndefinedFields({
+      ...dto,
+      propietario: dto.propietario ? { ...dto.propietario } : undefined,
+    }) as Partial<PacienteDoc>;
+    await this.repo.actualizar(id, payload);
     await this.auditoria.registrar({
       accion: 'paciente.editar',
       actorUid: user.uid,
@@ -72,4 +77,10 @@ export class PacientesService {
     });
     return { eliminado: true };
   }
+}
+
+function stripUndefinedFields<T extends Record<string, unknown>>(value: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, v]) => v !== undefined),
+  ) as Partial<T>;
 }
