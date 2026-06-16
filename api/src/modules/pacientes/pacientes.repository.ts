@@ -99,6 +99,7 @@ export class PacientesRepository {
       estadoReproductivo: str(d.estadoReproductivo) as PacienteDoc['estadoReproductivo'],
       color: str(d.color),
       chip: str(d.chip),
+      foto: str(d.foto),
       propietario: (d.propietario as PacienteDoc['propietario']) ?? undefined,
       notas: str(d.notas),
       ultimoPeso: numv(d.ultimoPeso),

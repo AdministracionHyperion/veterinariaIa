@@ -132,6 +132,7 @@ gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-pr
 - [x] Login app + `GET /v1/me` con Bearer (**2026-06-16** bootstrap)
 - [x] Flujo clínico / IA + PDF (**2026-06-16**; IAM signBlob + proxy download)
 - [x] Agenda vinculada a consulta (**2026-06-16**; API `vetia-api-00006-qdq` + hosting commit `63630bb`; smoke manual pendiente)
+- [x] Fotos de paciente: Storage org-scoped + PATCH `/v1/pacientes/:id` persiste `foto` (**2026-06-16**; API `vetia-api-00007-dx2`)
 - [ ] WhatsApp / email con PDF en prod
 
 ```bash

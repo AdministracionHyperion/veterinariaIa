@@ -25,6 +25,8 @@ export interface PacienteDoc {
   estadoReproductivo?: EstadoReproductivo;
   color?: string;
   chip?: string;
+  /** URL de Firebase Storage (fotos-pacientes/{orgId}/{pacienteId}/...). */
+  foto?: string;
   propietario?: Propietario;
   notas?: string;
   ultimoPeso?: number;

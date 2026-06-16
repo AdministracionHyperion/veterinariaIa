@@ -56,6 +56,7 @@ export const pacienteContract = z.object({
   codigo: z.string().optional(),
   orgId: z.string().optional(),
   veterinarioId: z.string().optional(),
+  foto: z.string().optional(),
   deletedAt: z.union([z.string(), z.null()]).optional(),
 });
 

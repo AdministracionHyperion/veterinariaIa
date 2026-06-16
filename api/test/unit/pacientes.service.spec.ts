@@ -97,6 +97,15 @@ describe('PacientesService', () => {
     expect(upd.ultimoPeso).toBe(12);
   });
 
+  it('actualizar persiste foto (URL Storage)', async () => {
+    const { svc } = svcWith();
+    const p = await svc.crear({ nombre: 'Michi' }, user);
+    const url = 'https://firebasestorage.googleapis.com/v0/b/x/o/foto.png?alt=media&token=abc';
+    const upd = await svc.actualizar(p.id, { foto: url }, user);
+    expect(upd.foto).toBe(url);
+    expect((await svc.obtener(p.id, user)).foto).toBe(url);
+  });
+
   it('listar excluye eliminados y filtra por tenant', async () => {
     const { svc } = svcWith();
     await svc.crear({ nombre: 'A' }, user);

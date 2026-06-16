@@ -31,6 +31,7 @@ export class CrearPacienteDto {
   estadoReproductivo?: 'entero' | 'castrado' | 'desconocido';
   @IsOptional() @IsString() @MaxLength(60) color?: string;
   @IsOptional() @IsString() @MaxLength(60) chip?: string;
+  @IsOptional() @IsString() @MaxLength(2048) foto?: string;
   @IsOptional() @IsObject() @ValidateNested() @Type(() => PropietarioDto) propietario?: PropietarioDto;
   @IsOptional() @IsString() @MaxLength(4000) notas?: string;
   @IsOptional() @IsNumber() ultimoPeso?: number;
@@ -50,6 +51,7 @@ export class ActualizarPacienteDto {
   estadoReproductivo?: 'entero' | 'castrado' | 'desconocido';
   @IsOptional() @IsString() @MaxLength(60) color?: string;
   @IsOptional() @IsString() @MaxLength(60) chip?: string;
+  @IsOptional() @IsString() @MaxLength(2048) foto?: string;
   @IsOptional() @IsObject() @ValidateNested() @Type(() => PropietarioDto) propietario?: PropietarioDto;
   @IsOptional() @IsString() @MaxLength(4000) notas?: string;
   @IsOptional() @IsNumber() ultimoPeso?: number;

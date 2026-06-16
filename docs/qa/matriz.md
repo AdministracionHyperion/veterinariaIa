@@ -62,6 +62,7 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R54 | Brigadas tenant (`GET/POST/PATCH /v1/brigadas`, orgId server-side, cross-tenant 403) | E6/E8 | `brigadas.service.spec.ts` + `brigadas.integration.spec.ts` + `brigadas/api.test.ts` | OK |
 | R55 | Whitelist acceso tenant (`GET /v1/me` valida `configuracion/acceso` server-side; auth sin FS con `CRUD=true`) | E6/E8 | `acceso.service.spec.ts` + `me.integration.spec.ts` + `auth/hooks.test.tsx` | OK |
 | R56 | Fotos de pacientes Storage org-scoped (`fotos-pacientes/{orgId}/{pacienteId}/**`, cross-tenant denegado) | E3/E14 | `patientPhotoStorage.test.ts` + `storage.rules.spec.ts` | OK |
+| R57 | Foto de paciente persiste vía PATCH `/v1/pacientes/:id` (`foto` en DTO + respuesta GET) | E3 | `pacientes.service.spec.ts` | OK |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

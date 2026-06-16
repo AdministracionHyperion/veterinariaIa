@@ -109,7 +109,12 @@ const NuevosPaciente: React.FC = () => {
           const storageRef = ref(storage, fotoPath);
           const uploadResult = await uploadBytes(storageRef, fotoFile);
           const fotoUrl = await getDownloadURL(uploadResult.ref);
-          await actualizarPaciente(docId, { foto: fotoUrl });
+          const fotoGuardada = await actualizarPaciente(docId, { foto: fotoUrl });
+          if (!fotoGuardada) {
+            setFormError(
+              'La foto se subió pero no se pudo guardar en el expediente. Intenta editar el paciente más tarde.',
+            );
+          }
         }
         navigate(`/pacientes/${docId}`);
       } else {
