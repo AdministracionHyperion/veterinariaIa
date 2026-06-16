@@ -89,7 +89,7 @@ export class TenantService {
       destinatarioUid: uid,
       orgId,
       tipo: 'bienvenida',
-      titulo: 'Bienvenido a VetIA',
+      titulo: 'Bienvenido a Vethos AI',
       cuerpo: 'Tu cuenta quedo activa en la entidad. Ya puedes registrar pacientes y consultas.',
     });
 

@@ -6,7 +6,7 @@ import {
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
 
-const MSG_DENEGADO = 'Tu cuenta no tiene acceso a VetIA. Contacta al administrador.';
+const MSG_DENEGADO = 'Tu cuenta no tiene acceso a Vethos AI. Contacta al administrador.';
 const MSG_NO_VERIFICABLE =
   'No pudimos verificar tu acceso en este momento. Intenta de nuevo más tarde o contacta al administrador.';
 

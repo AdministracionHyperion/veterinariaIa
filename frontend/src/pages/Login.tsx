@@ -100,7 +100,7 @@ const Login: React.FC = () => {
             V
           </span>
           <span className="text-xl font-extrabold tracking-tight">
-            Vet<span className="text-emerald-300">IA</span>
+            Vethos<span className="text-emerald-300"> AI</span>
           </span>
         </div>
 
@@ -137,7 +137,7 @@ const Login: React.FC = () => {
 
         {/* Footer */}
         <div className="relative z-10 text-xs text-emerald-200">
-          &copy; {new Date().getFullYear()} VetIA. Innovando en el cuidado animal.
+          &copy; {new Date().getFullYear()} Vethos AI. Innovando en el cuidado animal.
         </div>
       </div>
 
@@ -151,7 +151,7 @@ const Login: React.FC = () => {
                 V
               </span>
               <span className="text-xl font-extrabold tracking-tight text-slate-800">
-                Vet<span className="text-[#0F6E56]">IA</span>
+                Vethos<span className="text-[#0F6E56]"> AI</span>
               </span>
             </div>
 

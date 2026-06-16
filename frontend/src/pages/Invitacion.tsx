@@ -29,7 +29,7 @@ const Invitacion: React.FC = () => {
     <div style={{ maxWidth: 480, margin: '10vh auto' }}>
       <Card>
         <h1 style={{ fontSize: 22, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>
-          Invitacion a VetIA
+          Invitacion a Vethos AI
         </h1>
         {!token && <p style={{ color: 'var(--danger)' }}>Falta el token de invitacion en el enlace.</p>}
         {token && estado !== 'ok' && (

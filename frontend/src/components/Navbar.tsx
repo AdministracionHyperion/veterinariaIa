@@ -36,7 +36,7 @@ const Navbar: React.FC = () => {
                 V
               </span>
               <span className="text-xl font-extrabold tracking-tight text-slate-800">
-                Vet<span className="text-[#0F6E56]">IA</span>
+                Vethos<span className="text-[#0F6E56]"> AI</span>
               </span>
             </Link>
             

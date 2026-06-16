@@ -12,8 +12,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'VetIA - Notas Clínicas Veterinarias',
-        short_name: 'VetIA',
+        name: 'Vethos AI - Notas Clínicas Veterinarias',
+        short_name: 'Vethos AI',
         description: 'Historias clínicas veterinarias con IA: graba, transcribe y estructura en SOAP.',
         theme_color: '#0f6e56',
         background_color: '#0a0f1a',

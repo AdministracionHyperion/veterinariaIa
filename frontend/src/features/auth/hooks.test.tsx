@@ -155,7 +155,7 @@ describe('useAuth - verificacion de acceso (whitelist)', () => {
         undefined,
         {
           status: 403,
-          data: { message: 'Tu cuenta no tiene acceso a VetIA.' },
+          data: { message: 'Tu cuenta no tiene acceso a Vethos AI.' },
           headers: {},
           statusText: 'Forbidden',
           config: {} as InternalAxiosRequestConfig,

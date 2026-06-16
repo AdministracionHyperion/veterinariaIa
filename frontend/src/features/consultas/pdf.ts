@@ -2,10 +2,8 @@ import { jsPDF } from 'jspdf';
 import type { Consulta, Paciente } from '../../types';
 
 // PDF de la historia clinica extraido del god component DetalleConsulta.
-// Lo partimos en dos:
-//   - buildHistoriaClinicaModel(): PURA. Arma todos los textos/valores del PDF.
-//     Asi el golden test compara strings/params (no el binario, que es inestable).
-//   - renderHistoriaClinicaPDF(): agarra el modelo y dibuja con jsPDF.
+// En produccion (VITE_USE_API_DOCS=true) el PDF oficial lo genera la API server-side
+// (pdf.service.ts); este jsPDF es fallback legacy/local y no debe contradecir el branding.
 
 const PRIORIDAD_LABELS: Record<string, string> = {
   urgente: 'Urgente',
@@ -357,7 +355,7 @@ export const renderHistoriaClinicaPDF = (input: HistoriaClinicaPDFInput): jsPDF 
     pdf.setFont('helvetica', 'italic');
     pdf.setFontSize(7);
     pdf.setTextColor(140, 140, 140);
-    pdf.text('Generado por VetIA - Software Clínico Veterinario', 14, 288);
+    pdf.text('Generado por Vethos AI - Software Clínico Veterinario', 14, 288);
     pdf.text(`Impreso: ${formatFechaHoraEsCo(new Date())}`, pageWidth / 2, 288, { align: 'center' });
     pdf.text(`Página ${i} de ${pageCount}`, pageWidth - 14, 288, { align: 'right' });
   }

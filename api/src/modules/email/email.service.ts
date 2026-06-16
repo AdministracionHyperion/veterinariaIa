@@ -83,7 +83,7 @@ export class EmailService {
           service: 'gmail',
           auth: { user: this.cfg.smtp.user ?? this.cfg.from, pass: this.cfg.smtp.pass },
         });
-    await transporter.sendMail({ from: `"VetIA" <${this.cfg.from}>`, to, subject, html });
+    await transporter.sendMail({ from: `"Vethos AI" <${this.cfg.from}>`, to, subject, html });
   }
 
   private assertDestinatarioValido(email: string): void {
@@ -120,7 +120,7 @@ export class EmailService {
     return `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <div style="background: #0F6E56; padding: 20px; text-align: center;">
-          <h1 style="color: white; margin: 0;">VetIA</h1>
+          <h1 style="color: white; margin: 0;">Vethos AI</h1>
         </div>
         <div style="padding: 30px;">
           <p>Hola <strong>${input.nombrePropietario ?? ''}</strong>,</p>
@@ -130,7 +130,7 @@ export class EmailService {
               Descargar Historia Clínica
             </a>
           </div>
-          <p style="color: #666; font-size: 12px;">Generado por VetIA</p>
+          <p style="color: #666; font-size: 12px;">Generado por Vethos AI</p>
         </div>
       </div>
     `;

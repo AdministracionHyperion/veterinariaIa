@@ -380,7 +380,7 @@ export class PdfService {
         ctx.drawHistoriaClinica(m, { tituloExtra: `Consulta ${i + 1} de ${modelos.length}` });
       });
 
-      ctx.drawFooters('Vethosia — Historial clínico completo');
+      ctx.drawFooters('Vethos AI — Historial clínico completo');
       doc.end();
     });
   }
@@ -405,7 +405,7 @@ export class PdfService {
 
       const ctx = new PdfLayout(doc);
       ctx.drawHistoriaClinica(m);
-      ctx.drawFooters('Vethosia — Historia clínica veterinaria');
+      ctx.drawFooters('Vethos AI — Historia clínica veterinaria');
       doc.end();
     });
   }
@@ -596,7 +596,7 @@ class PdfLayout {
     this.doc.save();
     this.doc.rect(0, 0, this.pageWidth, bandH).fill(COLOR.brand);
     this.doc.fillColor(COLOR.white).font('Helvetica-Bold').fontSize(22);
-    this.doc.text('Vethosia', this.left, 16);
+    this.doc.text('Vethos AI', this.left, 16);
     this.doc.font('Helvetica').fontSize(9);
     this.doc.text('Historia clínica veterinaria', this.left, 38);
     this.doc.font('Helvetica-Bold').fontSize(11);
