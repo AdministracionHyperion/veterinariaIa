@@ -7,7 +7,7 @@ interface PacienteCardProps {
 }
 
 const PacienteCard: React.FC<PacienteCardProps> = ({ paciente }) => {
-  const { id, nombre, especie, raza, sexo, propietario, fechaNacimiento } = paciente;
+  const { id, nombre, especie, raza, sexo, propietario, fechaNacimiento, foto } = paciente;
 
   // Compute species styling and emoji/icon
   const getSpeciesConfig = (esp: typeof especie) => {
@@ -55,9 +55,17 @@ const PacienteCard: React.FC<PacienteCardProps> = ({ paciente }) => {
       <div>
         {/* Header with Avatar and Species Badge */}
         <div className="flex items-center gap-4 mb-4">
-          <div className={`h-14 w-14 rounded-full flex items-center justify-center font-black text-xl shrink-0 ${speciesConfig.avatarBg}`}>
-            {initial}
-          </div>
+          {foto ? (
+            <img
+              src={foto}
+              alt={nombre}
+              className="h-14 w-14 rounded-full object-cover shrink-0 ring-4 ring-slate-50 border border-slate-100"
+            />
+          ) : (
+            <div className={`h-14 w-14 rounded-full flex items-center justify-center font-black text-xl shrink-0 ${speciesConfig.avatarBg}`}>
+              {initial}
+            </div>
+          )}
           <div className="min-w-0 flex-1">
             <h3 className="font-extrabold text-slate-800 text-lg group-hover:text-[#0F6E56] transition-colors truncate">
               {nombre}
