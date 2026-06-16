@@ -120,6 +120,22 @@ export function displayPdfSection(value: string): string {
   return value === ND ? EMPTY_SECTION : value;
 }
 
+/** Altura del bloque de título de sección (padding + drawBlockTitle). */
+export const PDF_SECTION_TITLE_BLOCK_HEIGHT = 22;
+
+/** Altura de un subheading antes del primer bloque de contenido. */
+export const PDF_SUBHEADING_HEIGHT = 13;
+
+/** Indica si conviene saltar de página antes de dibujar título + primer bloque (evita heading huérfano). */
+export function needsPageBreakBeforeBlock(
+  currentY: number,
+  bottomLimit: number,
+  headerHeight: number,
+  firstBlockHeight: number,
+): boolean {
+  return currentY + headerHeight + firstBlockHeight > bottomLimit;
+}
+
 /** @deprecated Usar displayPdfSection; alias para compatibilidad con tests. */
 export function displayPdfValue(value: string): string {
   return displayPdfSection(value);
@@ -411,12 +427,13 @@ export class PdfService {
     return (snap.data() ?? {}) as Record<string, unknown>;
   }
 
-  private render(m: ModeloPdf): Promise<Buffer> {
+  private render(m: ModeloPdf, opts?: { compress?: boolean }): Promise<Buffer> {
     return new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({
         size: 'A4',
         margins: { top: 50, bottom: 70, left: 50, right: 50 },
         bufferPages: true,
+        compress: opts?.compress ?? true,
       });
       const chunks: Buffer[] = [];
       doc.on('data', (c: Buffer) => chunks.push(c));
@@ -519,26 +536,39 @@ class PdfLayout {
       this.drawParagraph(m.revisionSistemas);
     });
 
-    this.drawSection('Nota clínica SOAP', () => {
-      this.drawSoapCards(m.soap);
-    });
+    this.drawSection(
+      'Nota clínica SOAP',
+      () => {
+        this.drawSoapCards(m.soap);
+      },
+      { minFirstBlockHeight: this.measureSoapCardHeight(m.soap.subjetivo) },
+    );
 
-    this.drawSection('Diagnóstico', () => {
-      this.drawHighlightBox(m.diagnostico, COLOR.brandDark, COLOR.brandLight);
-    });
+    this.drawSection(
+      'Diagnóstico',
+      () => {
+        this.drawHighlightBox(m.diagnostico, COLOR.brandDark, COLOR.brandLight);
+      },
+      { minFirstBlockHeight: this.measureHighlightBoxHeight(m.diagnostico) },
+    );
 
     this.drawSection('Exámenes complementarios', () => {
       this.drawParagraph(m.examenesComplementarios);
     });
 
-    this.drawSection('Plan terapéutico', () => {
-      this.drawHighlightBox(m.planTerapeutico, COLOR.brandDark, COLOR.brandLight);
-      if (m.medicamentos.length > 0) {
-        this.y += 8;
-        this.drawSubheading('Medicamentos prescritos');
-        this.drawMedicamentosCards(m.medicamentos);
-      }
-    });
+    this.drawSection(
+      'Plan terapéutico',
+      () => {
+        this.drawHighlightBox(m.planTerapeutico, COLOR.brandDark, COLOR.brandLight);
+        if (m.medicamentos.length > 0) {
+          this.y += 8;
+          this.ensureSpaceForSubsection(this.measureMedicamentoCardHeight(m.medicamentos[0]));
+          this.drawSubheading('Medicamentos prescritos');
+          this.drawMedicamentosCards(m.medicamentos);
+        }
+      },
+      { minFirstBlockHeight: this.measureHighlightBoxHeight(m.planTerapeutico) },
+    );
 
     this.drawSection('Evolución', () => {
       this.drawParagraph(m.evolucion);
@@ -548,9 +578,13 @@ class PdfLayout {
       this.drawParagraph(m.observaciones);
     });
 
-    this.drawSection('Firma del profesional', () => {
-      this.drawProfessionalSignature(m.vetNombre, m.matricula, m.entidad.nombre, m.fechaImpresion);
-    });
+    this.drawSection(
+      'Firma del profesional',
+      () => {
+        this.drawProfessionalSignature(m.vetNombre, m.matricula, m.entidad.nombre, m.fechaImpresion);
+      },
+      { minFirstBlockHeight: this.measureSignatureBlockHeight() },
+    );
   }
 
   drawFooters(tagline: string): void {
@@ -624,6 +658,73 @@ class PdfLayout {
     this.syncY();
     if (this.y + needed <= this.bottomLimit) return;
     this.newPage();
+  }
+
+  /** Evita dejar solo el título de sección al final de una página. */
+  private ensureSpaceForSection(minFirstBlockHeight: number): void {
+    this.syncY();
+    if (
+      !needsPageBreakBeforeBlock(
+        this.y,
+        this.bottomLimit,
+        PDF_SECTION_TITLE_BLOCK_HEIGHT,
+        minFirstBlockHeight,
+      )
+    ) {
+      return;
+    }
+    this.newPage();
+  }
+
+  /** Evita dejar solo un subheading (p. ej. Medicamentos prescritos) sin su primer bloque. */
+  private ensureSpaceForSubsection(minFirstBlockHeight: number): void {
+    this.syncY();
+    if (
+      !needsPageBreakBeforeBlock(this.y, this.bottomLimit, PDF_SUBHEADING_HEIGHT, minFirstBlockHeight)
+    ) {
+      return;
+    }
+    this.newPage();
+  }
+
+  private measureSoapCardHeight(text: string): number {
+    const body = displayPdfSection(text);
+    this.doc.font('Helvetica').fontSize(8.5);
+    const bodyH = this.doc.heightOfString(body, { width: this.contentWidth - 28, lineGap: 2 });
+    return bodyH + 24;
+  }
+
+  private measureHighlightBoxHeight(text: string): number {
+    const content = displayPdfSection(text);
+    this.doc.font('Helvetica').fontSize(9);
+    const bodyH = this.doc.heightOfString(content, { width: this.contentWidth - 24, lineGap: 2 });
+    return bodyH + 18;
+  }
+
+  private measureMedicamentoCardHeight(med: MedicamentoPdf): number {
+    const pad = 10;
+    const labelW = 68;
+    const valueW = this.contentWidth - pad * 2 - labelW - 4;
+    const rows: [string, string][] = [
+      ['Dosis', med.dosis],
+      ['Vía', med.via],
+      ['Frecuencia', med.frecuencia],
+      ['Duración', med.duracion],
+    ];
+    if (med.indicacion !== ND) rows.push(['Indicación', med.indicacion]);
+
+    this.doc.font('Helvetica-Bold').fontSize(9);
+    const titleH = this.doc.heightOfString(med.nombre, { width: this.contentWidth - pad * 2 });
+    this.doc.font('Helvetica').fontSize(8);
+    let bodyH = titleH + 8;
+    rows.forEach(([, val]) => {
+      bodyH += Math.max(14, this.doc.heightOfString(displayPdfField(val), { width: valueW }) + 4);
+    });
+    return bodyH + pad * 2;
+  }
+
+  private measureSignatureBlockHeight(): number {
+    return 96;
   }
 
   private drawHeaderBand(entidad: ModeloPdf['entidad']): void {
@@ -764,8 +865,16 @@ class PdfLayout {
     this.resetCursor();
   }
 
-  private drawSection(title: string, render: () => void): void {
-    this.ensureSpace(28);
+  private drawSection(
+    title: string,
+    render: () => void,
+    orphanGuard?: { minFirstBlockHeight: number },
+  ): void {
+    if (orphanGuard) {
+      this.ensureSpaceForSection(orphanGuard.minFirstBlockHeight);
+    } else {
+      this.ensureSpace(28);
+    }
     this.y += 4;
     this.drawBlockTitle(title);
     render();

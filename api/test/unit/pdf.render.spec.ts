@@ -2,12 +2,17 @@ import {
   PdfService,
   countPdfPages,
   displayPdfField,
+  displayPdfSection,
   displayPdfValue,
+  needsPageBreakBeforeBlock,
+  PDF_SECTION_TITLE_BLOCK_HEIGHT,
+  PDF_SUBHEADING_HEIGHT,
   ModeloPdf,
 } from '../../src/modules/consultas/pdf.service';
+import hc000002Fixture from '../fixtures/hc000002-firulais.json';
 
 type PdfServiceTest = PdfService & {
-  render(modelo: ModeloPdf): Promise<Buffer>;
+  render(modelo: ModeloPdf, opts?: { compress?: boolean }): Promise<Buffer>;
   construirModelo: PdfService['construirModelo'];
 };
 
@@ -68,6 +73,61 @@ function modeloDatosFaltantes(): ModeloPdf {
   return svc.construirModelo({}, {}, {}, {});
 }
 
+function modeloHc000002Real(): ModeloPdf {
+  const { consulta, paciente, vet, entidad } = hc000002Fixture;
+  return svc.construirModelo(
+    { ...consulta, fechaHora: new Date(consulta.fechaHora) },
+    paciente,
+    vet,
+    entidad,
+  );
+}
+
+function modeloConContenidoLargoAntesDeSoap(): ModeloPdf {
+  const bloque = 'Anamnesis extensa con detalle clínico repetido para ocupar espacio vertical. ';
+  const base = modeloHc000002();
+  return {
+    ...base,
+    anamnesis: bloque.repeat(40),
+    examenFisico: {
+      ...base.examenFisico,
+      hallazgos: bloque.repeat(20),
+    },
+    revisionSistemas: bloque.repeat(15),
+  };
+}
+
+/** Marcadores hex WinAnsi (pdfkit TJ) para acentos en secciones del PDF. */
+const ACCENT_HEX_MARKERS = [
+  '636ced6e696361', // clínica
+  '66ed7369636f', // físico
+  'f3737469636f', // óstico (diagnóstico)
+  '7465726170e9757469636f', // terapéutico
+  '656d697369f36e', // emisión
+] as const;
+
+/** Concatena payloads hex de operadores TJ para buscar texto partido entre arrays. */
+function pdfHexPayload(buffer: Buffer): string {
+  const latin = buffer.toString('latin1');
+  const chunks: string[] = [];
+  for (const m of latin.matchAll(/<([0-9A-Fa-f]+)>/g)) {
+    chunks.push(m[1]);
+  }
+  return chunks.join('').toLowerCase();
+}
+
+/** pdfkit emite texto en operadores TJ como secuencias hex WinAnsi (sin compresión en tests). */
+function pdfContainsPdfKitText(buffer: Buffer, text: string): boolean {
+  const payload = pdfHexPayload(buffer);
+  const hex = Buffer.from(text, 'latin1').toString('hex').toLowerCase();
+  return payload.includes(hex);
+}
+
+function pdfContainsAccentMarkers(buffer: Buffer): boolean {
+  const payload = pdfHexPayload(buffer);
+  return ACCENT_HEX_MARKERS.every((hex) => payload.includes(hex));
+}
+
 describe('PdfService render (pdfkit real)', () => {
   it('displayPdfField usa No registrado en celdas vacías', () => {
     expect(displayPdfField('No documentado')).toBe('No registrado');
@@ -77,6 +137,46 @@ describe('PdfService render (pdfkit real)', () => {
   it('displayPdfValue reemplaza No documentado por mensaje de empty state', () => {
     expect(displayPdfValue('No documentado')).toBe('Sin información documentada en esta consulta');
     expect(displayPdfValue('Traqueobronquitis')).toBe('Traqueobronquitis');
+  });
+
+  it('displayPdfSection alias de displayPdfValue para secciones vacías', () => {
+    expect(displayPdfSection('No documentado')).toBe('Sin información documentada en esta consulta');
+  });
+
+  it('needsPageBreakBeforeBlock detecta heading huérfano (título + primer bloque SOAP)', () => {
+    const bottomLimit = 772;
+    const firstBlockH = 80;
+    const yOrphan = bottomLimit - PDF_SECTION_TITLE_BLOCK_HEIGHT - firstBlockH + 1;
+    expect(
+      needsPageBreakBeforeBlock(yOrphan, bottomLimit, PDF_SECTION_TITLE_BLOCK_HEIGHT, firstBlockH),
+    ).toBe(true);
+    const yOk = bottomLimit - PDF_SECTION_TITLE_BLOCK_HEIGHT - firstBlockH;
+    expect(
+      needsPageBreakBeforeBlock(yOk, bottomLimit, PDF_SECTION_TITLE_BLOCK_HEIGHT, firstBlockH),
+    ).toBe(false);
+  });
+
+  it('needsPageBreakBeforeBlock protege subheading Medicamentos prescritos', () => {
+    const bottomLimit = 772;
+    const firstMedH = 120;
+    const yOrphan = bottomLimit - PDF_SUBHEADING_HEIGHT - firstMedH + 1;
+    expect(needsPageBreakBeforeBlock(yOrphan, bottomLimit, PDF_SUBHEADING_HEIGHT, firstMedH)).toBe(
+      true,
+    );
+  });
+
+  it('contenido largo antes de SOAP no deja título huérfano (render multipágina)', async () => {
+    const basePages = countPdfPages(await svc.render(modeloHc000002()));
+    const buffer = await svc.render(modeloConContenidoLargoAntesDeSoap());
+    const pages = countPdfPages(buffer);
+    expect(pages).toBeGreaterThan(basePages);
+    const probe = await svc.render(modeloHc000002(), { compress: false });
+    expect(pdfContainsPdfKitText(probe, 'Subjetivo')).toBe(true);
+  });
+
+  it('render incluye acentos UTF-8/WinAnsi en Helvetica', async () => {
+    const buffer = await svc.render(modeloHc000002(), { compress: false });
+    expect(pdfContainsAccentMarkers(buffer)).toBe(true);
   });
 
   it('HC000002 no genera páginas fantasma (contenido ~2 páginas → ≤3 páginas)', async () => {
@@ -107,5 +207,21 @@ describe('PdfService render (pdfkit real)', () => {
     const pages = countPdfPages(buffer);
     expect(pages).toBeGreaterThan(0);
     expect(pages).toBeLessThanOrEqual(5);
+  });
+
+  it('HC000002 real (Firulais) empty states limpios y medicamento largo', async () => {
+    const modelo = modeloHc000002Real();
+    expect(modelo.numeroHC).toBe('HC000002');
+    expect(modelo.paciente.nombre).toBe('Firulais Test');
+    expect(modelo.examenFisico.vitales[0].value).toBe('No documentado');
+    expect(modelo.medicamentos[0].nombre).toContain('Ringer Lactato');
+
+    const buffer = await svc.render(modelo, { compress: false });
+    const pages = countPdfPages(buffer);
+    expect(pages).toBeGreaterThan(0);
+    expect(pages).toBeLessThanOrEqual(5);
+    expect(pdfContainsPdfKitText(buffer, 'Firulais')).toBe(true);
+    expect(pdfContainsPdfKitText(buffer, 'No registrado')).toBe(true);
+    expect(buffer.toString('latin1')).not.toContain('No documentado');
   });
 });
