@@ -45,9 +45,17 @@ export function puedeVerModulo(modulo: Modulo, rol: Rol | null | undefined): boo
 }
 
 export const MENSAJE_SIN_PERMISO_ELIMINAR = 'Tu rol no permite eliminar registros.';
+export const MENSAJE_SIN_PERMISO_APROBAR =
+  'Solo veterinarios o administradores pueden aprobar historias clínicas.';
 
 // admin, vet y superadmin pueden eliminar donde la API lo permite; asistente no.
 export function puedeEliminar(rol: Rol | null | undefined): boolean {
+  if (!rol) return false;
+  return rol !== 'asistente';
+}
+
+// Aprobar historias: vet, admin y superadmin; asistente no.
+export function puedeAprobar(rol: Rol | null | undefined): boolean {
   if (!rol) return false;
   return rol !== 'asistente';
 }

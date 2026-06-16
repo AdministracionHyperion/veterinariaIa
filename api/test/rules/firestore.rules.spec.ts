@@ -205,6 +205,17 @@ describeIf('firestore.rules - aislamiento por tenant', () => {
     );
   });
 
+  it('asistente NO puede aprobar consulta cambiando estado a aprobada', async () => {
+    const db = ctxOrg('asisA', 'orgA', 'asistente').firestore();
+    await assertFails(
+      setDoc(
+        doc(db, 'consultas/c-orgA'),
+        { orgId: 'orgA', veterinarioId: 'asisA', pacienteId: 'p1', estado: 'aprobada' },
+        { merge: true },
+      ),
+    );
+  });
+
   it('veterinarios: otro usuario NO lee perfil ajeno', async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), 'veterinarios/vetA'), { nombre: 'Vet A' });

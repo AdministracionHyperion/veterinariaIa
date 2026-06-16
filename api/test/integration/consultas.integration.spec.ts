@@ -251,6 +251,45 @@ describeIf('Consultas (integracion con emulador)', () => {
       .expect(403);
   });
 
+  async function crearConsultaBorradorParaAprobar(): Promise<string> {
+    const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
+    const created = await request(app.getHttpServer())
+      .post('/v1/consultas')
+      .set('Authorization', `Bearer ${idToken}`)
+      .send({ pacienteId })
+      .expect(201);
+    const consultaId = created.body.id as string;
+    await firebase.firestore.collection(COLLECTIONS.consultas).doc(consultaId).update({
+      estado: 'borrador',
+      signosVitales: { peso: 11, talla: 28 },
+    });
+    return consultaId;
+  }
+
+  it('POST /v1/consultas/:id/aprobar permite admin del tenant', async () => {
+    const consultaId = await crearConsultaBorradorParaAprobar();
+    const adminToken = await idTokenFor('admin-consultas-int', { orgId: ORG_ID, rol: 'admin' });
+    const res = await request(app.getHttpServer())
+      .post(`/v1/consultas/${consultaId}/aprobar`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(res.body.estado).toBe('aprobada');
+  });
+
+  it('POST /v1/consultas/:id/aprobar rechaza asistente → 403', async () => {
+    const consultaId = await crearConsultaBorradorParaAprobar();
+    const asistenteToken = await idTokenFor('asistente-consultas-int', { orgId: ORG_ID, rol: 'asistente' });
+    await request(app.getHttpServer())
+      .post(`/v1/consultas/${consultaId}/aprobar`)
+      .set('Authorization', `Bearer ${asistenteToken}`)
+      .expect(403);
+  });
+
+  it('POST /v1/consultas/:id/aprobar sin auth → 401', async () => {
+    const consultaId = await crearConsultaBorradorParaAprobar();
+    await request(app.getHttpServer()).post(`/v1/consultas/${consultaId}/aprobar`).expect(401);
+  });
+
   it('DELETE /v1/consultas/:id elimina borrador del tenant', async () => {
     const idToken = await idTokenFor(UID, { orgId: ORG_ID, rol: 'vet' });
     const created = await request(app.getHttpServer())

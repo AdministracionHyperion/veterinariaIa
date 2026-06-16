@@ -142,7 +142,8 @@ export class ConsultasController {
   }
 
   // POST /v1/consultas/:id/aprobar -> aprueba (solo lectura), propaga peso/talla y
-  // descuenta 1 del consumo del plan. Idempotente.
+  // descuenta 1 del consumo del plan. Idempotente. Asistente no puede aprobar.
+  @Roles('vet')
   @Post(':id/aprobar')
   @HttpCode(200)
   async aprobar(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<AprobarResult> {

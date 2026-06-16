@@ -1,6 +1,6 @@
 import React from 'react';
 import { useMe } from '../../tenant/hooks';
-import { puedeEliminar } from '../../../lib/rbac';
+import { puedeAprobar, puedeEliminar } from '../../../lib/rbac';
 import { CheckCircle2, Trash2, Download, MessageCircle, Mail } from 'lucide-react';
 import type { Consulta, Paciente } from '../../../types';
 
@@ -39,6 +39,7 @@ const ConsultaActions: React.FC<Props> = ({
 }) => {
   const { data: me } = useMe();
   const puedeBorrar = puedeEliminar(me?.rol);
+  const puedeAprobarConsulta = puedeAprobar(me?.rol);
 
   return (
   <div className="flex items-center gap-2.5 self-stretch sm:self-auto">
@@ -94,7 +95,7 @@ const ConsultaActions: React.FC<Props> = ({
       </>
     )}
 
-    {consulta.estado !== 'aprobada' && consulta.soap && (
+    {consulta.estado !== 'aprobada' && consulta.soap && puedeAprobarConsulta && (
       <button
         onClick={onApprove}
         disabled={isApproving}

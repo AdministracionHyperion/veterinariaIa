@@ -111,6 +111,11 @@ describe('RolesGuard (jerarquico)', () => {
     expect(() => guardFor(['admin', 'vet']).canActivate(ctx)).toThrow(ForbiddenException);
   });
 
+  it('asistente no pasa @Roles(vet) (p. ej. POST aprobar consulta)', () => {
+    const ctx = makeContext({ user: { uid: 'u', rol: 'asistente' } });
+    expect(() => guardFor(['vet']).canActivate(ctx)).toThrow(ForbiddenException);
+  });
+
   it('admin y vet pasan @Roles(admin, vet)', () => {
     expect(
       guardFor(['admin', 'vet']).canActivate(makeContext({ user: { uid: 'a', rol: 'admin' } })),

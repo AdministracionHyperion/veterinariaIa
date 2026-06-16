@@ -19,6 +19,13 @@ const consultaBorrador: Consulta = {
   creadoEn: new Date('2026-06-01T09:00:00.000Z'),
   motivo: 'Control',
   prioridad: 'rutina',
+  soap: {
+    subjetivo: 'Tos',
+    objetivo: 'Normal',
+    analisis: 'Rinitis',
+    plan: 'Reposo',
+    generadoPorIA: true,
+  },
 };
 
 const paciente: Paciente = {
@@ -76,6 +83,33 @@ describe('ConsultaActions (RBAC eliminar borrador)', () => {
   it('asistente NO ve eliminar consulta borrador', () => {
     renderActions('asistente');
     expect(screen.queryByRole('button', { name: /eliminar/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /guardar cambios/i })).toBeInTheDocument();
+  });
+});
+
+describe('ConsultaActions (RBAC aprobar borrador)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('vet ve botón aprobar cuando hay SOAP', () => {
+    renderActions('vet');
+    expect(screen.getByRole('button', { name: /aprobar consulta/i })).toBeInTheDocument();
+  });
+
+  it('admin ve botón aprobar cuando hay SOAP', () => {
+    renderActions('admin');
+    expect(screen.getByRole('button', { name: /aprobar consulta/i })).toBeInTheDocument();
+  });
+
+  it('superadmin ve botón aprobar cuando hay SOAP', () => {
+    renderActions('superadmin');
+    expect(screen.getByRole('button', { name: /aprobar consulta/i })).toBeInTheDocument();
+  });
+
+  it('asistente NO ve aprobar consulta borrador', () => {
+    renderActions('asistente');
+    expect(screen.queryByRole('button', { name: /aprobar consulta/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /guardar cambios/i })).toBeInTheDocument();
   });
 });

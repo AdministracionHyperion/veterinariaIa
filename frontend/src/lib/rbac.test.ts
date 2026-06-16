@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { puedeVerModulo, nivelAcceso, rolLabel, puedeEliminar, MENSAJE_SIN_PERMISO_ELIMINAR } from './rbac';
+import { puedeVerModulo, nivelAcceso, rolLabel, puedeEliminar, puedeAprobar, MENSAJE_SIN_PERMISO_ELIMINAR, MENSAJE_SIN_PERMISO_APROBAR } from './rbac';
 
 describe('rbac (matriz de modulos por rol)', () => {
   it('vet NO ve entidades/veterinarios/planes/configuracion (restringido)', () => {
@@ -56,5 +56,14 @@ describe('rbac (matriz de modulos por rol)', () => {
     expect(puedeEliminar('asistente')).toBe(false);
     expect(puedeEliminar(null)).toBe(false);
     expect(MENSAJE_SIN_PERMISO_ELIMINAR).toBe('Tu rol no permite eliminar registros.');
+  });
+
+  it('puedeAprobar: admin/vet/superadmin sí; asistente y sin rol no', () => {
+    expect(puedeAprobar('admin')).toBe(true);
+    expect(puedeAprobar('vet')).toBe(true);
+    expect(puedeAprobar('superadmin')).toBe(true);
+    expect(puedeAprobar('asistente')).toBe(false);
+    expect(puedeAprobar(null)).toBe(false);
+    expect(MENSAJE_SIN_PERMISO_APROBAR).toContain('aprobar historias');
   });
 });
