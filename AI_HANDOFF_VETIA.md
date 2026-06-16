@@ -118,7 +118,7 @@ Comando usado:
 | Artifact Registry | `vethosia-api` (Docker, `us-central1`) |
 | Imagen | `us-central1-docker.pkg.dev/vethosia-production/vethosia-api/vetia-api:latest` |
 | Secret Manager | `GEMINI_API_KEY`, `IA_WORKER_SECRET`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` — v1/v2 enabled |
-| Cloud Run | **`vetia-api`** @ `us-central1` — rev **`vetia-api-00005-fc2`** |
+| Cloud Run | **`vetia-api`** @ `us-central1` — rev **`vetia-api-00006-qdq`** (agenda vinculada) |
 | URL temporal | `https://vetia-api-306398232425.us-central1.run.app` |
 | Service account | `vetia-api-sa@vethosia-production.iam.gserviceaccount.com` |
 | IAM SA | `datastore.user`, `firebaseauth.admin`, `storage.objectAdmin`, `cloudtasks.enqueuer`, `secretmanager.secretAccessor`; **`serviceAccountTokenCreator` sobre sí misma** (signed URLs Storage) |
@@ -132,6 +132,7 @@ Comando usado:
 
 - **Desplegado 2026-06-16** → `https://vethosia-production.web.app` / `https://vethosia-production.firebaseapp.com`
 - **Fix PDF 2026-06-16:** descarga vía `GET /pdf/download` (no `fetch` a signed URL GCS; evita CORS bucket)
+- **Agenda vinculada 2026-06-16:** deploy API `vetia-api-00006-qdq` + hosting (commit `63630bb`)
 - `VITE_API_BASE_URL` temporal: `https://vetia-api-306398232425.us-central1.run.app`
 - Flags: `VITE_USE_API_CRUD/HC/IA/DOCS=true`, emuladores off
 - `firebase.json` → `hosting.public`: `frontend/dist` (gitignored; build local con `VITE_*`, no commitear env).

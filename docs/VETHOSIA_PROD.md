@@ -70,7 +70,7 @@ firebase deploy --only firestore:rules,firestore:indexes,storage --project vetho
 - [x] Habilitar APIs: Cloud Run, Artifact Registry, Cloud Build, Secret Manager, Cloud Tasks, IAM Credentials (**2026-06-16**).
 - [x] Artifact Registry repo **`vethosia-api`** (Docker, `us-central1`).
 - [x] Build imagen → `us-central1-docker.pkg.dev/vethosia-production/vethosia-api/vetia-api:latest` (**2026-06-16**).
-- [x] Deploy servicio Cloud Run **`vetia-api`**, región `us-central1`, rev `vetia-api-00004-9jx`.
+- [x] Deploy servicio Cloud Run **`vetia-api`**, región `us-central1`, rev **`vetia-api-00006-qdq`** (**2026-06-16**, agenda vinculada).
 - [x] Service account **`vetia-api-sa`**: Firestore, Firebase Auth, Storage, Cloud Tasks Enqueuer, Secret Accessor.
 - [x] IAM signed URL (**2026-06-16**): `vetia-api-sa` → `roles/iam.serviceAccountTokenCreator` sobre sí misma (`signBlob` para PDF).
 - [x] Invocación HTTP pública vía **`--no-invoker-iam-check`** (**2026-06-16**) — org policy bloquea `allUsers`; auth en app (Firebase Bearer).
@@ -115,7 +115,7 @@ gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-pr
 ### 7. Frontend Hosting
 
 - [x] Build con variables `VITE_*` de prod (**2026-06-16**, env en shell; no commitear `.env*`).
-- [x] `firebase deploy --only hosting --project vethosia-production`
+- [x] `firebase deploy --only hosting --project vethosia-production` (**2026-06-16**, agenda + PDF proxy)
 - [x] Fix descarga PDF (**2026-06-16**): frontend usa `POST /pdf` + `GET /pdf/download` (proxy API); no `fetch` cross-origin a GCS (bucket sin CORS).
 - [ ] Custom domains: `vethosia.com`, `www.vethosia.com` (DNS según consola Firebase).
 
@@ -130,7 +130,7 @@ gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-pr
 - [x] Bootstrap org/admin (**2026-06-16**)
 - [x] Login app + `GET /v1/me` con Bearer (**2026-06-16** bootstrap)
 - [x] Flujo clínico / IA + PDF (**2026-06-16**; IAM signBlob + proxy download)
-- [ ] Agenda vinculada a consulta (**código listo**; requiere redeploy API + hosting)
+- [x] Agenda vinculada a consulta (**2026-06-16**; API `vetia-api-00006-qdq` + hosting commit `63630bb`; smoke manual pendiente)
 - [ ] WhatsApp / email con PDF en prod
 
 ```bash
