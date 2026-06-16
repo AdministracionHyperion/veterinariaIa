@@ -5,7 +5,7 @@
  *
  * Uso (PowerShell):
  *   $env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"
- *   $env:GCLOUD_PROJECT="vetia-dd652"
+ *   $env:GCLOUD_PROJECT="vethosia-prod"
  *   npm run seed:emulator
  *
  * SEGURIDAD: se niega a correr si NO detecta el emulador, para no ensuciar prod por error.
@@ -17,7 +17,7 @@ function init(): admin.app.App {
     throw new Error('Sin FIRESTORE_EMULATOR_HOST: este seed SOLO corre contra el emulador.');
   }
   if (admin.apps.length && admin.apps[0]) return admin.apps[0];
-  return admin.initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'vetia-dd652' });
+  return admin.initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'vethosia-prod' });
 }
 
 async function main(): Promise<void> {

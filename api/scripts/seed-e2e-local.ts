@@ -23,7 +23,7 @@ function init(): admin.app.App {
     throw new Error('Sin FIREBASE_AUTH_EMULATOR_HOST: este seed SOLO corre contra el emulador.');
   }
   if (admin.apps.length && admin.apps[0]) return admin.apps[0];
-  return admin.initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'vetia-dd652' });
+  return admin.initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'vethosia-prod' });
 }
 
 async function main(): Promise<void> {

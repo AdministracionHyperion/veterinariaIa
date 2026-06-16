@@ -24,7 +24,7 @@ async function signIn(): Promise<{ idToken: string; uid: string }> {
 
 function initAdmin(): admin.app.App {
   if (admin.apps.length && admin.apps[0]) return admin.apps[0];
-  return admin.initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'vetia-dd652' });
+  return admin.initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'vethosia-prod' });
 }
 
 async function main(): Promise<void> {

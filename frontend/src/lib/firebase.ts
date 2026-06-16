@@ -36,9 +36,9 @@ export const isFirebaseConfigured = useFirebaseEmulators || missingFirebaseConfi
 
 const firebaseConfig = {
   apiKey: rawFirebaseConfig.apiKey || 'vetia-local-missing-api-key',
-  authDomain: rawFirebaseConfig.authDomain || 'vetia-dd652.firebaseapp.com',
-  projectId: rawFirebaseConfig.projectId || 'vetia-dd652',
-  storageBucket: rawFirebaseConfig.storageBucket || 'vetia-dd652.appspot.com',
+  authDomain: rawFirebaseConfig.authDomain || 'vethosia-prod.firebaseapp.com',
+  projectId: rawFirebaseConfig.projectId || 'vethosia-prod',
+  storageBucket: rawFirebaseConfig.storageBucket || 'vethosia-prod.appspot.com',
   messagingSenderId: rawFirebaseConfig.messagingSenderId || '000000000000',
   appId: rawFirebaseConfig.appId || '1:000000000000:web:0000000000000000000000',
 };

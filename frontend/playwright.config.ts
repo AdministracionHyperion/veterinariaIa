@@ -15,10 +15,10 @@ const e2eWebEnv: Record<string, string> = {
   VITE_USE_API_DOCS: 'true',
   VITE_USE_API_CRUD: 'true',
   VITE_FIREBASE_API_KEY: process.env.VITE_FIREBASE_API_KEY ?? 'fake-api-key',
-  VITE_FIREBASE_AUTH_DOMAIN: process.env.VITE_FIREBASE_AUTH_DOMAIN ?? 'vetia-dd652.firebaseapp.com',
-  VITE_FIREBASE_PROJECT_ID: process.env.VITE_FIREBASE_PROJECT_ID ?? 'vetia-dd652',
+  VITE_FIREBASE_AUTH_DOMAIN: process.env.VITE_FIREBASE_AUTH_DOMAIN ?? 'vethosia-prod.firebaseapp.com',
+  VITE_FIREBASE_PROJECT_ID: process.env.VITE_FIREBASE_PROJECT_ID ?? 'vethosia-prod',
   VITE_FIREBASE_STORAGE_BUCKET:
-    process.env.VITE_FIREBASE_STORAGE_BUCKET ?? 'vetia-dd652.appspot.com',
+    process.env.VITE_FIREBASE_STORAGE_BUCKET ?? 'vethosia-prod.appspot.com',
   VITE_FIREBASE_MESSAGING_SENDER_ID: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? '000000000000',
   VITE_FIREBASE_APP_ID:
     process.env.VITE_FIREBASE_APP_ID ?? '1:000000000000:web:0000000000000000000000',

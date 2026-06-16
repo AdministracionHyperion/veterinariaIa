@@ -1,0 +1,220 @@
+# Vethosia — proyecto de producción (desde cero)
+
+Proyecto Firebase/GCP **nuevo** para producción. El ID histórico `vetia-dd652` queda **obsoleto**
+(no se usa en deploy ni en nuevos entornos).
+
+## ID de proyecto recomendado
+
+| Prioridad | Project ID | Notas |
+|-----------|------------|--------|
+| 1 | **`vethosia-prod`** | Preferido. Debe estar libre al crear en GCP Console. |
+| 2 | `vethosia-app-prod` | Si `vethosia-prod` está tomado. |
+| 3 | `vethosia-prod-2026` | Alternativa con año. |
+| 4 | `vethosia-clinic-prod` | Alternativa descriptiva. |
+
+Tras crear el proyecto, actualizar `.firebaserc` si el ID final difiere del default del repo.
+
+## Local vs producción
+
+| Aspecto | Local / CI (emuladores) | Producción |
+|---------|-------------------------|------------|
+| Proyecto Firebase | Mismo ID (`vethosia-prod`) solo como **label** del emulador | Proyecto GCP real creado en consola |
+| Credenciales cloud | **No** — `FIRESTORE_EMULATOR_HOST` etc. activos | ADC / service account Cloud Run |
+| Datos | Emulador efímero o seed local | Firestore/Storage cloud |
+| API keys IA/email | `IA_MOCK=true`, `EMAIL_MOCK=true` | Proveedores reales, mocks **prohibidos** |
+| Cola IA | `QUEUE_DRIVER=inmemory` | `QUEUE_DRIVER=cloudtasks` |
+
+Los emuladores **no requieren** que el proyecto exista en la nube; el ID solo debe ser
+consistente en `.firebaserc`, CI y `GCLOUD_PROJECT` local.
+
+---
+
+## Checklist: crear cloud desde cero
+
+Ejecutar en orden (una persona con permisos Owner en GCP). **No commitear secrets.**
+
+### 1. Proyecto y billing
+
+- [ ] Crear proyecto GCP con ID elegido (p. ej. `vethosia-prod`).
+- [ ] Vincular **billing account**.
+- [ ] Anotar **Project number** (necesario para IAM).
+
+### 2. Firebase
+
+- [ ] [Firebase Console](https://console.firebase.google.com) → Add project → mismo ID GCP.
+- [ ] Registrar **Web App** → copiar config (`apiKey`, `appId`, `messagingSenderId`).
+- [ ] **Authentication** → habilitar Email/Password y Google (según producto).
+- [ ] **Authentication → Settings → Authorized domains** → `vethosia.com`, `www.vethosia.com`, localhost.
+- [ ] **Firestore** → crear base (modo production), región `us-central1` (o la elegida).
+- [ ] **Storage** → habilitar; anotar bucket default (`vethosia-prod.appspot.com` o `.firebasestorage.app`).
+- [ ] **Hosting** → se activa al primer deploy desde CLI.
+
+### 3. Deploy reglas (sin datos de negocio aún)
+
+```bash
+firebase deploy --only firestore:rules,firestore:indexes,storage --project vethosia-prod
+```
+
+### 4. Cloud Run (API)
+
+- [ ] Habilitar APIs: Cloud Run, Artifact Registry, Cloud Build.
+- [ ] Build imagen (`api/Dockerfile`) y deploy servicio (p. ej. `vethosia-api`, región `us-central1`).
+- [ ] Service account de Run: roles Firestore, Storage, Cloud Tasks Enqueuer, Secret Accessor.
+- [ ] Domain mapping: `api.vethosia.com` (registros DNS desde consola).
+
+### 5. Cloud Tasks
+
+```bash
+gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-prod
+```
+
+(Nombre de cola alineado con `CLOUD_TASKS_QUEUE` en la API.)
+
+### 6. Secret Manager
+
+Crear secrets (solo nombres; valores fuera del repo):
+
+| Secret | Uso |
+|--------|-----|
+| `ANTHROPIC_API_KEY` | LLM SOAP |
+| `OPENAI_API_KEY` | STT |
+| `GEMINI_API_KEY` | Fallback / live tests |
+| `IA_WORKER_SECRET` | Header worker `/v1/ia/procesar` |
+| `EMAIL_PASS` | SMTP (o usar `SENDGRID_API_KEY`) |
+| `SENDGRID_API_KEY` | Email opcional |
+| `WOMPI_PRIVATE_KEY` | Pagos |
+| `WOMPI_EVENTS_SECRET` | Webhook Wompi |
+| `INVITE_SECRET` | Tokens de invitación (fuerte, no default dev) |
+
+Montar en Cloud Run con `--set-secrets`.
+
+### 7. Frontend Hosting
+
+- [ ] Build con variables `VITE_*` de prod (ver abajo).
+- [ ] `firebase deploy --only hosting --project vethosia-prod`
+- [ ] Custom domains: `vethosia.com`, `www.vethosia.com` (DNS según consola Firebase).
+
+### 8. Smoke tests
+
+```bash
+cd api && SMOKE_BASE_URL=https://api.vethosia.com npm run smoke
+```
+
+Login en `https://vethosia.com`, bootstrap org (sección siguiente).
+
+---
+
+## Variables de producción
+
+### API (Cloud Run — env)
+
+```env
+NODE_ENV=production
+API_PREFIX=v1
+PORT=8080
+CORS_ORIGIN=https://vethosia.com,https://www.vethosia.com
+
+FIREBASE_PROJECT_ID=vethosia-prod
+GCLOUD_PROJECT=vethosia-prod
+STORAGE_BUCKET=vethosia-prod.appspot.com
+
+IA_MOCK=false
+EMAIL_MOCK=false
+STT_PROVIDER=openai
+LLM_PROVIDER=anthropic
+QUEUE_DRIVER=cloudtasks
+CLOUD_TASKS_LOCATION=us-central1
+CLOUD_TASKS_QUEUE=vetia-ia
+IA_WORKER_URL=https://api.vethosia.com/v1/ia/procesar
+
+WOMPI_BASE_URL=https://sandbox.wompi.co/v1
+SESSION_INACTIVITY_HOURS=8
+EMAIL_FROM=<email-operaciones@dominio>
+```
+
+**No setear** `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`, `STORAGE_EMULATOR_HOST`.
+
+Secrets vía GSM → `--set-secrets` (ver tabla arriba).
+
+### Frontend (build-time `VITE_*`)
+
+```env
+VITE_FIREBASE_API_KEY=<desde Firebase Console Web App>
+VITE_FIREBASE_AUTH_DOMAIN=vethosia.com
+VITE_FIREBASE_PROJECT_ID=vethosia-prod
+VITE_FIREBASE_STORAGE_BUCKET=vethosia-prod.appspot.com
+VITE_FIREBASE_MESSAGING_SENDER_ID=<desde Console>
+VITE_FIREBASE_APP_ID=<desde Console>
+
+VITE_USE_FIREBASE_EMULATORS=false
+VITE_API_BASE_URL=https://api.vethosia.com
+VITE_USE_API_HC=true
+VITE_USE_API_IA=true
+VITE_USE_API_DOCS=true
+VITE_USE_API_CRUD=true
+VITE_WHATSAPP_COUNTRY_CODE=57
+```
+
+---
+
+## Bootstrap: primer admin / organización
+
+Tras Auth + API desplegada, el primer usuario debe tener una org con custom claims `{ orgId, rol: 'admin' }`.
+
+**Endpoint:** `POST /v1/organizaciones` (Bearer Firebase ID token).  
+Implementación: `TenantController.crear` → `TenantService.crearOrganizacion`.
+
+### Pasos (no ejecutar hasta prod lista)
+
+1. Crear usuario en Firebase Auth (email o Google).
+2. Obtener ID token (login en app o REST Auth).
+3. Llamar API:
+
+```bash
+# Reemplazar <ID_TOKEN> y <API_BASE> — NO commitear tokens reales.
+curl -sS -X POST "<API_BASE>/v1/organizaciones" \
+  -H "Authorization: Bearer <ID_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"nombre":"Clínica Vethosia","plan":"free","ciudad":"Bogotá"}'
+```
+
+Respuesta esperada: `{ "orgId": "..." }`.
+
+4. **Refrescar token** en el cliente (`getIdToken(true)`) para que los claims `{ orgId, rol }` lleguen al front y a las reglas Firestore.
+5. Verificar: `GET /v1/organizaciones/me` y `GET /v1/me`.
+
+### Whitelist de acceso (opcional)
+
+Doc Firestore `configuracion/acceso`:
+
+```json
+{ "emailsPermitidos": [] }
+```
+
+Lista vacía = acceso abierto. Lista con emails = fail-closed server-side en `GET /v1/me`.
+
+### Invitar más miembros
+
+`POST /v1/organizaciones/:orgId/miembros` (requiere rol `admin`).
+
+---
+
+## DNS (resumen)
+
+Valores exactos salen al agregar dominios en Firebase Hosting y Cloud Run.
+
+| Host | Destino |
+|------|---------|
+| `vethosia.com` | Firebase Hosting (A o CNAME según consola) |
+| `www.vethosia.com` | Firebase Hosting (CNAME típico) |
+| `api.vethosia.com` | Cloud Run domain mapping |
+| TXT | Verificación Firebase / Google SSL |
+
+SSL gestionado por Google; puede tardar 24–48 h tras DNS correcto.
+
+---
+
+## Migración desde `vetia-dd652`
+
+No aplica si prod es **base limpia**. Si hubiera datos legacy en el proyecto viejo, usar
+`api/scripts/migrate.ts` solo contra el proyecto origen (con backup), no incluido en este flujo.

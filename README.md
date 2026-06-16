@@ -44,11 +44,11 @@ Pre-requisitos: Node 20 y `firebase-tools` (`npm i -g firebase-tools`). PowerShe
 
 ```powershell
 # 1) Emuladores (terminal 1) - UI en http://localhost:4000
-firebase emulators:start --project vetia-dd652
+firebase emulators:start --project vethosia-prod
 
 # 2) API (terminal 2)
 cd api ; copy .env.example .env ; npm install
-$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"; $env:STORAGE_EMULATOR_HOST="http://127.0.0.1:9199"; $env:GCLOUD_PROJECT="vetia-dd652"
+$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"; $env:STORAGE_EMULATOR_HOST="http://127.0.0.1:9199"; $env:GCLOUD_PROJECT="vethosia-prod"
 npm run start:dev          # http://localhost:8080/v1/health
 
 # 3) Frontend (terminal 3)
@@ -92,4 +92,4 @@ observabilidad en [`docs/DEPLOY.md`](./docs/DEPLOY.md).
 
 - **Frontend:** React 19, Vite, TypeScript, axios, Vitest, Playwright.
 - **API:** NestJS, firebase-admin, pdfkit, Gemini, Cloud Tasks. Desplegable en Cloud Run.
-- **Infra:** Firebase (Auth, Firestore, Storage, Functions). Proyecto `vetia-dd652`.
+- **Infra:** Firebase (Auth, Firestore, Storage, Functions). Proyecto `vethosia-prod`.

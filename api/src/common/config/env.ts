@@ -65,8 +65,8 @@ export function loadAppConfig(): AppConfig {
   return {
     port: num(process.env.PORT, 8080),
     apiPrefix: process.env.API_PREFIX ?? 'v1',
-    projectId: process.env.GCLOUD_PROJECT ?? process.env.FIREBASE_PROJECT_ID ?? 'vetia-dd652',
-    storageBucket: process.env.STORAGE_BUCKET ?? 'vetia-dd652.appspot.com',
+    projectId: process.env.GCLOUD_PROJECT ?? process.env.FIREBASE_PROJECT_ID ?? 'vethosia-prod',
+    storageBucket: process.env.STORAGE_BUCKET ?? 'vethosia-prod.appspot.com',
     // si hay host de emulador de firestore, asumimos modo emulador.
     useEmulators: !!process.env.FIRESTORE_EMULATOR_HOST,
   };

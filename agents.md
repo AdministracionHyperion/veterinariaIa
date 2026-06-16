@@ -2,7 +2,7 @@
 
 VetIA es un SaaS de historias clínicas veterinarias (multi-tenant, PWA). Tres piezas: `frontend/`
 (React 19 + Vite, PWA), `api/` (NestJS 10, contrato `/v1`, Cloud Run) y `functions/` (Cloud
-Functions legacy). Sobre Firebase (Auth, Firestore, Storage), proyecto `vetia-dd652`.
+Functions legacy). Sobre Firebase (Auth, Firestore, Storage), proyecto `vethosia-prod`.
 
 ## Principios no negociables
 - El frontend SOLO habla con `/v1`. Sin claves de IA en el navegador. Sin lógica de tenant en el cliente.

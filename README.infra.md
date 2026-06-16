@@ -22,17 +22,17 @@ api/                     # API NestJS (ver api/README.md)
 
 ```powershell
 # requiere firebase-tools (npm i -g firebase-tools)
-firebase emulators:start --project vetia-dd652
+firebase emulators:start --project vethosia-prod
 # UI en http://localhost:4000
 ```
 
 Para probar reglas/migración con datos:
 
 ```powershell
-firebase emulators:start --only firestore,auth,storage --project vetia-dd652
+firebase emulators:start --only firestore,auth,storage --project vethosia-prod
 # en otra terminal:
 cd api
-$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:GCLOUD_PROJECT="vetia-dd652"
+$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:GCLOUD_PROJECT="vethosia-prod"
 npm run seed:emulator
 npm run migrate
 ```

@@ -1,56 +1,71 @@
-# Deploy y observabilidad (VetIA)
+# Deploy y observabilidad (Vethosia)
+
+> Proyecto prod: **`vethosia-prod`** (GCP/Firebase nuevo). Checklist completo, variables y bootstrap:
+> [VETHOSIA_PROD.md](./VETHOSIA_PROD.md). El ID `vetia-dd652` quedó obsoleto.
 
 ## Entornos
-Separados por proyecto/targets (PDF §10): `dev` (emuladores locales), `test` (CI con Firebase
-Emulator Suite) y `prod` (Cloud Run + Firebase del proyecto `vetia-dd652`). La selección de
-proveedores y secretos es por variable de entorno; nada hardcodeado.
+
+| Entorno | Infra | Proyecto |
+|---------|-------|----------|
+| `dev` | Emuladores locales | `vethosia-prod` (solo label; no toca nube) |
+| `test` | CI + Firebase Emulator Suite | `vethosia-prod` |
+| `prod` | Cloud Run + Firebase Hosting | `vethosia-prod` (GCP real) |
+
+La selección de proveedores y secretos es por variable de entorno; nada hardcodeado en código.
 
 ## API → Cloud Run
+
 ```bash
 cd api
-# build de imagen (multi-stage)
-gcloud builds submit --tag gcr.io/vetia-dd652/vetia-api
-# deploy (PORT lo inyecta Cloud Run; escuchamos 0.0.0.0)
-gcloud run deploy vetia-api \
-  --image gcr.io/vetia-dd652/vetia-api \
+gcloud builds submit --tag gcr.io/vethosia-prod/vethosia-api --project vethosia-prod
+gcloud run deploy vethosia-api \
+  --image gcr.io/vethosia-prod/vethosia-api \
   --region us-central1 \
+  --project vethosia-prod \
   --allow-unauthenticated \
-  --set-env-vars NODE_ENV=production,LLM_PROVIDER=anthropic,STT_PROVIDER=openai,QUEUE_DRIVER=cloudtasks,CORS_ORIGIN=https://<frontend-host> \
+  --set-env-vars NODE_ENV=production,LLM_PROVIDER=anthropic,STT_PROVIDER=openai,QUEUE_DRIVER=cloudtasks,CORS_ORIGIN=https://vethosia.com,https://www.vethosia.com,FIREBASE_PROJECT_ID=vethosia-prod,GCLOUD_PROJECT=vethosia-prod,STORAGE_BUCKET=vethosia-prod.appspot.com,IA_WORKER_URL=https://api.vethosia.com/v1/ia/procesar \
   --set-secrets ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,IA_WORKER_SECRET=IA_WORKER_SECRET:latest,WOMPI_EVENTS_SECRET=WOMPI_EVENTS_SECRET:latest,WOMPI_PRIVATE_KEY=WOMPI_PRIVATE_KEY:latest
 ```
+
 - Secretos en **Secret Manager** (nunca `.env` plano en prod).
 - `CORS_ORIGIN` cerrado por defecto: si no se setea en prod, no se abre CORS a nadie.
 
 ## Cola IA (Cloud Tasks)
+
 ```bash
-gcloud tasks queues create vetia-ia --location us-central1
-# IA_WORKER_URL = https://<run-url>/v1/ia/procesar
-# Autenticación del worker: IA_WORKER_SECRET (header x-worker-secret) y/o OIDC (CLOUD_TASKS_INVOKER_SA).
+gcloud tasks queues create vetia-ia --location us-central1 --project vethosia-prod
 ```
+
 El `WorkerGuard` es **fail-closed**: en prod sin `IA_WORKER_SECRET` ni OIDC, rechaza (401).
 
 ## Frontend → Firebase Hosting
+
+Build con `VITE_*` de prod (ver [VETHOSIA_PROD.md](./VETHOSIA_PROD.md)), luego:
+
 ```bash
 cd frontend && npm run build
-firebase deploy --only hosting --project vetia-dd652
+firebase deploy --only hosting --project vethosia-prod
 ```
-PWA: `vite-plugin-pwa` genera `sw.js` + `manifest.webmanifest` en el build (instalable, offline shell).
 
 ## Reglas e índices
+
 ```bash
-firebase deploy --only firestore:rules,firestore:indexes,storage --project vetia-dd652
+firebase deploy --only firestore:rules,firestore:indexes,storage --project vethosia-prod
 ```
 
 ## Smoke test post-deploy
+
 ```bash
-cd api && SMOKE_BASE_URL=https://<run-url> npm run smoke   # GET /v1/health == 200
+cd api && SMOKE_BASE_URL=https://api.vethosia.com npm run smoke
 ```
 
 ## Observabilidad
+
 - Logs estructurados de NestJS (`Logger`) → Cloud Logging.
 - Health: `GET /v1/health` (liveness, `@Public`).
-- Métricas de negocio: `GET /v1/metricas` (por rol). Auditoría: `GET /v1/auditoria` (retención ≥ 12m).
+- Métricas: `GET /v1/metricas`. Auditoría: `GET /v1/auditoria`.
 
 ## Backups
+
 - Firestore: exportaciones programadas (`gcloud firestore export gs://<bucket>-backups`) vía Cloud Scheduler.
 - Recuperación: `gcloud firestore import gs://<bucket>-backups/<timestamp>`.

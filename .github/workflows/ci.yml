@@ -53,12 +53,12 @@ jobs:
       - name: Tests de reglas e integracion contra emulador
         run: |
           firebase emulators:exec \
-            --project vetia-dd652 \
+            --project vethosia-prod \
             --only firestore,storage,auth \
             "npm run test:rules && npm run test:integration"
         env:
           # emulators:exec ya setea los *_EMULATOR_HOST, pero lo dejamos explicito por claridad.
-          GCLOUD_PROJECT: vetia-dd652
+          GCLOUD_PROJECT: vethosia-prod
 
   functions:
     name: Cloud Functions

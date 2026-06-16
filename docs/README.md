@@ -23,6 +23,8 @@ Si sos dev nuevo, leé en este orden:
 | [DATA-MODEL.md](./DATA-MODEL.md) | Firestore, multi-tenant, reglas, índices |
 | [API.md](./API.md) | Endpoints `/v1`, feature flags, enrutado |
 | [RUNBOOK.md](./RUNBOOK.md) | Operación: local, migración, deploy, troubleshooting |
+| [DEPLOY.md](./DEPLOY.md) | Cloud Run, Hosting, smoke tests |
+| [VETHOSIA_PROD.md](./VETHOSIA_PROD.md) | Proyecto prod `vethosia-prod` desde cero (checklist, env, bootstrap) |
 | [TESTING.md](./TESTING.md) | Pruebas (unit, reglas, integración, e2e, k6) + comentarios |
 | [ADR/ADR-0001](./ADR/ADR-0001-strangler-fig-firebase-nestjs.md) | Strangler Fig + NestJS |
 | [ADR/ADR-0002](./ADR/ADR-0002-hc-particionado-por-clinica.md) | HC por clínica (no shard) |

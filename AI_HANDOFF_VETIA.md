@@ -57,7 +57,7 @@ Con `VITE_USE_API_CRUD=true`, perfil veterinario y contexto auth vía `GET/PATCH
 
 ## Integration consultas (emuladores)
 
-Requisito: `firebase emulators:start --only firestore,auth,storage --project vetia-dd652`
+Requisito: `firebase emulators:start --only firestore,auth,storage --project vethosia-prod`
 
 PowerShell desde `api/`:
 
@@ -65,7 +65,7 @@ PowerShell desde `api/`:
 $env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"
 $env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"
 $env:STORAGE_EMULATOR_HOST="http://127.0.0.1:9199"
-$env:GCLOUD_PROJECT="vetia-dd652"
+$env:GCLOUD_PROJECT="vethosia-prod"
 npm run test:integration -- consultas.integration
 npm run test:integration -- me.integration
 npm run test:integration -- brigadas.integration
@@ -94,17 +94,17 @@ Cubre POST/PATCH/DELETE/aprobar incl. DELETE tenant OK, cross-tenant 403, 404, a
 
 ## Firebase Hosting (frontend prod)
 
-- `firebase.json` → `hosting.public`: `frontend/dist` (build Vite).
-- Rewrite SPA: `**` → `/index.html` (React Router).
+- `firebase.json` → `hosting.public`: `frontend/dist`.
+- Proyecto: **`vethosia-prod`** (`.firebaserc`). Guía completa: `docs/VETHOSIA_PROD.md`.
 - Dominio futuro: `vethosia.com` / `www.vethosia.com`; API: `https://api.vethosia.com`.
-- Build previo: `cd frontend && npm run build` (inyectar `VITE_*` prod en CI o entorno local, no commitear).
-- Deploy (cuando haya credenciales): `firebase deploy --only hosting --project vetia-dd652`.
+- Build previo: `cd frontend && npm run build` (inyectar `VITE_*` prod, no commitear).
+- Deploy: `firebase deploy --only hosting --project vethosia-prod`.
 - Preview local: `firebase emulators:start --only hosting` (sirve `frontend/dist` si existe).
 
 ## Siguiente paso
 
-Deploy API Cloud Run + secrets GSM; luego hosting con `VITE_*` prod. `lib/orgContext.ts` sin cablear.
+Crear proyecto GCP `vethosia-prod` en consola (checklist en `docs/VETHOSIA_PROD.md`). Deploy API + Hosting.
 
 ---
 
-_Última actualización: 2026-06-15 (Firebase Hosting en firebase.json)_
+_Última actualización: 2026-06-15 (proyecto prod vethosia-prod; vetia-dd652 obsoleto)_

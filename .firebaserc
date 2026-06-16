@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "vetia-dd652"
+    "default": "vethosia-prod",
+    "prod": "vethosia-prod"
   }
 }
