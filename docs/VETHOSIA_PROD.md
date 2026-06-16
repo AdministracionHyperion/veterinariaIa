@@ -121,11 +121,15 @@ gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-pr
 
 ### 8. Smoke tests
 
-```bash
-cd api && SMOKE_BASE_URL=https://api.vethosia.com npm run smoke
-```
+- [x] API health público (`GET /v1/health`)
+- [x] Frontend Hosting carga (`vethosia-production.web.app`)
+- [x] Bootstrap org/admin (**2026-06-16**)
+- [ ] Login app + `GET /v1/me` con Bearer
+- [ ] Flujo clínico / IA
 
-Login en `https://vethosia.com`, bootstrap org (sección siguiente).
+```bash
+cd api && SMOKE_BASE_URL=https://vetia-api-306398232425.us-central1.run.app npm run smoke
+```
 
 ---
 
@@ -197,26 +201,38 @@ Tras verificar dominio custom, `VITE_FIREBASE_AUTH_DOMAIN` puede pasar a `vethos
 
 ## Bootstrap: primer admin / organización
 
+**Estado: completado 2026-06-16**
+
+| Campo | Valor |
+|-------|--------|
+| Usuario | `gerencia@nextvoiceia.com` |
+| Org ID | `GT1BZbIdWWS7fANv3EUW` |
+| Nombre | Vethosia |
+| Plan | `free` |
+| Ciudad | Colombia |
+| Rol | `admin` |
+
 Tras Auth + API desplegada, el primer usuario debe tener una org con custom claims `{ orgId, rol: 'admin' }`.
 
-**Endpoint:** `POST /v1/organizaciones` (Bearer Firebase ID token).  
+**Endpoint canónico:** `POST /v1/organizaciones` (Bearer Firebase ID token).  
 Implementación: `TenantController.crear` → `TenantService.crearOrganizacion`.
 
-### Pasos (no ejecutar hasta prod lista)
+DTO (`CrearOrgDto`): `nombre` (requerido, min 2), `plan?` (`free`|`pro`|`enterprise`, default `free`), `ciudad?`.  
+Respuesta: `{ "orgId": "..." }`. Sin rol en body: el caller queda `admin`. Rechaza 409 si ya pertenece a una org.
 
-1. Crear usuario en Firebase Auth (email o Google).
-2. Obtener ID token (login en app o REST Auth).
-3. Llamar API:
+### Bootstrap ejecutado
+
+Se aplicó la misma lógica que el endpoint (org + miembro + custom claims) vía **Admin SDK** porque la org policy GCP bloquea `signBlob`/custom token local y el ID token por password no estaba disponible en la sesión automatizada.
+
+Para bootstrap HTTP manual (futuros entornos):
 
 ```bash
-# Reemplazar <ID_TOKEN> y <API_BASE> — NO commitear tokens reales.
+# signInWithPassword → ID token → NO commitear tokens
 curl -sS -X POST "<API_BASE>/v1/organizaciones" \
   -H "Authorization: Bearer <ID_TOKEN>" \
   -H "Content-Type: application/json" \
-  -d '{"nombre":"Clínica Vethosia","plan":"free","ciudad":"Bogotá"}'
+  -d '{"nombre":"Vethosia","plan":"free","ciudad":"Colombia"}'
 ```
-
-Respuesta esperada: `{ "orgId": "..." }`.
 
 4. **Refrescar token** en el cliente (`getIdToken(true)`) para que los claims `{ orgId, rol }` lleguen al front y a las reglas Firestore.
 5. Verificar: `GET /v1/organizaciones/me` y `GET /v1/me`.

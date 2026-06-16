@@ -138,10 +138,21 @@ Comando usado:
 - Deploy: `firebase deploy --only hosting --project vethosia-production`.
 - Preview local: `firebase emulators:start --only hosting` (sirve `frontend/dist` si existe).
 
+## Bootstrap prod (2026-06-16)
+
+| Campo | Valor |
+|-------|--------|
+| Usuario Auth | `gerencia@nextvoiceia.com` (`h2TTdGOV7BerMrhLQz2EoSuek303`) |
+| Org | `GT1BZbIdWWS7fANv3EUW` — **Vethosia** (plan `free`, ciudad Colombia) |
+| Rol | `admin` (custom claims + `miembros/{uid}`) |
+| Método | Admin SDK (equivalente a `TenantService.crearOrganizacion`); POST HTTP requiere ID token (password o custom token bloqueado por org policy en local) |
+| Tras login | Forzar `getIdToken(true)` para claims `{ orgId, rol }` |
+| GET `/v1/me` esperado | `orgId=GT1BZbIdWWS7fANv3EUW`, `rol=admin`, `organizacionNombre=Vethosia` |
+
 ## Siguiente paso
 
-Frontend en Hosting apuntando a API Cloud Run temporal. Pendiente: **bootstrap org/admin** → smoke login + flujo clínico → dominios custom (`vethosia.com`, `api.vethosia.com`).
+Bootstrap org listo. Pendiente: **login en** `https://vethosia-production.web.app` (refresh token) → smoke clínico mínimo → dominios custom.
 
 ---
 
-_Última actualización: 2026-06-16 (frontend Hosting desplegado, API Run temporal)_
+_Última actualización: 2026-06-16 (bootstrap org prod, admin gerencia@nextvoiceia.com)_
