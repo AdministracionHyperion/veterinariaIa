@@ -108,17 +108,24 @@ Cubre POST/PATCH/DELETE/aprobar incl. DELETE tenant OK, cross-tenant 403, 404, a
 Comando usado:
 `firebase deploy --only firestore:rules,firestore:indexes,storage --project vethosia-production`
 
-## Infra GCP API (sin deploy Cloud Run aún)
+## Infra GCP API (Cloud Run desplegado 2026-06-16)
 
 | Recurso | Estado |
 |---------|--------|
 | gcloud project | `vethosia-production` |
 | APIs | Run, Cloud Build, Artifact Registry, Secret Manager, Cloud Tasks, IAM Credentials |
 | Cloud Tasks | `vetia-ia` @ `us-central1` (RUNNING) |
-| Artifact Registry | `vethosia-api` (Docker, `us-central1`, 0 imágenes) |
-| Imagen futura | `us-central1-docker.pkg.dev/vethosia-production/vethosia-api/vetia-api` |
-| Secret Manager | 9 contenedores creados, **0 versiones** (valores pendientes) |
-| Cloud Run | **no desplegado** |
+| Artifact Registry | `vethosia-api` (Docker, `us-central1`) |
+| Imagen | `us-central1-docker.pkg.dev/vethosia-production/vethosia-api/vetia-api:latest` |
+| Secret Manager | `GEMINI_API_KEY` v1 enabled; `IA_WORKER_SECRET` v2 enabled (v1 disabled) |
+| Cloud Run | **`vetia-api`** @ `us-central1` — rev `vetia-api-00004-9jx` |
+| URL temporal | `https://vetia-api-306398232425.us-central1.run.app` |
+| Service account | `vetia-api-sa@vethosia-production.iam.gserviceaccount.com` |
+| IAM SA | `datastore.user`, `firebaseauth.admin`, `storage.objectAdmin`, `cloudtasks.enqueuer`, `secretmanager.secretAccessor` |
+| IAM Run | `vetia-api-sa` → `run.invoker` (Cloud Tasks OIDC); **`allUsers` bloqueado por org policy** |
+| Perfil IA prod | `STT_PROVIDER=gemini`, `LLM_PROVIDER=gemini`, `GEMINI_MODEL=gemini-2.5-flash` |
+| Worker URL | `https://vetia-api-306398232425.us-central1.run.app/v1/ia/procesar` (+ `CLOUD_TASKS_INVOKER_SA`) |
+| Health | `GET /v1/health` → `{ status: "ok" }` (requiere token IAM si org policy activa) |
 
 ## Firebase Hosting (frontend prod)
 
@@ -131,8 +138,8 @@ Comando usado:
 
 ## Siguiente paso
 
-Infra GCP base lista. **Cargar versiones de secrets** → build/push imagen API → deploy Cloud Run `vetia-api` → domain `api.vethosia.com` → Hosting frontend → bootstrap org.
+API en Cloud Run con health OK. Pendiente: **desbloquear invocación pública** (org policy `allUsers`) o proxy/IAP → domain `api.vethosia.com` → Hosting frontend con `VITE_API_BASE_URL` → bootstrap org → smoke IA real.
 
 ---
 
-_Última actualización: 2026-06-16 (infra GCP: APIs, queue, Artifact Registry, secrets vacíos)_
+_Última actualización: 2026-06-16 (Cloud Run `vetia-api` desplegado, Gemini-only, secrets GSM)_

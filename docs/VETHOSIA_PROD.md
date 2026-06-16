@@ -68,11 +68,15 @@ firebase deploy --only firestore:rules,firestore:indexes,storage --project vetho
 ### 4. Cloud Run (API)
 
 - [x] Habilitar APIs: Cloud Run, Artifact Registry, Cloud Build, Secret Manager, Cloud Tasks, IAM Credentials (**2026-06-16**).
-- [x] Artifact Registry repo **`vethosia-api`** (Docker, `us-central1`) — sin imagen aún.
-- [ ] Build imagen (`api/Dockerfile`) → `us-central1-docker.pkg.dev/vethosia-production/vethosia-api/vetia-api`.
-- [ ] Deploy servicio Cloud Run **`vetia-api`**, región `us-central1`.
-- [ ] Service account de Run: roles Firestore, Storage, Cloud Tasks Enqueuer, Secret Accessor.
+- [x] Artifact Registry repo **`vethosia-api`** (Docker, `us-central1`).
+- [x] Build imagen → `us-central1-docker.pkg.dev/vethosia-production/vethosia-api/vetia-api:latest` (**2026-06-16**).
+- [x] Deploy servicio Cloud Run **`vetia-api`**, región `us-central1`, rev `vetia-api-00004-9jx`.
+- [x] Service account **`vetia-api-sa`**: Firestore, Firebase Auth, Storage, Cloud Tasks Enqueuer, Secret Accessor.
+- [ ] Invocación pública (`allUsers` → `run.invoker`) — **bloqueada por org policy**; health OK con token IAM.
 - [ ] Domain mapping: `api.vethosia.com` (registros DNS desde consola).
+
+**URL temporal:** `https://vetia-api-306398232425.us-central1.run.app`  
+**Health:** `GET /v1/health` → `{ "status": "ok" }`
 
 ### 5. Cloud Tasks
 
@@ -86,21 +90,19 @@ gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-pr
 
 ### 6. Secret Manager
 
-**Estado: contenedores creados 2026-06-16** — **sin versiones/valores aún** (añadir con `gcloud secrets versions add`).
+**Estado: 2026-06-16** — secrets mínimos para API Gemini cargados y montados en Cloud Run.
 
 | Secret | Uso | Versión |
 |--------|-----|---------|
-| `ANTHROPIC_API_KEY` | LLM SOAP | pendiente |
-| `OPENAI_API_KEY` | STT | pendiente |
-| `GEMINI_API_KEY` | Fallback / live tests | pendiente |
-| `IA_WORKER_SECRET` | Header worker `/v1/ia/procesar` | pendiente |
-| `EMAIL_PASS` | SMTP (o usar `SENDGRID_API_KEY`) | pendiente |
+| `GEMINI_API_KEY` | STT + LLM (prod) | v1 **enabled** → montado en Run |
+| `IA_WORKER_SECRET` | Header worker `/v1/ia/procesar` | v2 **enabled** (v1 disabled) → montado en Run |
+| `ANTHROPIC_API_KEY` | LLM SOAP (no usado en deploy actual) | pendiente |
+| `OPENAI_API_KEY` | STT (no usado en deploy actual) | pendiente |
+| `EMAIL_PASS` | SMTP | pendiente |
 | `SENDGRID_API_KEY` | Email opcional | pendiente |
 | `WOMPI_PRIVATE_KEY` | Pagos | pendiente |
 | `WOMPI_EVENTS_SECRET` | Webhook Wompi | pendiente |
 | `INVITE_SECRET` | Tokens de invitación | pendiente |
-
-Montar en Cloud Run con `--set-secrets` **después** de cargar versiones.
 
 ### 7. Frontend Hosting
 
@@ -134,12 +136,15 @@ STORAGE_BUCKET=vethosia-production.firebasestorage.app
 
 IA_MOCK=false
 EMAIL_MOCK=false
-STT_PROVIDER=openai
-LLM_PROVIDER=anthropic
+STT_PROVIDER=gemini
+LLM_PROVIDER=gemini
+GEMINI_MODEL=gemini-2.5-flash
 QUEUE_DRIVER=cloudtasks
 CLOUD_TASKS_LOCATION=us-central1
 CLOUD_TASKS_QUEUE=vetia-ia
-IA_WORKER_URL=https://api.vethosia.com/v1/ia/procesar
+IA_WORKER_URL=https://vetia-api-306398232425.us-central1.run.app/v1/ia/procesar
+CLOUD_TASKS_INVOKER_SA=vetia-api-sa@vethosia-production.iam.gserviceaccount.com
+CORS_ORIGIN=https://vethosia.com,https://www.vethosia.com,https://vethosia-production.web.app,https://vethosia-production.firebaseapp.com
 
 WOMPI_BASE_URL=https://sandbox.wompi.co/v1
 SESSION_INACTIVITY_HOURS=8
@@ -148,7 +153,12 @@ EMAIL_FROM=<email-operaciones@dominio>
 
 **No setear** `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`, `STORAGE_EMULATOR_HOST`.
 
-Secrets vía GSM → `--set-secrets` (ver tabla arriba).
+Secrets montados en Cloud Run (GSM `:latest`):
+
+```text
+GEMINI_API_KEY=GEMINI_API_KEY:latest
+IA_WORKER_SECRET=IA_WORKER_SECRET:latest
+```
 
 ### Frontend (build-time `VITE_*`)
 
