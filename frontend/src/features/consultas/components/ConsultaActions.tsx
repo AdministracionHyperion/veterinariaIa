@@ -1,4 +1,6 @@
 import React from 'react';
+import { useMe } from '../../tenant/hooks';
+import { puedeEliminar } from '../../../lib/rbac';
 import { CheckCircle2, Trash2, Download, MessageCircle, Mail } from 'lucide-react';
 import type { Consulta, Paciente } from '../../../types';
 
@@ -34,9 +36,13 @@ const ConsultaActions: React.FC<Props> = ({
   onSendWhatsApp,
   onSendEmail,
   onDownloadPDF,
-}) => (
+}) => {
+  const { data: me } = useMe();
+  const puedeBorrar = puedeEliminar(me?.rol);
+
+  return (
   <div className="flex items-center gap-2.5 self-stretch sm:self-auto">
-    {consulta.estado === 'borrador' && (
+    {consulta.estado === 'borrador' && puedeBorrar && (
       <button
         onClick={onDelete}
         disabled={isDeleting}
@@ -99,6 +105,7 @@ const ConsultaActions: React.FC<Props> = ({
       </button>
     )}
   </div>
-);
+  );
+};
 
 export default ConsultaActions;

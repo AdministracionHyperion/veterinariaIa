@@ -34,7 +34,9 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R26 | Cada notificación se emite al destinatario correcto | E9 | `plataforma.service.spec.ts` | OK |
 | R27 | Cada acción crítica deja log de auditoría `{actor,orgId,recurso,timestamp}` | E10 | `plataforma.service.spec.ts` | OK |
 | R28 | Métricas respetan visibilidad por rol (global/entidad/individual) | E10 | `plataforma.service.spec.ts` | OK |
-| R29 | Visibilidad de módulos por rol (matriz §3.3) en navegación y guards | E11 | `frontend rbac.test.tsx` | OK |
+| R29 | Visibilidad de módulos por rol (matriz §3.3) en navegación y guards | E11 | `frontend rbac.test.ts` | OK |
+| R61 | UI: asistente no ve acciones de eliminar (vacunas, consulta borrador); admin/vet sí | E11 | `VacunasPanel.test.tsx` + `ConsultaActions.test.tsx` + `rbac.test.ts` | OK |
+| R62 | Firestore: DELETE vacunas/citas alineado con pacientes/consultas (admin/vet sí; asistente NO; cross-tenant NO) | E14 | `firestore.rules.spec.ts` | OK |
 | R30 | PWA instalable + offline shell + background sync de audio | E12 | `vite-plugin-pwa` build + SW | OK (parcial) |
 | R31 | Cero claves de IA en el bundle del cliente | E6/E14 | `frontend noClientAiKeys.test.ts` | OK |
 | R32 | IA bloqueada al 100% de consumo antes de generar | F2.1 | `consultas.service.spec.ts (prepararProcesamiento)` | OK |

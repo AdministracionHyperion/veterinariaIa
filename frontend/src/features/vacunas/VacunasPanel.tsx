@@ -10,6 +10,8 @@ import {
   toDateInput,
   type Vacuna,
 } from './api';
+import { useMe } from '../tenant/hooks';
+import { puedeEliminar } from '../../lib/rbac';
 import { Card, Button, Badge, Skeleton } from '../../components/ui/Primitives';
 
 const inputStyle: React.CSSProperties = {
@@ -20,6 +22,8 @@ const inputStyle: React.CSSProperties = {
 
 // Tabla de vacunas por paciente con estado por fecha (Al día / Próxima / Vencida) — PDF 04.C.
 const VacunasPanel: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
+  const { data: me } = useMe();
+  const puedeBorrar = puedeEliminar(me?.rol);
   const qc = useQueryClient();
   const [nombre, setNombre] = useState('');
   const [proximaDosis, setProximaDosis] = useState('');
@@ -204,15 +208,17 @@ const VacunasPanel: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
                   <Button variant="ghost" aria-label={`Editar ${v.nombre}`} onClick={() => iniciarEdicion(v)}>
                     Editar
                   </Button>
-                  <Button
-                    variant="ghost"
-                    aria-label={`Eliminar ${v.nombre}`}
-                    disabled={eliminar.isPending}
-                    onClick={() => confirmarEliminar(v)}
-                    style={{ color: 'var(--danger)' }}
-                  >
-                    {eliminar.isPending ? '…' : 'Eliminar'}
-                  </Button>
+                  {puedeBorrar && (
+                    <Button
+                      variant="ghost"
+                      aria-label={`Eliminar ${v.nombre}`}
+                      disabled={eliminar.isPending}
+                      onClick={() => confirmarEliminar(v)}
+                      style={{ color: 'var(--danger)' }}
+                    >
+                      {eliminar.isPending ? '…' : 'Eliminar'}
+                    </Button>
+                  )}
                 </div>
               </li>
             );

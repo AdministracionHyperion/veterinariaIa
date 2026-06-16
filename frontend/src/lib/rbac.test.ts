@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { puedeVerModulo, nivelAcceso, rolLabel } from './rbac';
+import { puedeVerModulo, nivelAcceso, rolLabel, puedeEliminar, MENSAJE_SIN_PERMISO_ELIMINAR } from './rbac';
 
 describe('rbac (matriz de modulos por rol)', () => {
   it('vet NO ve entidades/veterinarios/planes/configuracion (restringido)', () => {
@@ -47,5 +47,14 @@ describe('rbac (matriz de modulos por rol)', () => {
 
   it('asistente NO ve entidades', () => {
     expect(puedeVerModulo('entidades', 'asistente')).toBe(false);
+  });
+
+  it('puedeEliminar: admin/vet/superadmin sí; asistente y sin rol no', () => {
+    expect(puedeEliminar('admin')).toBe(true);
+    expect(puedeEliminar('vet')).toBe(true);
+    expect(puedeEliminar('superadmin')).toBe(true);
+    expect(puedeEliminar('asistente')).toBe(false);
+    expect(puedeEliminar(null)).toBe(false);
+    expect(MENSAJE_SIN_PERMISO_ELIMINAR).toBe('Tu rol no permite eliminar registros.');
   });
 });

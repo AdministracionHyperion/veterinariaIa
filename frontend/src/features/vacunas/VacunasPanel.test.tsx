@@ -3,6 +3,12 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+const mockUseMe = vi.fn();
+
+vi.mock('../tenant/hooks', () => ({
+  useMe: () => mockUseMe(),
+}));
+
 vi.mock('./api', () => ({
   listarVacunasPaciente: vi.fn(),
   crearVacuna: vi.fn(),
@@ -40,6 +46,7 @@ function renderPanel(pacienteId = 'p1') {
 describe('VacunasPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseMe.mockReturnValue({ data: { rol: 'vet' } });
     vacunasMock.listarVacunasPaciente.mockResolvedValue([
       {
         id: 'v1',
@@ -86,7 +93,7 @@ describe('VacunasPanel', () => {
     });
   });
 
-  it('elimina con confirmación', async () => {
+  it('vet elimina con confirmación', async () => {
     const user = userEvent.setup();
     renderPanel();
     await screen.findByText('Rabia');
@@ -95,5 +102,20 @@ describe('VacunasPanel', () => {
     await waitFor(() => {
       expect(vacunasMock.eliminarVacuna).toHaveBeenCalledWith('p1', 'v1');
     });
+  });
+
+  it('admin ve botón eliminar', async () => {
+    mockUseMe.mockReturnValue({ data: { rol: 'admin' } });
+    renderPanel();
+    await screen.findByText('Rabia');
+    expect(screen.getByRole('button', { name: /eliminar rabia/i })).toBeInTheDocument();
+  });
+
+  it('asistente NO ve botón eliminar', async () => {
+    mockUseMe.mockReturnValue({ data: { rol: 'asistente' } });
+    renderPanel();
+    await screen.findByText('Rabia');
+    expect(screen.queryByRole('button', { name: /eliminar rabia/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /editar rabia/i })).toBeInTheDocument();
   });
 });

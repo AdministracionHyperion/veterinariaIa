@@ -44,6 +44,14 @@ export function puedeVerModulo(modulo: Modulo, rol: Rol | null | undefined): boo
   return MATRIZ[modulo][rol] !== 'restringido';
 }
 
+export const MENSAJE_SIN_PERMISO_ELIMINAR = 'Tu rol no permite eliminar registros.';
+
+// admin, vet y superadmin pueden eliminar donde la API lo permite; asistente no.
+export function puedeEliminar(rol: Rol | null | undefined): boolean {
+  if (!rol) return false;
+  return rol !== 'asistente';
+}
+
 export function rolLabel(rol: Rol | null | undefined): string {
   switch (rol) {
     case 'superadmin':
