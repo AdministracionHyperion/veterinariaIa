@@ -15,6 +15,13 @@ export const setAuthErrorHandler = (fn: ((detail: AuthErrorDetail) => void) | nu
   onAuthError = fn;
 };
 
+// Tras login/logout o cambio de uid, el primer request debe forzar token fresco (claims).
+let pendingIdTokenRefresh = false;
+
+export const requestFreshIdToken = (): void => {
+  pendingIdTokenRefresh = true;
+};
+
 // Cliente HTTP unico contra la API nueva (Strangler Fig). Mientras los feature
 // flags esten apagados esto ni se usa, pero lo dejamos listo para enchufar.
 //
@@ -34,7 +41,9 @@ apiClient.interceptors.request.use(async (config) => {
   // en ese caso mandamos el request sin token y que la API responda 401.
   const currentUser = auth.currentUser;
   if (currentUser) {
-    const token = await currentUser.getIdToken();
+    const forceRefresh = pendingIdTokenRefresh;
+    if (forceRefresh) pendingIdTokenRefresh = false;
+    const token = await currentUser.getIdToken(forceRefresh);
     config.headers.set('Authorization', `Bearer ${token}`);
   }
   return config;

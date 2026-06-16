@@ -44,4 +44,14 @@ describe('apiClient (inyeccion de token)', () => {
   it('usa la baseURL configurada', () => {
     expect(apiClient.defaults.baseURL).toBeDefined();
   });
+
+  it('fuerza refresh del token cuando requestFreshIdToken fue marcado', async () => {
+    const getIdToken = vi.fn().mockResolvedValue('forced-token');
+    authState.currentUser = { getIdToken };
+    const { requestFreshIdToken } = await import('./apiClient');
+    requestFreshIdToken();
+    const adapter = makeAdapter();
+    await apiClient.get('/v1/health', { adapter });
+    expect(getIdToken).toHaveBeenCalledWith(true);
+  });
 });

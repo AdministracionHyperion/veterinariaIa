@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // Estado compartido controlable por cada test (hoisted para usarse en los vi.mock)
 const h = vi.hoisted(() => ({
@@ -43,6 +44,7 @@ vi.mock('firebase/auth', () => ({
     return () => {};
   },
   signInWithPopup: (...args: unknown[]) => h.signInMock(...args),
+  signInWithEmailAndPassword: (...args: unknown[]) => h.signInMock(...args),
   signOut: (...args: unknown[]) => h.signOutMock(...args),
 }));
 
@@ -71,11 +73,22 @@ import { getDoc, setDoc } from 'firebase/firestore';
 import { obtenerMe } from '../tenant/api';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
-const wrapper = ({ children }: { children: React.ReactNode }) => (
-  <AuthProvider>{children}</AuthProvider>
-);
+const fakeUser = {
+  uid: 'u1',
+  email: 'a@b.com',
+  displayName: 'Vet',
+  photoURL: null,
+  getIdToken: vi.fn().mockResolvedValue('fresh-token'),
+};
 
-const fakeUser = { uid: 'u1', email: 'a@b.com', displayName: 'Vet', photoURL: null };
+const makeWrapper = (qc: QueryClient) =>
+  function Wrapper({ children }: { children: React.ReactNode }) {
+    return (
+      <QueryClientProvider client={qc}>
+        <AuthProvider>{children}</AuthProvider>
+      </QueryClientProvider>
+    );
+  };
 
 describe('useAuth - verificacion de acceso (whitelist)', () => {
   beforeEach(() => {
@@ -90,7 +103,7 @@ describe('useAuth - verificacion de acceso (whitelist)', () => {
 
   it('PERMITE si el email esta en la whitelist', async () => {
     h.configAcceso = { exists: true, emails: ['a@b.com'], throws: false };
-    const { result } = renderHook(() => useAuth(), { wrapper });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(new QueryClient()) });
     await act(async () => {
       await h.authCallback?.(fakeUser);
     });
@@ -101,7 +114,7 @@ describe('useAuth - verificacion de acceso (whitelist)', () => {
 
   it('PERMITE si la whitelist esta vacia (sin configurar)', async () => {
     h.configAcceso = { exists: true, emails: [], throws: false };
-    const { result } = renderHook(() => useAuth(), { wrapper });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(new QueryClient()) });
     await act(async () => {
       await h.authCallback?.(fakeUser);
     });
@@ -110,7 +123,7 @@ describe('useAuth - verificacion de acceso (whitelist)', () => {
 
   it('DENIEGA si el email NO esta en la whitelist (fail-closed por exclusion)', async () => {
     h.configAcceso = { exists: true, emails: ['otro@b.com'], throws: false };
-    const { result } = renderHook(() => useAuth(), { wrapper });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(new QueryClient()) });
     await act(async () => {
       await h.authCallback?.(fakeUser);
     });
@@ -121,7 +134,7 @@ describe('useAuth - verificacion de acceso (whitelist)', () => {
 
   it('FAIL-CLOSED: si no se puede leer la whitelist, DENIEGA', async () => {
     h.configAcceso = { exists: true, emails: [], throws: true };
-    const { result } = renderHook(() => useAuth(), { wrapper });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(new QueryClient()) });
     await act(async () => {
       await h.authCallback?.(fakeUser);
     });
@@ -132,7 +145,7 @@ describe('useAuth - verificacion de acceso (whitelist)', () => {
 
   it('con useApiCRUD=true carga perfil vía /v1/me sin setDoc', async () => {
     h.useApiCRUD = true;
-    const { result } = renderHook(() => useAuth(), { wrapper });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(new QueryClient()) });
     await act(async () => {
       await h.authCallback?.(fakeUser);
     });
@@ -162,7 +175,7 @@ describe('useAuth - verificacion de acceso (whitelist)', () => {
         },
       ),
     );
-    const { result } = renderHook(() => useAuth(), { wrapper });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(new QueryClient()) });
     await act(async () => {
       await h.authCallback?.(fakeUser);
     });
@@ -188,7 +201,7 @@ describe('useAuth - verificacion de acceso (whitelist)', () => {
         },
       ),
     );
-    const { result } = renderHook(() => useAuth(), { wrapper });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(new QueryClient()) });
     await act(async () => {
       await h.authCallback?.(fakeUser);
     });
@@ -199,12 +212,31 @@ describe('useAuth - verificacion de acceso (whitelist)', () => {
 
   it('con useApiCRUD=false usa Firestore veterinarios/{uid}', async () => {
     h.useApiCRUD = false;
-    const { result } = renderHook(() => useAuth(), { wrapper });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(new QueryClient()) });
     await act(async () => {
       await h.authCallback?.(fakeUser);
     });
     expect(obtenerMe).not.toHaveBeenCalled();
     expect(getDoc).toHaveBeenCalled();
     expect(result.current.user?.nombre).toBe('Vet');
+  });
+
+  it('logout limpia cache de /v1/me', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(qc) });
+    await act(async () => {
+      await h.authCallback?.(fakeUser);
+    });
+    await act(async () => {
+      qc.setQueryData(['me', 'u1'], h.meProfile);
+    });
+    expect(qc.getQueryCache().findAll({ queryKey: ['me'] })).toHaveLength(1);
+
+    await act(async () => {
+      await result.current.logout();
+    });
+
+    expect(h.signOutMock).toHaveBeenCalled();
+    expect(qc.getQueryCache().findAll({ queryKey: ['me'] })).toHaveLength(0);
   });
 });

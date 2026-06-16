@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { User as FirebaseUser } from 'firebase/auth';
 import {
   signInWithPopup,
@@ -12,11 +13,12 @@ import {
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, googleProvider, db } from '../../lib/firebase';
 import { toDate } from '../../lib/mappers';
-import { setAuthErrorHandler } from '../../lib/apiClient';
+import { setAuthErrorHandler, requestFreshIdToken } from '../../lib/apiClient';
 import { isAxiosError } from 'axios';
 import { stripUndefinedFields } from '../../lib/firestoreData';
 import { getFeatureFlags } from '../../lib/featureFlags';
 import { obtenerMe } from '../tenant/api';
+import { meQueryKeyRoot } from '../tenant/queryKeys';
 import type { Veterinario } from '../../types';
 
 interface AuthContextType {
@@ -68,6 +70,8 @@ const apiErrorMessage = (error: unknown): string | null => {
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const queryClient = useQueryClient();
+  const previousUidRef = useRef<string | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [user, setUser] = useState<Veterinario | null>(null);
   const [loading, setLoading] = useState(true);
@@ -79,10 +83,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAccessDeniedMessage(null);
 
       if (!fUser) {
+        previousUidRef.current = null;
+        queryClient.removeQueries({ queryKey: meQueryKeyRoot });
         setFirebaseUser(null);
         setUser(null);
         setLoading(false);
         return;
+      }
+
+      const uidChanged = previousUidRef.current !== fUser.uid;
+      previousUidRef.current = fUser.uid;
+
+      if (uidChanged) {
+        requestFreshIdToken();
+        await fUser.getIdToken(true);
+        queryClient.removeQueries({ queryKey: meQueryKeyRoot });
       }
 
       setFirebaseUser(fUser);
@@ -188,7 +203,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [queryClient]);
 
   // Si la API responde 401 (sesion invalida/expirada), cerramos sesion para forzar
   // re-login. El 403 (sin permisos) no cierra sesion: es un problema de rol, no de identidad.
@@ -201,11 +216,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => setAuthErrorHandler(null);
   }, []);
 
+  const refreshMeAfterSignIn = async (fUser: FirebaseUser) => {
+    requestFreshIdToken();
+    await fUser.getIdToken(true);
+    await queryClient.invalidateQueries({ queryKey: meQueryKeyRoot });
+  };
+
   const loginWithGoogle = async () => {
     setLoading(true);
     setAccessDeniedMessage(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const cred = await signInWithPopup(auth, googleProvider);
+      await refreshMeAfterSignIn(cred.user);
     } catch (error) {
       console.error('Error logging in with Google:', error);
       setLoading(false);
@@ -218,7 +240,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoading(true);
     setAccessDeniedMessage(null);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      await refreshMeAfterSignIn(cred.user);
     } catch (error) {
       setLoading(false);
       throw error;
@@ -247,6 +270,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = async () => {
     setLoading(true);
     try {
+      queryClient.removeQueries({ queryKey: meQueryKeyRoot });
       await signOut(auth);
     } catch (error) {
       console.error('Error logging out:', error);
