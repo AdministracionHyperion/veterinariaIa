@@ -14,6 +14,7 @@ jest.mock('pdfkit', () => {
     moveDown: chain,
     rect: chain,
     roundedRect: chain,
+    circle: chain,
     fill: chain,
     stroke: chain,
     strokeColor: chain,
@@ -42,6 +43,7 @@ jest.mock('pdfkit', () => {
     moveDown = chain;
     rect = chain;
     roundedRect = chain;
+    circle = chain;
     fill = chain;
     stroke = chain;
     strokeColor = chain;

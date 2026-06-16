@@ -23,7 +23,7 @@ async function main() {
 
     const modelo = svc.construirModelo(
       {
-        numeroHC: 'HC-2024-0042',
+        numeroHC: 'HC000002',
         motivo: 'Vómito y anorexia de 48 horas',
         prioridad: 'urgente',
         fechaHora: new Date('2024-11-20T10:00:00.000Z'),
