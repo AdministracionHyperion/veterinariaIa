@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import * as admin from 'firebase-admin';
 
 // pdfkit arrastra fontkit (datos de fuentes) que jest no resuelve; lo mockeamos con un
 // PDFDocument minimo que emite 'end' con un buffer. Asi probamos la logica, no el render real.
@@ -199,6 +200,24 @@ describe('PdfService', () => {
     expect(modelo.propietario.nombre).toBe('No documentado');
     expect(modelo.soap.subjetivo).toBe('No documentado');
     expect(modelo.matricula).toBe('No documentado');
+  });
+
+  it('construirModelo formatea Timestamp Firestore sin perder binding toDate', () => {
+    const { svc } = build({ id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA' });
+    const ts = admin.firestore.Timestamp.fromDate(new Date('2024-06-15T14:30:00.000Z'));
+    const modelo = svc.construirModelo({ fechaHora: ts }, {}, {}, {});
+    expect(modelo.fechaConsulta).not.toBe('No documentado');
+    expect(modelo.fechaConsulta).toContain('2024');
+  });
+
+  it('construirModelo tolera fecha serializada {_seconds} y fechas ausentes', () => {
+    const { svc } = build({ id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA' });
+    const seconds = Math.floor(new Date('2023-01-10T08:00:00.000Z').getTime() / 1000);
+    const conSeconds = svc.construirModelo({ creadoEn: { _seconds: seconds, _nanoseconds: 0 } }, {}, {}, {});
+    expect(conSeconds.fechaConsulta).not.toBe('No documentado');
+
+    const sinFecha = svc.construirModelo({}, {}, {}, {});
+    expect(sinFecha.fechaConsulta).toBe('No documentado');
   });
 
   it('exporta aprobada en emulador: sube PDF y devuelve URL proxy /pdf/download', async () => {

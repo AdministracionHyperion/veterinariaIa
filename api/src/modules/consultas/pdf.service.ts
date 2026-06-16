@@ -795,14 +795,28 @@ class PdfLayout {
 }
 
 function toDate(value: unknown): Date | null {
-  if (value instanceof Date) return value;
+  if (value == null) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
   if (typeof value === 'string' || typeof value === 'number') {
     const d = new Date(value);
     return Number.isNaN(d.getTime()) ? null : d;
   }
-  if (value && typeof value === 'object' && 'toDate' in value) {
-    const fn = (value as { toDate?: () => Date }).toDate;
-    if (typeof fn === 'function') return fn();
+  if (typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    if ('toDate' in obj && typeof obj.toDate === 'function') {
+      try {
+        const d = (obj.toDate as () => Date).call(value);
+        if (d instanceof Date && !Number.isNaN(d.getTime())) return d;
+      } catch {
+        // Timestamp mal formado: intentar seconds/_seconds abajo.
+      }
+    }
+    const seconds = obj._seconds ?? obj.seconds;
+    if (typeof seconds === 'number') {
+      const nanos = (obj._nanoseconds ?? obj.nanoseconds ?? 0) as number;
+      const d = new Date(seconds * 1000 + nanos / 1e6);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
   }
   return null;
 }
