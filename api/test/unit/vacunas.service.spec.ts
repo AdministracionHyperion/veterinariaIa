@@ -4,6 +4,7 @@ import { VacunasRepository } from '../../src/modules/vacunas/vacunas.repository'
 import { calcularEstadoVacuna, VacunaDoc } from '../../src/modules/vacunas/vacuna.types';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
 import { PacientesService } from '../../src/modules/pacientes/pacientes.service';
+import { ActualizarVacunaDto } from '../../src/modules/vacunas/dto/vacuna.dto';
 
 const HOY = new Date('2026-06-14T12:00:00Z');
 
@@ -44,7 +45,15 @@ class FakeRepo {
   }
   async actualizar(id: string, data: Partial<VacunaDoc>): Promise<void> {
     const prev = this.store.get(id);
-    if (prev) this.store.set(id, { ...prev, ...data });
+    if (prev) {
+      for (const [k, v] of Object.entries(data)) {
+        if (v === undefined) throw new Error(`Firestore rechaza undefined en ${k}`);
+      }
+      if (Object.getPrototypeOf(data) !== Object.prototype) {
+        throw new Error('Firestore rechaza instancia de clase');
+      }
+      this.store.set(id, { ...prev, ...data });
+    }
   }
   async eliminar(id: string): Promise<void> {
     this.store.delete(id);
@@ -163,5 +172,19 @@ describe('VacunasService', () => {
     await svc.crear({ pacienteId: 'p1', nombre: 'C', proximaDosis: '2026-01-01T12:00:00Z' }, user);
     const n = await svc.contarProximas(user, HOY);
     expect(n).toBe(1);
+  });
+
+  it('actualizarPorPaciente serializa ActualizarVacunaDto instanciado (PATCH prod)', async () => {
+    const { svc, repo } = build();
+    const v = await repo.crear({
+      pacienteId: 'p1',
+      nombre: 'Rabia',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+    });
+    const dto = new ActualizarVacunaDto();
+    dto.nombre = 'Rabia reforzada';
+    const upd = await svc.actualizarPorPaciente('p1', v.id, dto, user);
+    expect(upd.nombre).toBe('Rabia reforzada');
   });
 });

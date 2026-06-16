@@ -4,6 +4,7 @@ import { VacunaDoc, calcularEstadoVacuna } from './vacuna.types';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import { assertAcceso } from '../../common/auth/access';
 import { PacientesService } from '../pacientes/pacientes.service';
+import { stripUndefinedFields } from '../../common/utils/strip-undefined-fields';
 
 export interface CrearVacunaInput {
   pacienteId: string;
@@ -27,11 +28,12 @@ export class VacunasService {
 
   async crear(input: CrearVacunaInput, user: AuthUser): Promise<VacunaDoc> {
     await this.assertPacienteDelTenant(input.pacienteId, user);
-    const v = await this.repo.crear({
+    const payload = stripUndefinedFields({
       ...input,
       orgId: user.orgId,
       veterinarioId: user.uid,
-    });
+    }) as Omit<VacunaDoc, 'id' | 'estado'>;
+    const v = await this.repo.crear(payload);
     return this.conEstado(v);
   }
 
@@ -46,8 +48,9 @@ export class VacunasService {
     const v = await this.repo.getById(id);
     assertAcceso(user, v);
     await this.assertPacienteDelTenant(v.pacienteId, user);
-    await this.repo.actualizar(id, campos);
-    return this.conEstado({ ...v, ...campos });
+    const payload = stripUndefinedFields({ ...campos }) as Partial<CrearVacunaInput>;
+    await this.repo.actualizar(id, payload);
+    return this.conEstado({ ...v, ...payload });
   }
 
   async actualizarPorPaciente(
@@ -62,8 +65,9 @@ export class VacunasService {
     if (v.pacienteId !== pacienteId) {
       throw new NotFoundException(`Vacuna ${vacunaId} no pertenece al paciente ${pacienteId}.`);
     }
-    await this.repo.actualizar(vacunaId, campos);
-    return this.conEstado({ ...v, ...campos });
+    const payload = stripUndefinedFields({ ...campos }) as Partial<CrearVacunaInput>;
+    await this.repo.actualizar(vacunaId, payload);
+    return this.conEstado({ ...v, ...payload });
   }
 
   async eliminar(id: string, user: AuthUser): Promise<{ eliminado: true }> {
