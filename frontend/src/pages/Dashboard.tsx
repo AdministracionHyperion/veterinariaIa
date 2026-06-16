@@ -329,7 +329,17 @@ const Dashboard: React.FC = () => {
                     className="flex items-center justify-between p-3.5 rounded-xl border border-slate-50 hover:border-[#0F6E56]/20 bg-slate-50/30 hover:bg-slate-50 transition-all group"
                   >
                     <div className="flex items-center gap-3.5">
-                      <span className="text-2xl">{getSpeciesEmoji(paciente.especie)}</span>
+                      {paciente.foto ? (
+                        <img
+                          src={paciente.foto}
+                          alt={paciente.nombre}
+                          className="h-9 w-9 rounded-full object-cover border border-slate-100 shrink-0"
+                        />
+                      ) : (
+                        <div className="h-9 w-9 rounded-full bg-[#0F6E56]/10 flex items-center justify-center text-lg shrink-0">
+                          {getSpeciesEmoji(paciente.especie)}
+                        </div>
+                      )}
                       <div>
                         <h4 className="font-bold text-slate-800 text-sm leading-snug group-hover:text-[#0F6E56] transition-colors">{paciente.nombre}</h4>
                         <p className="text-xs text-slate-400 capitalize">{paciente.sexo} • {paciente.raza || 'Mestizo'}</p>
