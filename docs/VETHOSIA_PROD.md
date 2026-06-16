@@ -111,9 +111,13 @@ gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-pr
 
 ### 7. Frontend Hosting
 
-- [ ] Build con variables `VITE_*` de prod (ver abajo).
-- [ ] `firebase deploy --only hosting --project vethosia-production`
+- [x] Build con variables `VITE_*` de prod (**2026-06-16**, env en shell; no commitear `.env*`).
+- [x] `firebase deploy --only hosting --project vethosia-production`
 - [ ] Custom domains: `vethosia.com`, `www.vethosia.com` (DNS según consola Firebase).
+
+**URLs activas:** `https://vethosia-production.web.app`, `https://vethosia-production.firebaseapp.com`  
+**API temporal en build:** `https://vetia-api-306398232425.us-central1.run.app`  
+**Smoke:** index 200, bundle incluye Cloud Run URL, sin `localhost` en assets.
 
 ### 8. Smoke tests
 
@@ -167,6 +171,8 @@ IA_WORKER_SECRET=IA_WORKER_SECRET:latest
 
 ### Frontend (build-time `VITE_*`)
 
+**Deploy actual (temporal):** `VITE_API_BASE_URL` apunta a Cloud Run directo. Tras domain mapping, cambiar a `https://api.vethosia.com` y rebuild + redeploy hosting.
+
 ```env
 VITE_FIREBASE_API_KEY=AIzaSyAU2qA1IGPyYGxmVEtU3HbT8dvkFk6YSyc
 VITE_FIREBASE_AUTH_DOMAIN=vethosia-production.firebaseapp.com
@@ -174,10 +180,10 @@ VITE_FIREBASE_PROJECT_ID=vethosia-production
 VITE_FIREBASE_STORAGE_BUCKET=vethosia-production.firebasestorage.app
 VITE_FIREBASE_MESSAGING_SENDER_ID=306398232425
 VITE_FIREBASE_APP_ID=1:306398232425:web:3d5edaa1dda496e4f2c7f8
-# VITE_FIREBASE_MEASUREMENT_ID=G-620ZZP7F69  # Analytics opcional
+VITE_FIREBASE_MEASUREMENT_ID=G-620ZZP7F69
 
 VITE_USE_FIREBASE_EMULATORS=false
-VITE_API_BASE_URL=https://api.vethosia.com
+VITE_API_BASE_URL=https://vetia-api-306398232425.us-central1.run.app
 VITE_USE_API_HC=true
 VITE_USE_API_IA=true
 VITE_USE_API_DOCS=true

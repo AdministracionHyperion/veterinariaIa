@@ -100,7 +100,7 @@ Cubre POST/PATCH/DELETE/aprobar incl. DELETE tenant OK, cross-tenant 403, 404, a
 | Web App | `Vethosia Web` (`1:306398232425:web:3d5edaa1dda496e4f2c7f8`) |
 | Storage | `vethosia-production.firebasestorage.app` |
 | Firestore | `(default)`, Standard, `us-central1` |
-| Hosting | `https://vethosia-production.web.app` (sin deploy frontend aún) |
+| Hosting | **desplegado 2026-06-16** — `https://vethosia-production.web.app` |
 | Auth | Email/Password habilitado |
 | Plan | Blaze |
 | Reglas desplegadas | **2026-06-16** — `firestore.rules`, `firestore.indexes.json`, `storage.rules` |
@@ -129,17 +129,19 @@ Comando usado:
 
 ## Firebase Hosting (frontend prod)
 
-- `firebase.json` → `hosting.public`: `frontend/dist`.
+- **Desplegado 2026-06-16** → `https://vethosia-production.web.app` / `https://vethosia-production.firebaseapp.com`
+- `VITE_API_BASE_URL` temporal: `https://vetia-api-306398232425.us-central1.run.app`
+- Flags: `VITE_USE_API_CRUD/HC/IA/DOCS=true`, emuladores off
+- `firebase.json` → `hosting.public`: `frontend/dist` (gitignored; build local con `VITE_*`, no commitear env).
 - Proyecto: **`vethosia-production`** (`.firebaserc`). Guía completa: `docs/VETHOSIA_PROD.md`.
-- Dominio futuro: `vethosia.com` / `www.vethosia.com`; API: `https://api.vethosia.com`.
-- Build previo: `cd frontend && npm run build` (inyectar `VITE_*` prod, no commitear).
+- Dominio futuro: `vethosia.com` / `www.vethosia.com`; API custom: `https://api.vethosia.com`.
 - Deploy: `firebase deploy --only hosting --project vethosia-production`.
 - Preview local: `firebase emulators:start --only hosting` (sirve `frontend/dist` si existe).
 
 ## Siguiente paso
 
-API accesible por HTTP (invoker IAM check deshabilitado). Pendiente: domain `api.vethosia.com` → Hosting frontend con `VITE_API_BASE_URL` → bootstrap org → smoke IA real.
+Frontend en Hosting apuntando a API Cloud Run temporal. Pendiente: **bootstrap org/admin** → smoke login + flujo clínico → dominios custom (`vethosia.com`, `api.vethosia.com`).
 
 ---
 
-_Última actualización: 2026-06-16 (Cloud Run `--no-invoker-iam-check`, health público)_
+_Última actualización: 2026-06-16 (frontend Hosting desplegado, API Run temporal)_
