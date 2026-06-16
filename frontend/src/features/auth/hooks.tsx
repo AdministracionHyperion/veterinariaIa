@@ -18,7 +18,8 @@ import { isAxiosError } from 'axios';
 import { stripUndefinedFields } from '../../lib/firestoreData';
 import { getFeatureFlags } from '../../lib/featureFlags';
 import { obtenerMe } from '../tenant/api';
-import { meQueryKeyRoot } from '../tenant/queryKeys';
+import { meQueryKey, meQueryKeyRoot } from '../tenant/queryKeys';
+import { displayUserLabel } from '../../lib/displayUser';
 import type { Veterinario } from '../../types';
 
 interface AuthContextType {
@@ -41,7 +42,7 @@ const MSG_NO_VERIFICABLE =
 
 const mapMeToVeterinario = (me: Awaited<ReturnType<typeof obtenerMe>>): Veterinario => ({
   uid: me.uid,
-  nombre: me.nombre ?? 'Veterinario',
+  nombre: displayUserLabel({ nombre: me.nombre, email: me.email }),
   email: me.email ?? '',
   foto: me.foto ?? undefined,
   telefono: me.telefono ?? undefined,
@@ -95,6 +96,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       previousUidRef.current = fUser.uid;
 
       if (uidChanged) {
+        setUser(null);
         requestFreshIdToken();
         await fUser.getIdToken(true);
         queryClient.removeQueries({ queryKey: meQueryKeyRoot });
@@ -105,6 +107,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (getFeatureFlags().useApiCRUD) {
         try {
           const me = await obtenerMe();
+          queryClient.setQueryData(meQueryKey(me.uid), me);
           setUser(mapMeToVeterinario(me));
         } catch (error) {
           if (isAxiosError(error)) {
@@ -271,6 +274,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoading(true);
     try {
       queryClient.removeQueries({ queryKey: meQueryKeyRoot });
+      setUser(null);
+      setFirebaseUser(null);
       await signOut(auth);
     } catch (error) {
       console.error('Error logging out:', error);

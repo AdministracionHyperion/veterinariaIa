@@ -26,39 +26,92 @@ function renderNavbar() {
   );
 }
 
+const meAdmin = {
+  uid: 'u1',
+  email: 'gerencia@vethosia.com',
+  nombre: 'Veterinario',
+  rol: 'admin' as const,
+  orgId: 'org-new',
+  organizacionNombre: 'Vethosia Operaciones',
+  foto: null,
+  telefono: null,
+  whatsapp: null,
+  ciudad: null,
+  sede: null,
+  veterinaria: null,
+  matriculaProfesional: null,
+};
+
 describe('Navbar (roles y entidad)', () => {
   beforeEach(() => {
     mockUseAuth.mockReturnValue({
-      user: { uid: 'u1', nombre: 'Ana', email: 'ana@test.com', foto: null },
+      firebaseUser: { uid: 'u1' },
       logout: vi.fn(),
+    });
+    mockUseMe.mockReturnValue({
+      data: meAdmin,
+      isLoading: false,
+      isFetching: false,
     });
   });
 
-  it('muestra Admin Entidad en el header cuando rol=admin', () => {
-    mockUseMe.mockReturnValue({ data: { rol: 'admin' } });
+  it('muestra email, rol y tenant desde /v1/me (no nombre genérico stale)', () => {
     renderNavbar();
+    expect(screen.getByText('gerencia@vethosia.com')).toBeInTheDocument();
     expect(screen.getByText('Admin Entidad')).toBeInTheDocument();
-    expect(screen.queryByText('Veterinario')).not.toBeInTheDocument();
+    expect(screen.getByText('Vethosia Operaciones')).toBeInTheDocument();
+    expect(screen.queryByText('Prueba Veterinario Vethosia')).not.toBeInTheDocument();
   });
 
   it('muestra Veterinario en el header cuando rol=vet', () => {
-    mockUseMe.mockReturnValue({ data: { rol: 'vet' } });
+    mockUseMe.mockReturnValue({
+      data: { ...meAdmin, rol: 'vet' },
+      isLoading: false,
+      isFetching: false,
+    });
     renderNavbar();
     expect(screen.getByText('Veterinario')).toBeInTheDocument();
   });
 
+  it('no mezcla perfil si me.uid no coincide con firebaseUser', () => {
+    mockUseAuth.mockReturnValue({
+      firebaseUser: { uid: 'u2' },
+      logout: vi.fn(),
+    });
+    mockUseMe.mockReturnValue({
+      data: meAdmin,
+      isLoading: true,
+      isFetching: true,
+    });
+    renderNavbar();
+    expect(screen.getByText('Cargando perfil…')).toBeInTheDocument();
+    expect(screen.queryByText('gerencia@vethosia.com')).not.toBeInTheDocument();
+  });
+
   it('vet no ve enlace Entidad; admin si', () => {
-    mockUseMe.mockReturnValue({ data: { rol: 'vet' } });
+    mockUseMe.mockReturnValue({
+      data: { ...meAdmin, rol: 'vet' },
+      isLoading: false,
+      isFetching: false,
+    });
     renderNavbar();
     expect(screen.queryByRole('link', { name: /entidad/i })).not.toBeInTheDocument();
 
-    mockUseMe.mockReturnValue({ data: { rol: 'admin' } });
+    mockUseMe.mockReturnValue({
+      data: meAdmin,
+      isLoading: false,
+      isFetching: false,
+    });
     renderNavbar();
     expect(screen.getByRole('link', { name: /entidad/i })).toBeInTheDocument();
   });
 
   it('asistente no ve enlace Entidad', () => {
-    mockUseMe.mockReturnValue({ data: { rol: 'asistente' } });
+    mockUseMe.mockReturnValue({
+      data: { ...meAdmin, rol: 'asistente' },
+      isLoading: false,
+      isFetching: false,
+    });
     renderNavbar();
     expect(screen.queryByRole('link', { name: /entidad/i })).not.toBeInTheDocument();
   });

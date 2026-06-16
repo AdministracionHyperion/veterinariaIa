@@ -2,14 +2,80 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useMe } from '../features/tenant/hooks';
+import { displayUserLabel } from '../lib/displayUser';
 import { puedeVerModulo, rolLabel } from '../lib/rbac';
+import type { MeProfile } from '../features/tenant/api';
 import NotificationBell from './NotificationBell';
 import { LogOut, User, Menu, X, PlusCircle, LayoutDashboard, Users, Calendar, Activity, Building2, ShieldCheck } from 'lucide-react';
 
+/** Perfil del header: una sola fuente (/v1/me) para evitar mezclar nombre stale con rol nuevo. */
+function NavbarUserProfile({
+  me,
+  loading,
+  onNavigatePerfil,
+  avatarClassName = 'h-9 w-9',
+  iconClassName = 'h-4 w-4',
+  nameClassName = 'text-sm font-semibold text-slate-800 leading-none group-hover:text-[#0F6E56] transition-colors',
+  metaClassName = 'text-xs text-slate-500 mt-0.5',
+  orgClassName = 'text-xs text-slate-400 mt-0.5 truncate max-w-[220px]',
+}: {
+  me: MeProfile | undefined;
+  loading: boolean;
+  onNavigatePerfil: () => void;
+  avatarClassName?: string;
+  iconClassName?: string;
+  nameClassName?: string;
+  metaClassName?: string;
+  orgClassName?: string;
+}) {
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2">
+        <div className={`flex ${avatarClassName} items-center justify-center rounded-full bg-slate-100 animate-pulse`} />
+        <div className="flex flex-col gap-1">
+          <span className={`${nameClassName} text-slate-400`}>Cargando perfil…</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!me) return null;
+
+  const label = displayUserLabel({ nombre: me.nombre, email: me.email });
+  const rol = me.rol;
+  const orgLine = me.organizacionNombre?.trim() || null;
+
+  return (
+    <div className="flex items-center gap-2 cursor-pointer group" onClick={onNavigatePerfil}>
+      {me.foto ? (
+        <img
+          src={me.foto}
+          alt={label}
+          className={`${avatarClassName} rounded-full object-cover ring-2 ring-[#0F6E56]/20 group-hover:ring-[#0F6E56]/60 transition-all`}
+          referrerPolicy="no-referrer"
+        />
+      ) : (
+        <div
+          className={`flex ${avatarClassName} items-center justify-center rounded-full bg-slate-100 text-slate-700 group-hover:bg-slate-200 transition-colors`}
+        >
+          <User className={iconClassName} />
+        </div>
+      )}
+      <div className="flex flex-col min-w-0">
+        <span className={nameClassName}>{label}</span>
+        <span className={metaClassName}>{rolLabel(rol)}</span>
+        {orgLine ? <span className={orgClassName}>{orgLine}</span> : null}
+      </div>
+    </div>
+  );
+}
+
 const Navbar: React.FC = () => {
-  const { user, logout } = useAuth();
-  const { data: me } = useMe();
-  const rol = me?.rol ?? null;
+  const { firebaseUser, logout } = useAuth();
+  const { data: me, isLoading: meLoading, isFetching } = useMe();
+  const sessionMe = me?.uid === firebaseUser?.uid ? me : undefined;
+  const profileLoading = !!firebaseUser && !sessionMe && (meLoading || isFetching);
+  const rol = sessionMe?.rol ?? null;
   const muestraEntidad = puedeVerModulo('entidades', rol);
   const navigate = useNavigate();
   const location = useLocation();
@@ -25,6 +91,7 @@ const Navbar: React.FC = () => {
   };
 
   const isActive = (path: string) => location.pathname === path;
+  const showSession = !!firebaseUser;
 
   return (
     <nav className="sticky top-0 z-50 border-b border-slate-100 bg-white/80 backdrop-blur-md">
@@ -41,7 +108,7 @@ const Navbar: React.FC = () => {
             </Link>
             
             {/* Desktop Navigation */}
-            {user && (
+            {showSession && (
               <div className="hidden md:flex items-center gap-1">
                 <Link
                   to="/"
@@ -118,29 +185,14 @@ const Navbar: React.FC = () => {
 
           {/* User profile / actions */}
           <div className="hidden md:flex items-center gap-4">
-            {user ? (
+            {showSession ? (
               <div className="flex items-center gap-3 pl-4 border-l border-slate-200">
                 <NotificationBell />
-                <div className="flex items-center gap-2 cursor-pointer group" onClick={() => navigate('/perfil')}>
-                  {user.foto ? (
-                    <img
-                      src={user.foto}
-                      alt={user.nombre}
-                      className="h-9 w-9 rounded-full object-cover ring-2 ring-[#0F6E56]/20 group-hover:ring-[#0F6E56]/60 transition-all"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-700 group-hover:bg-slate-200 transition-colors">
-                      <User className="h-4 w-4" />
-                    </div>
-                  )}
-                  <div className="flex flex-col">
-                    <span className="text-sm font-semibold text-slate-800 leading-none group-hover:text-[#0F6E56] transition-colors">
-                      {user.nombre}
-                    </span>
-                    <span className="text-xs text-slate-500 mt-0.5">{rolLabel(rol)}</span>
-                  </div>
-                </div>
+                <NavbarUserProfile
+                  me={sessionMe}
+                  loading={profileLoading}
+                  onNavigatePerfil={() => navigate('/perfil')}
+                />
                 
                 <button
                   onClick={handleLogout}
@@ -173,7 +225,7 @@ const Navbar: React.FC = () => {
       </div>
 
       {/* Mobile menu */}
-      {isOpen && user && (
+      {isOpen && showSession && (
         <div className="md:hidden border-t border-slate-100 bg-white px-4 py-3 space-y-1">
           <Link
             to="/"
@@ -261,23 +313,17 @@ const Navbar: React.FC = () => {
           )}
 
           <div className="pt-4 border-t border-slate-100 mt-2">
-            <div className="flex items-center gap-3 px-3 py-2 cursor-pointer" onClick={() => { setIsOpen(false); navigate('/perfil'); }}>
-              {user.foto ? (
-                <img
-                  src={user.foto}
-                  alt={user.nombre}
-                  className="h-10 w-10 rounded-full object-cover"
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-700">
-                  <User className="h-5 w-5" />
-                </div>
-              )}
-              <div>
-                <div className="text-sm font-semibold text-slate-800">{user.nombre}</div>
-                <div className="text-xs text-slate-500">{rolLabel(rol)}</div>
-              </div>
+            <div className="px-3 py-2" onClick={() => { setIsOpen(false); navigate('/perfil'); }}>
+              <NavbarUserProfile
+                me={sessionMe}
+                loading={profileLoading}
+                onNavigatePerfil={() => { setIsOpen(false); navigate('/perfil'); }}
+                avatarClassName="h-10 w-10"
+                iconClassName="h-5 w-5"
+                nameClassName="text-sm font-semibold text-slate-800"
+                metaClassName="text-xs text-slate-500"
+                orgClassName="text-xs text-slate-400 mt-0.5"
+              />
             </div>
             <button
               onClick={() => {
