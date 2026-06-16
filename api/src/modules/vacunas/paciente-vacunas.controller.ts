@@ -37,7 +37,7 @@ export class PacienteVacunasController {
     return this.vacunas.actualizarPorPaciente(pacienteId, vacunaId, dto, user);
   }
 
-  @Roles('vet')
+  @Roles('admin', 'vet')
   @Delete(':vacunaId')
   eliminar(
     @Param('pacienteId') pacienteId: string,

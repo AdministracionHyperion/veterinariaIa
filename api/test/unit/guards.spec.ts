@@ -105,4 +105,18 @@ describe('RolesGuard (jerarquico)', () => {
     const ctx = makeContext({ user: { uid: 'u' } });
     expect(() => guardFor(['vet']).canActivate(ctx)).toThrow(ForbiddenException);
   });
+
+  it('asistente no pasa @Roles(admin, vet) (p. ej. DELETE vacunas)', () => {
+    const ctx = makeContext({ user: { uid: 'u', rol: 'asistente' } });
+    expect(() => guardFor(['admin', 'vet']).canActivate(ctx)).toThrow(ForbiddenException);
+  });
+
+  it('admin y vet pasan @Roles(admin, vet)', () => {
+    expect(
+      guardFor(['admin', 'vet']).canActivate(makeContext({ user: { uid: 'a', rol: 'admin' } })),
+    ).toBe(true);
+    expect(
+      guardFor(['admin', 'vet']).canActivate(makeContext({ user: { uid: 'v', rol: 'vet' } })),
+    ).toBe(true);
+  });
 });

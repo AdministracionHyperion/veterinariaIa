@@ -39,7 +39,7 @@ export class VacunasController {
     return this.vacunas.actualizar(id, dto, user);
   }
 
-  @Roles('vet')
+  @Roles('admin', 'vet')
   @Delete(':id')
   eliminar(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<{ eliminado: true }> {
     return this.vacunas.eliminar(id, user);
