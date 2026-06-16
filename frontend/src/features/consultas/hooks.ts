@@ -70,7 +70,7 @@ export const useConsultas = () => {
     }
   };
 
-  const crearConsulta = async (pacienteId: string): Promise<string | null> => {
+  const crearConsulta = async (pacienteId: string, citaId?: string): Promise<string | null> => {
     if (!user) {
       setError('Debes iniciar sesión para crear consultas.');
       return null;
@@ -85,7 +85,7 @@ export const useConsultas = () => {
       if (!flags.useApiHC) {
         numeroHC = await generarNumeroHC('');
       }
-      const id = await crearConsultaDoc(user.uid, pacienteId, numeroHC || undefined);
+      const id = await crearConsultaDoc(user.uid, pacienteId, numeroHC || undefined, citaId);
       if (flags.useApiHC) {
         const hc = await generarNumeroHC(id);
         if (hc) await actualizarConsultaDoc(id, { numeroHC: hc });

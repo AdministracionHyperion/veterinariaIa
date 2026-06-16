@@ -46,7 +46,7 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R38 | Export PDF de historial completo (solo aprobadas) + logo entidad | F2.11/2.12 | `pdf.service.spec.ts` | OK |
 | R39 | Invitación 48h: válida activa, expirada/firma inválida rechazada, respeta asientos | F2.13 | `invitaciones.service.spec.ts` | OK |
 | R40 | Auth email+password + Google + recuperación + verificación | F3.14 | `Login.tsx` + Playwright `smoke.spec.ts` | OK |
-| R41 | Agenda Día/Semana/Mes via /v1; cancelada permanece | F3.9 | `citas/agenda.test.ts` + `citas.service.spec.ts` | OK |
+| R41 | Agenda Día/Semana/Mes via /v1; citas vinculadas a paciente + consulta (`Atender` → `citaId`) | F3.9 | `citas/agenda.test.ts` + `citas.service.spec.ts` + `citas/api.test.ts` | OK |
 | R42 | Contratos /v1 (SOAP/metricas/consumo/paciente) validados | F4.1 | `shared/contracts.test.ts` | OK |
 | R43 | Background-sync de audio offline (cola + reintento) | F3.18 | `lib/offlineAudioQueue.test.ts` | OK |
 | R44 | Prueba funcional REAL con tokens (Gemini+OpenAI OK; Claude fallback) | F1 | `scripts/probe-ia.ts` (ejecutado) | OK |

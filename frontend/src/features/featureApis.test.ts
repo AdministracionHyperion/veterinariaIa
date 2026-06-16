@@ -18,8 +18,11 @@ describe('feature API layers (/v1)', () => {
     api.post.mockResolvedValue({ data: { id: 'c1', estado: 'programada' } });
     api.patch.mockResolvedValue({ data: { id: 'c1', estado: 'realizada' } });
     expect(await listarCitas()).toHaveLength(1);
-    await crearCita({ titulo: 'X', fecha: '2026-07-01T10:00:00Z' });
-    expect(api.post).toHaveBeenCalledWith('/v1/citas', expect.objectContaining({ titulo: 'X' }));
+    await crearCita({ motivo: 'Control', fecha: '2026-07-01T10:00:00Z', pacienteId: 'p1' });
+    expect(api.post).toHaveBeenCalledWith(
+      '/v1/citas',
+      expect.objectContaining({ motivo: 'Control', pacienteId: 'p1' }),
+    );
     await cambiarEstadoCita('c1', 'realizada');
     expect(api.patch).toHaveBeenCalledWith('/v1/citas/c1/estado', { estado: 'realizada' });
   });

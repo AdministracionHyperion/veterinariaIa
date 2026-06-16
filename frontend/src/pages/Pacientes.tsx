@@ -21,13 +21,14 @@ const horaDesdeIso = (iso: string): string =>
 const mapCitaApi = (c: CitaApi): Cita => ({
   id: c.id,
   pacienteId: c.pacienteId ?? '',
-  nombrePaciente: c.titulo,
+  nombrePaciente: c.pacienteNombre ?? c.titulo,
   veterinarioId: '',
   fecha: fechaDiaLocal(c.fecha),
   horaInicio: horaDesdeIso(c.fecha),
   duracion: 30,
-  motivo: c.titulo,
+  motivo: c.motivo ?? c.titulo,
   estado: c.estado,
+  consultaId: c.consultaId,
   creadoEn: new Date(),
 });
 

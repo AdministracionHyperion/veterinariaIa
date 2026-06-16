@@ -1,12 +1,23 @@
-// Modelo de cita (agenda) + maquina de estados. Estados del PDF §3.4:
-// Programada -> Realizada / Cancelada / No asistio. Los estados finales no transicionan.
-export type EstadoCita = 'programada' | 'realizada' | 'cancelada' | 'no_asistio';
+// Modelo de cita (agenda) + maquina de estados.
+// programada -> en_atencion / realizada (con consulta) / cancelada / no_asistio
+export type EstadoCita =
+  | 'programada'
+  | 'en_atencion'
+  | 'realizada'
+  | 'cancelada'
+  | 'no_asistio';
 
-export const ESTADOS_CITA: EstadoCita[] = ['programada', 'realizada', 'cancelada', 'no_asistio'];
+export const ESTADOS_CITA: EstadoCita[] = [
+  'programada',
+  'en_atencion',
+  'realizada',
+  'cancelada',
+  'no_asistio',
+];
 
-// Desde 'programada' se puede pasar a cualquier estado final. Los finales son terminales.
 const TRANSICIONES: Record<EstadoCita, EstadoCita[]> = {
-  programada: ['realizada', 'cancelada', 'no_asistio'],
+  programada: ['en_atencion', 'realizada', 'cancelada', 'no_asistio'],
+  en_atencion: ['realizada', 'cancelada', 'no_asistio'],
   realizada: [],
   cancelada: [],
   no_asistio: [],
@@ -25,10 +36,21 @@ export interface CitaDoc {
   orgId?: string;
   veterinarioId?: string;
   pacienteId?: string;
+  /** Denormalizado del paciente al crear/vincular. */
+  pacienteNombre?: string;
+  propietarioNombre?: string;
+  propietarioTelefono?: string;
+  /** Motivo clinico de la cita (campo canonico). */
+  motivo?: string;
+  /** Legacy: texto libre antes de vincular paciente. */
   titulo: string;
-  // ISO datetime de la cita.
+  /** ISO datetime de la cita. */
   fecha: string;
   estado: EstadoCita;
+  consultaId?: string;
+  /** HC generada al aprobar la consulta vinculada (numeroHC). */
+  historiaClinicaId?: string;
   notas?: string;
   creadoEn?: unknown;
+  actualizadoEn?: unknown;
 }

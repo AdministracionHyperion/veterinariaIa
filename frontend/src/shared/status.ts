@@ -7,6 +7,8 @@ export function estadoBadgeVariant(estado: string | undefined | null): BadgeVari
     case 'programada':
     case 'procesando':
       return 'info';
+    case 'en_atencion':
+      return 'warn';
     case 'realizada':
     case 'aprobada':
     case 'al_dia':

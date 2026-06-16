@@ -99,6 +99,7 @@ export class ConsultasRepository {
       pacienteId: str(d.pacienteId),
       veterinarioId: str(d.veterinarioId),
       orgId: str(d.orgId),
+      citaId: str(d.citaId),
       estado: str(d.estado) as ConsultaDoc['estado'],
       audioUrl: str(d.audioUrl),
       audioPath: str(d.audioPath),

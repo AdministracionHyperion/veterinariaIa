@@ -12,6 +12,7 @@ import { ConsumoService, EstadoConsumo } from '../saas/consumo.service';
 import { SuscripcionesService } from '../saas/suscripciones.service';
 import { AuditoriaService } from '../plataforma/auditoria.service';
 import { NotificacionesService } from '../plataforma/notificaciones.service';
+import { CitasService } from '../citas/citas.service';
 
 export interface AprobarResult {
   estado: 'aprobada';
@@ -32,6 +33,7 @@ export class ConsultasService {
     private readonly subs: SuscripcionesService,
     private readonly auditoria: AuditoriaService,
     private readonly notificaciones: NotificacionesService,
+    private readonly citas: CitasService,
   ) {}
 
   async crear(dto: CrearConsultaDto, user: AuthUser): Promise<ConsultaDoc> {
@@ -54,8 +56,12 @@ export class ConsultasService {
       orgId: user.orgId,
       estado: 'borrador',
       ...(dto.numeroHC ? { numeroHC: dto.numeroHC } : {}),
+      ...(dto.citaId ? { citaId: dto.citaId } : {}),
     };
     const creada = await this.consultas.crear(doc);
+    if (dto.citaId) {
+      await this.citas.vincularConsulta(dto.citaId, creada.id, dto.pacienteId, user);
+    }
     return creada;
   }
 
@@ -143,6 +149,15 @@ export class ConsultasService {
 
     await this.consultas.update(consultaId, { estado: 'aprobada' });
     await this.propagarSignos(consultaId, consulta.pacienteId);
+
+    if (consulta.citaId) {
+      await this.citas.cerrarDesdeConsulta(
+        consulta.citaId,
+        consultaId,
+        consulta.numeroHC,
+        user,
+      );
+    }
 
     const limite = await this.subs.limiteHistoriasMes(user);
     const consumo = await this.consumo.registrarUso(user, limite);

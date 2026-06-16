@@ -9,9 +9,10 @@ import { StorageModule } from '../storage/storage.module';
 import { IaModule } from '../ia/ia.module';
 import { SaasModule } from '../saas/saas.module';
 import { PlataformaModule } from '../plataforma/plataforma.module';
+import { CitasModule } from '../citas/citas.module';
 
 @Module({
-  imports: [EmailModule, StorageModule, IaModule, SaasModule, PlataformaModule],
+  imports: [EmailModule, StorageModule, IaModule, SaasModule, PlataformaModule, CitasModule],
   controllers: [ConsultasController],
   providers: [ConsultasRepository, ConsultasService, HcService, PdfService],
   exports: [ConsultasRepository, PdfService],

@@ -130,6 +130,7 @@ gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-pr
 - [x] Bootstrap org/admin (**2026-06-16**)
 - [x] Login app + `GET /v1/me` con Bearer (**2026-06-16** bootstrap)
 - [x] Flujo clínico / IA + PDF (**2026-06-16**; IAM signBlob + proxy download)
+- [ ] Agenda vinculada a consulta (**código listo**; requiere redeploy API + hosting)
 - [ ] WhatsApp / email con PDF en prod
 
 ```bash

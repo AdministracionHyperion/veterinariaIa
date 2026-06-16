@@ -25,6 +25,8 @@ export interface ConsultaDoc {
   pacienteId?: string;
   veterinarioId?: string;
   orgId?: string;
+  /** Cita de agenda que originó esta consulta. */
+  citaId?: string;
   estado?: 'procesando' | 'borrador' | 'aprobada' | 'error';
   audioUrl?: string;
   audioPath?: string;

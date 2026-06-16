@@ -96,11 +96,13 @@ export const obtenerConsulta = async (id: string, uid: string): Promise<Consulta
 export const crearConsultaDoc = async (
   uid: string,
   pacienteId: string,
-  numeroHC?: string
+  numeroHC?: string,
+  citaId?: string,
 ): Promise<string> => {
   if (getFeatureFlags().useApiCRUD) {
-    const body: { pacienteId: string; numeroHC?: string } = { pacienteId };
+    const body: { pacienteId: string; numeroHC?: string; citaId?: string } = { pacienteId };
     if (numeroHC) body.numeroHC = numeroHC;
+    if (citaId) body.citaId = citaId;
     const res = await apiClient.post<Consulta>('/v1/consultas', body);
     return res.data?.id ?? '';
   }
@@ -112,6 +114,7 @@ export const crearConsultaDoc = async (
     creadoEn: new Date(),
   };
   if (numeroHC) nuevaConsulta.numeroHC = numeroHC;
+  if (citaId) nuevaConsulta.citaId = citaId;
   const ref = await addDoc(collection(db, 'consultas'), nuevaConsulta);
   return ref.id;
 };

@@ -151,6 +151,16 @@ Comando usado:
 | Tras login | Forzar `getIdToken(true)` para claims `{ orgId, rol }` |
 | GET `/v1/me` esperado | `orgId=GT1BZbIdWWS7fANv3EUW`, `rol=admin`, `organizacionNombre=Vethosia` |
 
+## Agenda ↔ consulta (2026-06-16)
+
+- Citas nuevas: selector de **paciente real** + **motivo** + fecha (`POST /v1/citas` con `pacienteId`, `motivo`, `orgId`).
+- Denormalizado: `pacienteNombre`, `propietarioNombre`, `propietarioTelefono`.
+- Estados: `programada` → `en_atencion` → `realizada` (+ `cancelada` / `no_asistio`).
+- **Atender** → `/pacientes/{pacienteId}/consultas/nueva?citaId={citaId}` → consulta guarda `citaId` → cita recibe `consultaId`.
+- Al **aprobar** consulta: cita pasa a `realizada` + `historiaClinicaId` (= `numeroHC`).
+- Legacy (solo `titulo` libre): badge «Paciente no vinculado» + vincular manual (`PATCH /v1/citas/:id/vincular-paciente`) con sugerencia por nombre exacto.
+- No marcar `realizada` sin `consultaId` si hay `pacienteId` (400 backend).
+
 ## Siguiente paso
 
 Bootstrap org listo. Pendiente: **login en** `https://vethosia-production.web.app` (refresh token) → smoke clínico mínimo → dominios custom.

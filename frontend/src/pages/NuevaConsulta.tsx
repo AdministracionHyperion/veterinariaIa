@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePacientes } from '../hooks/usePacientes';
 import { useConsultas } from '../hooks/useConsultas';
 import type { Paciente } from '../types';
@@ -9,6 +9,8 @@ import { getErrorMessage } from '../lib/errors';
 
 const NuevaConsulta: React.FC = () => {
   const { pacienteId } = useParams<{ pacienteId: string }>();
+  const [searchParams] = useSearchParams();
+  const citaId = searchParams.get('citaId') ?? undefined;
   const navigate = useNavigate();
 
   const { getPaciente, loading: loadingPaciente } = usePacientes();
@@ -37,7 +39,7 @@ const NuevaConsulta: React.FC = () => {
     setProgressText('Iniciando procesamiento...');
     setProgressPct(5);
     try {
-      const id = await crearConsulta(pacienteId);
+      const id = await crearConsulta(pacienteId, citaId);
       if (!id) throw new Error('No se pudo crear la consulta.');
       
       const success = await procesarAudioConsulta(id, audioBlob, (msg, pct) => {

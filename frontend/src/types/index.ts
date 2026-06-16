@@ -143,7 +143,7 @@ export interface Cita {
   horaInicio: string;
   duracion: number;
   motivo: string;
-  estado: 'programada' | 'realizada' | 'cancelada' | 'no_asistio';
+  estado: 'programada' | 'en_atencion' | 'realizada' | 'cancelada' | 'no_asistio';
   consultaId?: string;
   creadoEn: Date;
 }

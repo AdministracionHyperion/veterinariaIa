@@ -1,26 +1,54 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CitasRepository } from './citas.repository';
 import { CitaDoc, EstadoCita, puedeTransicionar } from './cita.types';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import { assertAcceso } from '../../common/auth/access';
+import { FirebaseService } from '../../common/firebase/firebase.service';
+import { COLLECTIONS } from '../../common/firebase/collections';
 
 export interface CrearCitaInput {
-  titulo: string;
+  motivo: string;
   fecha: string;
-  pacienteId?: string;
+  pacienteId: string;
   notas?: string;
+  titulo?: string;
+}
+
+interface PacienteSnapshot {
+  id: string;
+  orgId?: string;
+  veterinarioId?: string;
+  nombre: string;
+  propietarioNombre?: string;
+  propietarioTelefono?: string;
 }
 
 @Injectable()
 export class CitasService {
-  constructor(private readonly repo: CitasRepository) {}
+  constructor(
+    private readonly repo: CitasRepository,
+    private readonly firebase: FirebaseService,
+  ) {}
 
   async crear(input: CrearCitaInput, user: AuthUser): Promise<CitaDoc> {
+    const paciente = await this.cargarPaciente(input.pacienteId);
+    this.assertPacienteTenant(user, paciente);
+
+    const pacienteNombre = paciente.nombre;
+    const titulo = `${pacienteNombre} · ${input.motivo}`;
+
     return this.repo.crear({
-      ...input,
       orgId: user.orgId,
       veterinarioId: user.uid,
       estado: 'programada',
+      pacienteId: paciente.id,
+      pacienteNombre,
+      propietarioNombre: paciente.propietarioNombre,
+      propietarioTelefono: paciente.propietarioTelefono,
+      motivo: input.motivo,
+      titulo,
+      fecha: input.fecha,
+      notas: input.notas,
     });
   }
 
@@ -34,23 +62,140 @@ export class CitasService {
     return cita;
   }
 
-  async actualizar(id: string, campos: Partial<CrearCitaInput>, user: AuthUser): Promise<CitaDoc> {
-    await this.obtener(id, user);
-    await this.repo.actualizar(id, campos);
+  async actualizar(
+    id: string,
+    campos: Partial<CrearCitaInput>,
+    user: AuthUser,
+  ): Promise<CitaDoc> {
+    const cita = await this.obtener(id, user);
+    const patch: Partial<CitaDoc> = { ...campos };
+
+    if (campos.pacienteId && campos.pacienteId !== cita.pacienteId) {
+      const paciente = await this.cargarPaciente(campos.pacienteId);
+      this.assertPacienteTenant(user, paciente);
+      patch.pacienteId = paciente.id;
+      patch.pacienteNombre = paciente.nombre;
+      patch.propietarioNombre = paciente.propietarioNombre;
+      patch.propietarioTelefono = paciente.propietarioTelefono;
+    }
+
+    const motivo = campos.motivo ?? cita.motivo ?? cita.titulo;
+    const nombre = patch.pacienteNombre ?? cita.pacienteNombre;
+    if (nombre && motivo) {
+      patch.titulo = `${nombre} · ${motivo}`;
+    }
+
+    await this.repo.actualizar(id, patch);
     return this.obtener(id, user);
   }
 
-  // Cambio de estado validado por la maquina de estados. Una transicion invalida
-  // (p.ej. de 'cancelada' a 'realizada') se rechaza con 400.
+  /** Vincula manualmente una cita legacy (sin pacienteId) a un paciente real del tenant. */
+  async vincularPaciente(id: string, pacienteId: string, user: AuthUser): Promise<CitaDoc> {
+    const cita = await this.obtener(id, user);
+    if (cita.pacienteId) {
+      throw new BadRequestException('La cita ya tiene un paciente vinculado.');
+    }
+    const paciente = await this.cargarPaciente(pacienteId);
+    this.assertPacienteTenant(user, paciente);
+    const motivo = cita.motivo ?? cita.titulo;
+    await this.repo.actualizar(id, {
+      pacienteId: paciente.id,
+      pacienteNombre: paciente.nombre,
+      propietarioNombre: paciente.propietarioNombre,
+      propietarioTelefono: paciente.propietarioTelefono,
+      motivo,
+      titulo: `${paciente.nombre} · ${motivo}`,
+    });
+    return this.obtener(id, user);
+  }
+
+  /** Enlaza consulta recien creada desde flujo Atender (citaId en nueva consulta). */
+  async vincularConsulta(
+    citaId: string,
+    consultaId: string,
+    pacienteId: string,
+    user: AuthUser,
+  ): Promise<void> {
+    const cita = await this.obtener(citaId, user);
+    if (cita.pacienteId && cita.pacienteId !== pacienteId) {
+      throw new BadRequestException('La cita no corresponde al paciente de la consulta.');
+    }
+    if (cita.consultaId && cita.consultaId !== consultaId) {
+      throw new BadRequestException('La cita ya tiene otra consulta vinculada.');
+    }
+    const patch: Partial<CitaDoc> = {
+      consultaId,
+      estado: cita.estado === 'programada' ? 'en_atencion' : cita.estado,
+    };
+    if (!cita.pacienteId) {
+      const paciente = await this.cargarPaciente(pacienteId);
+      this.assertPacienteTenant(user, paciente);
+      patch.pacienteId = paciente.id;
+      patch.pacienteNombre = paciente.nombre;
+      patch.propietarioNombre = paciente.propietarioNombre;
+      patch.propietarioTelefono = paciente.propietarioTelefono;
+    }
+    await this.repo.actualizar(citaId, patch);
+  }
+
+  /** Al aprobar consulta: cierra la cita vinculada. */
+  async cerrarDesdeConsulta(
+    citaId: string,
+    consultaId: string,
+    historiaClinicaId: string | undefined,
+    user: AuthUser,
+  ): Promise<void> {
+    const cita = await this.obtener(citaId, user);
+    if (cita.consultaId && cita.consultaId !== consultaId) return;
+    await this.repo.actualizar(citaId, {
+      consultaId,
+      estado: 'realizada',
+      ...(historiaClinicaId ? { historiaClinicaId } : {}),
+    });
+  }
+
   async cambiarEstado(id: string, nuevo: EstadoCita, user: AuthUser): Promise<CitaDoc> {
     const cita = await this.obtener(id, user);
     if (cita.estado === nuevo) return cita;
     if (!puedeTransicionar(cita.estado, nuevo)) {
+      throw new BadRequestException(`Transicion invalida: ${cita.estado} -> ${nuevo}.`);
+    }
+    if (nuevo === 'realizada' && cita.pacienteId && !cita.consultaId) {
       throw new BadRequestException(
-        `Transicion invalida: ${cita.estado} -> ${nuevo}.`,
+        'Vincule una consulta antes de marcar la cita como realizada (use Atender).',
       );
     }
     await this.repo.actualizar(id, { estado: nuevo });
     return { ...cita, estado: nuevo };
+  }
+
+  private async cargarPaciente(pacienteId: string): Promise<PacienteSnapshot> {
+    const snap = await this.firebase.firestore.collection(COLLECTIONS.pacientes).doc(pacienteId).get();
+    if (!snap.exists) throw new NotFoundException(`Paciente ${pacienteId} no existe.`);
+    const d = snap.data() ?? {};
+    const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+    const nombre = str(d.nombre);
+    if (!nombre) throw new BadRequestException('Paciente sin nombre.');
+    const prop = d.propietario as Record<string, unknown> | undefined;
+    return {
+      id: snap.id,
+      orgId: str(d.orgId),
+      veterinarioId: str(d.veterinarioId),
+      nombre,
+      propietarioNombre: prop && typeof prop.nombre === 'string' ? prop.nombre : undefined,
+      propietarioTelefono:
+        prop && typeof prop.telefono === 'string'
+          ? prop.telefono
+          : prop && typeof prop.whatsapp === 'string'
+            ? prop.whatsapp
+            : undefined,
+    };
+  }
+
+  private assertPacienteTenant(user: AuthUser, paciente: PacienteSnapshot): void {
+    assertAcceso(user, {
+      orgId: paciente.orgId,
+      veterinarioId: paciente.veterinarioId,
+    });
   }
 }

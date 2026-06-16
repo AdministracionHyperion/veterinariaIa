@@ -1,6 +1,11 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { CitasService } from './citas.service';
-import { CrearCitaDto, ActualizarCitaDto, CambiarEstadoCitaDto } from './dto/cita.dto';
+import {
+  CrearCitaDto,
+  ActualizarCitaDto,
+  CambiarEstadoCitaDto,
+  VincularPacienteCitaDto,
+} from './dto/cita.dto';
 import { CitaDoc } from './cita.types';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthUser } from '../../common/auth/auth-user.interface';
@@ -31,6 +36,15 @@ export class CitasController {
     @CurrentUser() user: AuthUser,
   ): Promise<CitaDoc> {
     return this.citas.actualizar(id, dto, user);
+  }
+
+  @Patch(':id/vincular-paciente')
+  vincularPaciente(
+    @Param('id') id: string,
+    @Body() dto: VincularPacienteCitaDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<CitaDoc> {
+    return this.citas.vincularPaciente(id, dto.pacienteId, user);
   }
 
   @Patch(':id/estado')

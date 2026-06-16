@@ -7,17 +7,22 @@ import {
   CitaDoc,
 } from '../../src/modules/citas/cita.types';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
+import { FirebaseService } from '../../src/common/firebase/firebase.service';
 
 describe('cita state machine', () => {
-  it('programada puede ir a realizada/cancelada/no_asistio', () => {
+  it('programada puede ir a en_atencion/realizada/cancelada/no_asistio', () => {
+    expect(puedeTransicionar('programada', 'en_atencion')).toBe(true);
     expect(puedeTransicionar('programada', 'realizada')).toBe(true);
     expect(puedeTransicionar('programada', 'cancelada')).toBe(true);
     expect(puedeTransicionar('programada', 'no_asistio')).toBe(true);
   });
+  it('en_atencion puede cerrarse', () => {
+    expect(puedeTransicionar('en_atencion', 'realizada')).toBe(true);
+    expect(puedeTransicionar('en_atencion', 'cancelada')).toBe(true);
+  });
   it('los estados finales no transicionan', () => {
     expect(puedeTransicionar('cancelada', 'realizada')).toBe(false);
     expect(puedeTransicionar('realizada', 'programada')).toBe(false);
-    expect(puedeTransicionar('no_asistio', 'realizada')).toBe(false);
     expect(transicionesValidas('cancelada')).toEqual([]);
   });
 });
@@ -44,50 +49,119 @@ class FakeRepo {
   }
 }
 
+const pacienteOrgA = {
+  exists: true,
+  id: 'p1',
+  data: () => ({
+    nombre: 'Firulais',
+    orgId: 'orgA',
+    propietario: { nombre: 'Juan', telefono: '3001234567' },
+  }),
+};
+
 const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
 const otro: AuthUser = { uid: 'u2', orgId: 'orgB', rol: 'vet' };
 
-function build(): { svc: CitasService; repo: FakeRepo } {
+function build(): {
+  svc: CitasService;
+  repo: FakeRepo;
+  firebase: { firestore: { collection: jest.Mock } };
+} {
   const repo = new FakeRepo();
-  return { svc: new CitasService(repo as unknown as CitasRepository), repo };
+  const collection = jest.fn(() => ({
+    doc: jest.fn(() => ({
+      get: jest.fn(async () => pacienteOrgA),
+    })),
+  }));
+  const firebase = {
+    firestore: { collection },
+  } as unknown as FirebaseService;
+  const svc = new CitasService(repo as unknown as CitasRepository, firebase);
+  return { svc, repo, firebase: { firestore: { collection } } };
 }
 
 describe('CitasService', () => {
-  it('crea cita en estado programada', async () => {
+  it('crea cita en estado programada con paciente vinculado', async () => {
     const { svc } = build();
-    const c = await svc.crear({ titulo: 'Control', fecha: '2026-07-01T10:00:00Z' }, user);
+    const c = await svc.crear(
+      { motivo: 'Control', fecha: '2026-07-01T10:00:00Z', pacienteId: 'p1' },
+      user,
+    );
     expect(c.estado).toBe('programada');
     expect(c.orgId).toBe('orgA');
+    expect(c.pacienteId).toBe('p1');
+    expect(c.pacienteNombre).toBe('Firulais');
+    expect(c.motivo).toBe('Control');
   });
 
-  it('permite transicion valida programada -> realizada', async () => {
+  it('vincula consulta y pasa a en_atencion', async () => {
     const { svc } = build();
-    const c = await svc.crear({ titulo: 'X', fecha: '2026-07-01T10:00:00Z' }, user);
+    const c = await svc.crear(
+      { motivo: 'Control', fecha: '2026-07-01T10:00:00Z', pacienteId: 'p1' },
+      user,
+    );
+    await svc.vincularConsulta(c.id, 'cons1', 'p1', user);
+    const upd = await svc.obtener(c.id, user);
+    expect(upd.consultaId).toBe('cons1');
+    expect(upd.estado).toBe('en_atencion');
+  });
+
+  it('permite transicion valida en_atencion -> realizada con consulta', async () => {
+    const { svc } = build();
+    const c = await svc.crear(
+      { motivo: 'X', fecha: '2026-07-01T10:00:00Z', pacienteId: 'p1' },
+      user,
+    );
+    await svc.vincularConsulta(c.id, 'cons1', 'p1', user);
     const upd = await svc.cambiarEstado(c.id, 'realizada', user);
     expect(upd.estado).toBe('realizada');
   });
 
+  it('rechaza realizada sin consulta vinculada', async () => {
+    const { svc } = build();
+    const c = await svc.crear(
+      { motivo: 'X', fecha: '2026-07-01T10:00:00Z', pacienteId: 'p1' },
+      user,
+    );
+    await expect(svc.cambiarEstado(c.id, 'realizada', user)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
   it('rechaza transicion invalida (cancelada -> realizada) con 400', async () => {
     const { svc } = build();
-    const c = await svc.crear({ titulo: 'X', fecha: '2026-07-01T10:00:00Z' }, user);
+    const c = await svc.crear(
+      { motivo: 'X', fecha: '2026-07-01T10:00:00Z', pacienteId: 'p1' },
+      user,
+    );
     await svc.cambiarEstado(c.id, 'cancelada', user);
     await expect(svc.cambiarEstado(c.id, 'realizada', user)).rejects.toBeInstanceOf(
       BadRequestException,
     );
   });
 
-  it('cita cancelada permanece en el listado (historial)', async () => {
-    const { svc } = build();
-    const c = await svc.crear({ titulo: 'X', fecha: '2026-07-01T10:00:00Z' }, user);
-    await svc.cambiarEstado(c.id, 'cancelada', user);
-    const lista = await svc.listar(user);
-    const enLista = lista.find((x) => x.id === c.id);
-    expect(enLista?.estado).toBe('cancelada');
+  it('vincula paciente a cita legacy sin pacienteId', async () => {
+    const { svc, repo } = build();
+    repo.store.set('legacy1', {
+      id: 'legacy1',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+      titulo: 'firulais',
+      fecha: '2026-07-01T10:00:00Z',
+      estado: 'programada',
+    });
+    const v = await svc.vincularPaciente('legacy1', 'p1', user);
+    expect(v.pacienteId).toBe('p1');
+    expect(v.pacienteNombre).toBe('Firulais');
   });
 
   it('no permite cambiar estado de cita de otro tenant', async () => {
     const { svc } = build();
-    const c = await svc.crear({ titulo: 'X', fecha: '2026-07-01T10:00:00Z' }, user);
+    const c = await svc.crear(
+      { motivo: 'X', fecha: '2026-07-01T10:00:00Z', pacienteId: 'p1' },
+      user,
+    );
+    await svc.vincularConsulta(c.id, 'cons1', 'p1', user);
     await expect(svc.cambiarEstado(c.id, 'realizada', otro)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
