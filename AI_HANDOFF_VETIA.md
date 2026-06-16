@@ -108,6 +108,18 @@ Cubre POST/PATCH/DELETE/aprobar incl. DELETE tenant OK, cross-tenant 403, 404, a
 Comando usado:
 `firebase deploy --only firestore:rules,firestore:indexes,storage --project vethosia-production`
 
+## Infra GCP API (sin deploy Cloud Run aún)
+
+| Recurso | Estado |
+|---------|--------|
+| gcloud project | `vethosia-production` |
+| APIs | Run, Cloud Build, Artifact Registry, Secret Manager, Cloud Tasks, IAM Credentials |
+| Cloud Tasks | `vetia-ia` @ `us-central1` (RUNNING) |
+| Artifact Registry | `vethosia-api` (Docker, `us-central1`, 0 imágenes) |
+| Imagen futura | `us-central1-docker.pkg.dev/vethosia-production/vethosia-api/vetia-api` |
+| Secret Manager | 9 contenedores creados, **0 versiones** (valores pendientes) |
+| Cloud Run | **no desplegado** |
+
 ## Firebase Hosting (frontend prod)
 
 - `firebase.json` → `hosting.public`: `frontend/dist`.
@@ -119,8 +131,8 @@ Comando usado:
 
 ## Siguiente paso
 
-Reglas/indexes/storage **desplegados** en prod. Pendiente: Cloud Run (API), secrets GSM, build+deploy Hosting, dominios custom, bootstrap org.
+Infra GCP base lista. **Cargar versiones de secrets** → build/push imagen API → deploy Cloud Run `vetia-api` → domain `api.vethosia.com` → Hosting frontend → bootstrap org.
 
 ---
 
-_Última actualización: 2026-06-16 (reglas Firebase desplegadas en vethosia-production)_
+_Última actualización: 2026-06-16 (infra GCP: APIs, queue, Artifact Registry, secrets vacíos)_

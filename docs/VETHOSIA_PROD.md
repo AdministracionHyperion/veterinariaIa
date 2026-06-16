@@ -67,36 +67,40 @@ firebase deploy --only firestore:rules,firestore:indexes,storage --project vetho
 
 ### 4. Cloud Run (API)
 
-- [ ] Habilitar APIs: Cloud Run, Artifact Registry, Cloud Build.
-- [ ] Build imagen (`api/Dockerfile`) y deploy servicio (p. ej. `vethosia-api`, región `us-central1`).
+- [x] Habilitar APIs: Cloud Run, Artifact Registry, Cloud Build, Secret Manager, Cloud Tasks, IAM Credentials (**2026-06-16**).
+- [x] Artifact Registry repo **`vethosia-api`** (Docker, `us-central1`) — sin imagen aún.
+- [ ] Build imagen (`api/Dockerfile`) → `us-central1-docker.pkg.dev/vethosia-production/vethosia-api/vetia-api`.
+- [ ] Deploy servicio Cloud Run **`vetia-api`**, región `us-central1`.
 - [ ] Service account de Run: roles Firestore, Storage, Cloud Tasks Enqueuer, Secret Accessor.
 - [ ] Domain mapping: `api.vethosia.com` (registros DNS desde consola).
 
 ### 5. Cloud Tasks
 
+**Estado: creada 2026-06-16** — cola `vetia-ia` en `us-central1` (RUNNING).
+
 ```bash
 gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-production
 ```
 
-(Nombre de cola alineado con `CLOUD_TASKS_QUEUE` en la API.)
+(Nombre alineado con `CLOUD_TASKS_QUEUE` en la API.)
 
 ### 6. Secret Manager
 
-Crear secrets (solo nombres; valores fuera del repo):
+**Estado: contenedores creados 2026-06-16** — **sin versiones/valores aún** (añadir con `gcloud secrets versions add`).
 
-| Secret | Uso |
-|--------|-----|
-| `ANTHROPIC_API_KEY` | LLM SOAP |
-| `OPENAI_API_KEY` | STT |
-| `GEMINI_API_KEY` | Fallback / live tests |
-| `IA_WORKER_SECRET` | Header worker `/v1/ia/procesar` |
-| `EMAIL_PASS` | SMTP (o usar `SENDGRID_API_KEY`) |
-| `SENDGRID_API_KEY` | Email opcional |
-| `WOMPI_PRIVATE_KEY` | Pagos |
-| `WOMPI_EVENTS_SECRET` | Webhook Wompi |
-| `INVITE_SECRET` | Tokens de invitación (fuerte, no default dev) |
+| Secret | Uso | Versión |
+|--------|-----|---------|
+| `ANTHROPIC_API_KEY` | LLM SOAP | pendiente |
+| `OPENAI_API_KEY` | STT | pendiente |
+| `GEMINI_API_KEY` | Fallback / live tests | pendiente |
+| `IA_WORKER_SECRET` | Header worker `/v1/ia/procesar` | pendiente |
+| `EMAIL_PASS` | SMTP (o usar `SENDGRID_API_KEY`) | pendiente |
+| `SENDGRID_API_KEY` | Email opcional | pendiente |
+| `WOMPI_PRIVATE_KEY` | Pagos | pendiente |
+| `WOMPI_EVENTS_SECRET` | Webhook Wompi | pendiente |
+| `INVITE_SECRET` | Tokens de invitación | pendiente |
 
-Montar en Cloud Run con `--set-secrets`.
+Montar en Cloud Run con `--set-secrets` **después** de cargar versiones.
 
 ### 7. Frontend Hosting
 
