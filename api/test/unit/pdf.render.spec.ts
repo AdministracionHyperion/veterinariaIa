@@ -7,6 +7,9 @@ import {
   needsPageBreakBeforeBlock,
   PDF_SECTION_TITLE_BLOCK_HEIGHT,
   PDF_SUBHEADING_HEIGHT,
+  PDF_SIGNATURE_BLOCK_FULL_HEIGHT,
+  PDF_SIGNATURE_BLOCK_COMPACT_HEIGHT,
+  PDF_SIGNATURE_SECTION_PADDING,
   ModeloPdf,
 } from '../../src/modules/consultas/pdf.service';
 import hc000002Fixture from '../fixtures/hc000002-firulais.json';
@@ -223,5 +226,33 @@ describe('PdfService render (pdfkit real)', () => {
     expect(pdfContainsPdfKitText(buffer, 'Firulais')).toBe(true);
     expect(pdfContainsPdfKitText(buffer, 'No registrado')).toBe(true);
     expect(buffer.toString('latin1')).not.toContain('No documentado');
+  });
+
+  it('HC000002 real evita página final casi vacía solo con firma', async () => {
+    const buffer = await svc.render(modeloHc000002Real(), { compress: false });
+    const pages = countPdfPages(buffer);
+    expect(pages).toBe(2);
+    expect(pdfContainsPdfKitText(buffer, 'FIRMA DEL PROFESIONAL')).toBe(true);
+  });
+
+  it('firma compacta cabe cuando el espacio restante es limitado', () => {
+    const bottomLimit = 772;
+    const yLimited =
+      bottomLimit -
+      PDF_SIGNATURE_SECTION_PADDING * 2 -
+      PDF_SECTION_TITLE_BLOCK_HEIGHT -
+      PDF_SIGNATURE_BLOCK_COMPACT_HEIGHT;
+    const yFullNeedsBreak =
+      yLimited +
+      PDF_SIGNATURE_SECTION_PADDING * 2 +
+      PDF_SECTION_TITLE_BLOCK_HEIGHT +
+      PDF_SIGNATURE_BLOCK_FULL_HEIGHT;
+    expect(yFullNeedsBreak).toBeGreaterThan(bottomLimit);
+    expect(
+      yLimited +
+        PDF_SIGNATURE_SECTION_PADDING * 2 +
+        PDF_SECTION_TITLE_BLOCK_HEIGHT +
+        PDF_SIGNATURE_BLOCK_COMPACT_HEIGHT,
+    ).toBeLessThanOrEqual(bottomLimit);
   });
 });

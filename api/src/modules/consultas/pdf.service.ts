@@ -123,6 +123,15 @@ export function displayPdfSection(value: string): string {
 /** Altura del bloque de título de sección (padding + drawBlockTitle). */
 export const PDF_SECTION_TITLE_BLOCK_HEIGHT = 22;
 
+/** Altura del bloque de firma en layout estándar. */
+export const PDF_SIGNATURE_BLOCK_FULL_HEIGHT = 96;
+
+/** Altura del bloque de firma compacto (espacio limitado al final de página). */
+export const PDF_SIGNATURE_BLOCK_COMPACT_HEIGHT = 76;
+
+/** Padding vertical de la sección de firma (antes del título + después del bloque). */
+export const PDF_SIGNATURE_SECTION_PADDING = 6;
+
 /** Altura de un subheading antes del primer bloque de contenido. */
 export const PDF_SUBHEADING_HEIGHT = 13;
 
@@ -570,21 +579,17 @@ class PdfLayout {
       { minFirstBlockHeight: this.measureHighlightBoxHeight(m.planTerapeutico) },
     );
 
-    this.drawSection('Evolución', () => {
-      this.drawParagraph(m.evolucion);
-    });
+    if (m.evolucion !== ND) {
+      this.drawSection('Evolución', () => {
+        this.drawParagraph(m.evolucion);
+      });
+    }
 
     this.drawSection('Observaciones y anexos', () => {
       this.drawParagraph(m.observaciones);
     });
 
-    this.drawSection(
-      'Firma del profesional',
-      () => {
-        this.drawProfessionalSignature(m.vetNombre, m.matricula, m.entidad.nombre, m.fechaImpresion);
-      },
-      { minFirstBlockHeight: this.measureSignatureBlockHeight() },
-    );
+    this.drawSignatureSection(m);
   }
 
   drawFooters(tagline: string): void {
@@ -723,8 +728,109 @@ class PdfLayout {
     return bodyH + pad * 2;
   }
 
-  private measureSignatureBlockHeight(): number {
-    return 96;
+  private measureSignatureBlockHeight(compact = false): number {
+    return compact ? PDF_SIGNATURE_BLOCK_COMPACT_HEIGHT : PDF_SIGNATURE_BLOCK_FULL_HEIGHT;
+  }
+
+  /** Espacio vertical total de la sección firma (padding + título + bloque). */
+  private measureSignatureSectionHeight(compact = false): number {
+    return (
+      PDF_SIGNATURE_SECTION_PADDING * 2 +
+      PDF_SECTION_TITLE_BLOCK_HEIGHT +
+      this.measureSignatureBlockHeight(compact)
+    );
+  }
+
+  /** Firma compacta sin título de sección (el bloque ya incluye encabezado). */
+  private measureInlineSignatureHeight(compact = true): number {
+    return PDF_SIGNATURE_SECTION_PADDING + this.measureSignatureBlockHeight(compact) + 4;
+  }
+
+  /**
+   * Coloca la firma al final de la página actual en modo compacto si cabe;
+   * evita saltar a una página casi vacía solo para la firma.
+   */
+  private drawSignatureSection(m: ModeloPdf): void {
+    this.syncY();
+    const fitsOnPage = (compact: boolean) =>
+      this.y + this.measureSignatureSectionHeight(compact) <= this.bottomLimit;
+    const fitsInline = () => this.y + this.measureInlineSignatureHeight(true) <= this.bottomLimit;
+
+    let compact = false;
+    let inline = false;
+    let signatureOnlyPage = false;
+
+    if (fitsOnPage(false)) {
+      compact = false;
+    } else if (fitsOnPage(true)) {
+      compact = true;
+    } else if (fitsInline()) {
+      compact = true;
+      inline = true;
+    } else {
+      this.newPage();
+      signatureOnlyPage = true;
+      compact = false;
+    }
+
+    if (signatureOnlyPage) {
+      this.drawOfficialEmissionBlock();
+    }
+
+    if (inline) {
+      this.y += PDF_SIGNATURE_SECTION_PADDING;
+      this.drawProfessionalSignature(m.vetNombre, m.matricula, m.entidad.nombre, m.fechaImpresion, {
+        compact: true,
+      });
+      this.y += 4;
+    } else {
+      this.y += PDF_SIGNATURE_SECTION_PADDING;
+      this.drawBlockTitle('Firma del profesional');
+      this.drawProfessionalSignature(m.vetNombre, m.matricula, m.entidad.nombre, m.fechaImpresion, {
+        compact,
+      });
+      this.y += PDF_SIGNATURE_SECTION_PADDING;
+    }
+    this.resetCursor();
+  }
+
+  /** Bloque de validez oficial cuando la firma cae sola en una página nueva (evita p3 vacía). */
+  private drawOfficialEmissionBlock(): void {
+    const pad = 12;
+    const lines = [
+      'Documento generado por Vethos AI a partir del registro clínico aprobado.',
+      'Este documento tiene validez como soporte de historia clínica veterinaria.',
+      'La información refleja el estado documentado al momento de la consulta.',
+    ];
+    this.doc.font('Helvetica').fontSize(8.5);
+    const bodyH = lines.reduce(
+      (h, line) => h + this.doc.heightOfString(line, { width: this.contentWidth - pad * 2, lineGap: 1 }) + 4,
+      0,
+    );
+    const blockH = bodyH + pad * 2 + 16;
+    this.ensureSpace(blockH + 8);
+
+    this.doc.save();
+    this.doc.roundedRect(this.left, this.y, this.contentWidth, blockH, 5).fill(COLOR.brandSoft);
+    this.doc
+      .roundedRect(this.left, this.y, this.contentWidth, blockH, 5)
+      .strokeColor(COLOR.border)
+      .lineWidth(0.5)
+      .stroke();
+    this.doc.fillColor(COLOR.brandDark).font('Helvetica-Bold').fontSize(8);
+    this.doc.text('EMISIÓN OFICIAL DEL DOCUMENTO', this.left + pad, this.y + pad);
+    this.doc.fillColor(COLOR.text).font('Helvetica').fontSize(8.5);
+    let lineY = this.y + pad + 16;
+    lines.forEach((line) => {
+      this.doc.text(line, this.left + pad, lineY, {
+        width: this.contentWidth - pad * 2,
+        lineGap: 1,
+      });
+      lineY += this.doc.heightOfString(line, { width: this.contentWidth - pad * 2, lineGap: 1 }) + 4;
+    });
+    this.doc.restore();
+    this.y += blockH + 8;
+    this.resetCursor();
   }
 
   private drawHeaderBand(entidad: ModeloPdf['entidad']): void {
@@ -878,7 +984,7 @@ class PdfLayout {
     this.y += 4;
     this.drawBlockTitle(title);
     render();
-    this.y += 10;
+    this.y += 6;
     this.resetCursor();
   }
 
@@ -1114,7 +1220,7 @@ class PdfLayout {
       lineGap: 2,
     });
     this.syncY();
-    this.y += 6;
+    this.y += 4;
     this.resetCursor();
   }
 
@@ -1123,9 +1229,11 @@ class PdfLayout {
     matricula: string,
     entidad: string,
     fechaEmision: string,
+    opts?: { compact?: boolean },
   ): void {
-    const blockH = 96;
-    this.ensureSpace(blockH + 8);
+    const compact = opts?.compact ?? false;
+    const blockH = this.measureSignatureBlockHeight(compact);
+    this.ensureSpace(blockH + 4);
     this.doc.save();
     this.doc.roundedRect(this.left, this.y, this.contentWidth, blockH, 5).fill('#FAFBFC');
     this.doc
@@ -1134,25 +1242,39 @@ class PdfLayout {
       .lineWidth(0.5)
       .stroke();
 
-    this.doc.fillColor(COLOR.muted).font('Helvetica-Bold').fontSize(7.5);
-    this.doc.text('FIRMA DEL PROFESIONAL', this.left + 14, this.y + 10);
+    const padX = 14;
+    const labelSize = compact ? 7 : 7.5;
+    const nameSize = compact ? 9.5 : 10;
+    const metaSize = compact ? 8 : 8.5;
+    const labelY = compact ? 8 : 10;
+    const lineY = compact ? 28 : 38;
+    const nameY = compact ? 32 : 44;
+    const metaStartY = compact ? 44 : 58;
+    const metaGap = compact ? 10 : 12;
+
+    this.doc.fillColor(COLOR.muted).font('Helvetica-Bold').fontSize(labelSize);
+    this.doc.text('FIRMA DEL PROFESIONAL', this.left + padX, this.y + labelY);
 
     this.doc
       .strokeColor(COLOR.text)
       .lineWidth(0.6)
-      .moveTo(this.left + 14, this.y + 38)
-      .lineTo(this.left + 220, this.y + 38)
+      .moveTo(this.left + padX, this.y + lineY)
+      .lineTo(this.left + (compact ? 180 : 220), this.y + lineY)
       .stroke();
 
-    this.doc.fillColor(COLOR.text).font('Helvetica-Bold').fontSize(10);
-    this.doc.text(`Dr(a). ${vetNombre}`, this.left + 14, this.y + 44);
-    this.doc.font('Helvetica').fontSize(8.5).fillColor(COLOR.muted);
-    this.doc.text(`Matrícula: ${displayPdfField(matricula)}`, this.left + 14, this.y + 58);
-    this.doc.text(`Entidad: ${displayPdfField(entidad)}`, this.left + 14, this.y + 70);
-    this.doc.text(`Fecha de emisión: ${displayPdfField(fechaEmision)}`, this.left + 14, this.y + 82);
+    this.doc.fillColor(COLOR.text).font('Helvetica-Bold').fontSize(nameSize);
+    this.doc.text(`Dr(a). ${vetNombre}`, this.left + padX, this.y + nameY);
+    this.doc.font('Helvetica').fontSize(metaSize).fillColor(COLOR.muted);
+    this.doc.text(`Matrícula: ${displayPdfField(matricula)}`, this.left + padX, this.y + metaStartY);
+    this.doc.text(`Entidad: ${displayPdfField(entidad)}`, this.left + padX, this.y + metaStartY + metaGap);
+    this.doc.text(
+      `Fecha de emisión: ${displayPdfField(fechaEmision)}`,
+      this.left + padX,
+      this.y + metaStartY + metaGap * 2,
+    );
 
     this.doc.restore();
-    this.y += blockH + 8;
+    this.y += blockH + 4;
     this.resetCursor();
   }
 }
