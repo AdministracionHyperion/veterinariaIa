@@ -90,12 +90,21 @@ Cubre POST/PATCH/DELETE/aprobar incl. DELETE tenant OK, cross-tenant 403, 404, a
 
 ## Higiene patch
 
-`.gitignore` cubre `.env*`, logs Firebase, `test-results/`, `e2e-screenshots/`.
+`.gitignore` cubre `.env*`, logs Firebase, `test-results/`, `e2e-screenshots/`, `vetia-local-fixes.patch`.
+
+## Firebase Hosting (frontend prod)
+
+- `firebase.json` → `hosting.public`: `frontend/dist` (build Vite).
+- Rewrite SPA: `**` → `/index.html` (React Router).
+- Dominio futuro: `vethosia.com` / `www.vethosia.com`; API: `https://api.vethosia.com`.
+- Build previo: `cd frontend && npm run build` (inyectar `VITE_*` prod en CI o entorno local, no commitear).
+- Deploy (cuando haya credenciales): `firebase deploy --only hosting --project vetia-dd652`.
+- Preview local: `firebase emulators:start --only hosting` (sirve `frontend/dist` si existe).
 
 ## Siguiente paso
 
-`lib/orgContext.ts` sin cablear. Legacy flag off conserva whitelist Firestore cliente.
+Deploy API Cloud Run + secrets GSM; luego hosting con `VITE_*` prod. `lib/orgContext.ts` sin cablear.
 
 ---
 
-_Última actualización: 2026-06-15 (whitelist acceso vía GET /v1/me)_
+_Última actualización: 2026-06-15 (Firebase Hosting en firebase.json)_
