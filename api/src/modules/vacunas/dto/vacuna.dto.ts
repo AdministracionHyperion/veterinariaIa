@@ -14,3 +14,11 @@ export class ActualizarVacunaDto {
   @IsOptional() @IsISO8601() proximaDosis?: string;
   @IsOptional() @IsString() @MaxLength(2000) notas?: string;
 }
+
+/** Body de POST anidado bajo /pacientes/:pacienteId/vacunas (pacienteId va en la URL). */
+export class CrearVacunaPacienteDto {
+  @IsString() @MinLength(1) @MaxLength(120) nombre!: string;
+  @IsOptional() @IsISO8601() aplicada?: string;
+  @IsOptional() @IsISO8601() proximaDosis?: string;
+  @IsOptional() @IsString() @MaxLength(2000) notas?: string;
+}

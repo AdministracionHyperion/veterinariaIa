@@ -30,9 +30,10 @@ describe('feature API layers (/v1)', () => {
   it('vacunas: por paciente + pendientes', async () => {
     api.get.mockResolvedValueOnce({ data: [{ id: 'v1' }] });
     expect(await listarVacunasPaciente('p1')).toHaveLength(1);
-    expect(api.get).toHaveBeenCalledWith('/v1/vacunas', { params: { pacienteId: 'p1' } });
+    expect(api.get).toHaveBeenCalledWith('/v1/pacientes/p1/vacunas');
     api.post.mockResolvedValue({ data: { id: 'v2' } });
     await crearVacuna({ pacienteId: 'p1', nombre: 'Rabia' });
+    expect(api.post).toHaveBeenCalledWith('/v1/pacientes/p1/vacunas', { nombre: 'Rabia' });
     api.get.mockResolvedValueOnce({ data: { proximas: 3 } });
     expect(await vacunasPendientes()).toBe(3);
   });

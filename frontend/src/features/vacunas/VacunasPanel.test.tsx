@@ -1,0 +1,99 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+vi.mock('./api', () => ({
+  listarVacunasPaciente: vi.fn(),
+  crearVacuna: vi.fn(),
+  actualizarVacuna: vi.fn(),
+  eliminarVacuna: vi.fn(),
+  etiquetaEstadoVacuna: (e?: string) => (e === 'vencida' ? 'Vencida' : 'Al día'),
+  fechaVacuna: (v: { aplicada?: string; proximaDosis?: string }) => v.proximaDosis ?? v.aplicada,
+  toDateInput: (iso?: string) => (iso ? iso.slice(0, 10) : ''),
+}));
+
+import VacunasPanel from './VacunasPanel';
+import {
+  listarVacunasPaciente,
+  crearVacuna,
+  actualizarVacuna,
+  eliminarVacuna,
+} from './api';
+
+const vacunasMock = vi.mocked({
+  listarVacunasPaciente,
+  crearVacuna,
+  actualizarVacuna,
+  eliminarVacuna,
+});
+
+function renderPanel(pacienteId = 'p1') {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <VacunasPanel pacienteId={pacienteId} />
+    </QueryClientProvider>,
+  );
+}
+
+describe('VacunasPanel', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vacunasMock.listarVacunasPaciente.mockResolvedValue([
+      {
+        id: 'v1',
+        pacienteId: 'p1',
+        nombre: 'Rabia',
+        proximaDosis: '2026-12-01',
+        estado: 'al_dia',
+      },
+    ]);
+    vacunasMock.crearVacuna.mockResolvedValue({
+      id: 'v2',
+      pacienteId: 'p1',
+      nombre: 'Parvo',
+    });
+    vacunasMock.actualizarVacuna.mockResolvedValue({
+      id: 'v1',
+      pacienteId: 'p1',
+      nombre: 'Rabia anual',
+    });
+    vacunasMock.eliminarVacuna.mockResolvedValue(undefined);
+    vi.stubGlobal('confirm', vi.fn(() => true));
+  });
+
+  it('muestra vacunas con nombre, fecha y estado', async () => {
+    renderPanel();
+    expect(await screen.findByText('Rabia')).toBeInTheDocument();
+    expect(screen.getByText('Al día')).toBeInTheDocument();
+  });
+
+  it('permite editar una vacuna', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText('Rabia');
+    await user.click(screen.getByRole('button', { name: /editar rabia/i }));
+    const input = screen.getByLabelText('Editar nombre');
+    await user.clear(input);
+    await user.type(input, 'Rabia anual');
+    await user.click(screen.getByRole('button', { name: /guardar/i }));
+    await waitFor(() => {
+      expect(vacunasMock.actualizarVacuna).toHaveBeenCalledWith('p1', 'v1', {
+        nombre: 'Rabia anual',
+        proximaDosis: '2026-12-01',
+      });
+    });
+  });
+
+  it('elimina con confirmación', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText('Rabia');
+    await user.click(screen.getByRole('button', { name: /eliminar rabia/i }));
+    expect(window.confirm).toHaveBeenCalled();
+    await waitFor(() => {
+      expect(vacunasMock.eliminarVacuna).toHaveBeenCalledWith('p1', 'v1');
+    });
+  });
+});

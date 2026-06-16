@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { VacunasRepository } from './vacunas.repository';
 import { VacunaDoc, calcularEstadoVacuna } from './vacuna.types';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import { assertAcceso } from '../../common/auth/access';
+import { PacientesService } from '../pacientes/pacientes.service';
 
 export interface CrearVacunaInput {
   pacienteId: string;
@@ -14,7 +15,10 @@ export interface CrearVacunaInput {
 
 @Injectable()
 export class VacunasService {
-  constructor(private readonly repo: VacunasRepository) {}
+  constructor(
+    private readonly repo: VacunasRepository,
+    private readonly pacientes: PacientesService,
+  ) {}
 
   // Devuelve la vacuna con su estado calculado (no se persiste el estado).
   private conEstado(v: VacunaDoc, hoy = new Date()): VacunaDoc {
@@ -22,6 +26,7 @@ export class VacunasService {
   }
 
   async crear(input: CrearVacunaInput, user: AuthUser): Promise<VacunaDoc> {
+    await this.assertPacienteDelTenant(input.pacienteId, user);
     const v = await this.repo.crear({
       ...input,
       orgId: user.orgId,
@@ -31,6 +36,7 @@ export class VacunasService {
   }
 
   async listarPorPaciente(pacienteId: string, user: AuthUser): Promise<VacunaDoc[]> {
+    await this.assertPacienteDelTenant(pacienteId, user);
     const vacunas = await this.repo.listarPorPaciente(pacienteId);
     // filtramos por tenant a mano (defensa en profundidad).
     return vacunas.filter((v) => this.accesible(user, v)).map((v) => this.conEstado(v));
@@ -39,14 +45,47 @@ export class VacunasService {
   async actualizar(id: string, campos: Partial<CrearVacunaInput>, user: AuthUser): Promise<VacunaDoc> {
     const v = await this.repo.getById(id);
     assertAcceso(user, v);
+    await this.assertPacienteDelTenant(v.pacienteId, user);
     await this.repo.actualizar(id, campos);
+    return this.conEstado({ ...v, ...campos });
+  }
+
+  async actualizarPorPaciente(
+    pacienteId: string,
+    vacunaId: string,
+    campos: Partial<CrearVacunaInput>,
+    user: AuthUser,
+  ): Promise<VacunaDoc> {
+    await this.assertPacienteDelTenant(pacienteId, user);
+    const v = await this.repo.getById(vacunaId);
+    assertAcceso(user, v);
+    if (v.pacienteId !== pacienteId) {
+      throw new NotFoundException(`Vacuna ${vacunaId} no pertenece al paciente ${pacienteId}.`);
+    }
+    await this.repo.actualizar(vacunaId, campos);
     return this.conEstado({ ...v, ...campos });
   }
 
   async eliminar(id: string, user: AuthUser): Promise<{ eliminado: true }> {
     const v = await this.repo.getById(id);
     assertAcceso(user, v);
+    await this.assertPacienteDelTenant(v.pacienteId, user);
     await this.repo.eliminar(id);
+    return { eliminado: true };
+  }
+
+  async eliminarPorPaciente(
+    pacienteId: string,
+    vacunaId: string,
+    user: AuthUser,
+  ): Promise<{ eliminado: true }> {
+    await this.assertPacienteDelTenant(pacienteId, user);
+    const v = await this.repo.getById(vacunaId);
+    assertAcceso(user, v);
+    if (v.pacienteId !== pacienteId) {
+      throw new NotFoundException(`Vacuna ${vacunaId} no pertenece al paciente ${pacienteId}.`);
+    }
+    await this.repo.eliminar(vacunaId);
     return { eliminado: true };
   }
 
@@ -57,6 +96,10 @@ export class VacunasService {
       user.orgId ? { orgId: user.orgId } : { uid: user.uid },
     );
     return vacunas.filter((v) => calcularEstadoVacuna(v.proximaDosis, hoy) === 'proxima').length;
+  }
+
+  private async assertPacienteDelTenant(pacienteId: string, user: AuthUser): Promise<void> {
+    await this.pacientes.obtener(pacienteId, user);
   }
 
   private accesible(user: AuthUser, v: VacunaDoc): boolean {

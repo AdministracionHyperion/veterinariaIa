@@ -1,7 +1,9 @@
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { VacunasService } from '../../src/modules/vacunas/vacunas.service';
 import { VacunasRepository } from '../../src/modules/vacunas/vacunas.repository';
 import { calcularEstadoVacuna, VacunaDoc } from '../../src/modules/vacunas/vacuna.types';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
+import { PacientesService } from '../../src/modules/pacientes/pacientes.service';
 
 const HOY = new Date('2026-06-14T12:00:00Z');
 
@@ -36,9 +38,14 @@ class FakeRepo {
     return doc;
   }
   async getById(id: string): Promise<VacunaDoc> {
-    return { ...(this.store.get(id) as VacunaDoc) };
+    const doc = this.store.get(id);
+    if (!doc) throw new NotFoundException(`Vacuna ${id} no existe.`);
+    return { ...doc };
   }
-  async actualizar(): Promise<void> {}
+  async actualizar(id: string, data: Partial<VacunaDoc>): Promise<void> {
+    const prev = this.store.get(id);
+    if (prev) this.store.set(id, { ...prev, ...data });
+  }
   async eliminar(id: string): Promise<void> {
     this.store.delete(id);
   }
@@ -50,11 +57,31 @@ class FakeRepo {
   }
 }
 
+class FakePacientes {
+  accesibles = new Set<string>(['p1']);
+  async obtener(id: string, user: AuthUser) {
+    if (!this.accesibles.has(id)) {
+      throw new ForbiddenException('No tienes acceso a este recurso (otro tenant/dueño).');
+    }
+    return { id, orgId: user.orgId, veterinarioId: user.uid, nombre: 'Paciente' };
+  }
+}
+
 const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
+
+function build() {
+  const repo = new FakeRepo();
+  const pacientes = new FakePacientes();
+  const svc = new VacunasService(
+    repo as unknown as VacunasRepository,
+    pacientes as unknown as PacientesService,
+  );
+  return { svc, repo, pacientes };
+}
 
 describe('VacunasService', () => {
   it('crear devuelve la vacuna con estado calculado', async () => {
-    const svc = new VacunasService(new FakeRepo() as unknown as VacunasRepository);
+    const { svc } = build();
     const v = await svc.crear(
       { pacienteId: 'p1', nombre: 'Rabia', proximaDosis: '2026-06-13T12:00:00Z' },
       user,
@@ -63,12 +90,77 @@ describe('VacunasService', () => {
     expect(v.orgId).toBe('orgA');
   });
 
+  it('crear rechaza paciente de otro tenant', async () => {
+    const { svc, pacientes } = build();
+    pacientes.accesibles.clear();
+    await expect(
+      svc.crear({ pacienteId: 'p2', nombre: 'Rabia' }, user),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('listarPorPaciente filtra vacunas de otro tenant', async () => {
+    const { svc, repo } = build();
+    await repo.crear({
+      pacienteId: 'p1',
+      nombre: 'A',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+    });
+    await repo.crear({
+      pacienteId: 'p1',
+      nombre: 'B',
+      orgId: 'orgB',
+      veterinarioId: 'u2',
+    });
+    const list = await svc.listarPorPaciente('p1', user);
+    expect(list).toHaveLength(1);
+    expect(list[0].nombre).toBe('A');
+  });
+
+  it('actualizarPorPaciente valida pacienteId en la URL', async () => {
+    const { svc, repo } = build();
+    const v = await repo.crear({
+      pacienteId: 'p1',
+      nombre: 'Rabia',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+    });
+    await expect(
+      svc.actualizarPorPaciente('pOtro', v.id, { nombre: 'X' }, user),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('actualizarPorPaciente rechaza vacuna de otro paciente', async () => {
+    const { svc, repo, pacientes } = build();
+    pacientes.accesibles.add('p2');
+    const v = await repo.crear({
+      pacienteId: 'p2',
+      nombre: 'Parvo',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+    });
+    await expect(
+      svc.actualizarPorPaciente('p1', v.id, { nombre: 'X' }, user),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('eliminarPorPaciente borra vacuna del paciente', async () => {
+    const { svc, repo } = build();
+    const v = await repo.crear({
+      pacienteId: 'p1',
+      nombre: 'Rabia',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+    });
+    await svc.eliminarPorPaciente('p1', v.id, user);
+    expect(repo.store.has(v.id)).toBe(false);
+  });
+
   it('contarProximas cuenta solo las proximas a vencer', async () => {
-    const repo = new FakeRepo();
-    const svc = new VacunasService(repo as unknown as VacunasRepository);
-    await svc.crear({ pacienteId: 'p1', nombre: 'A', proximaDosis: '2026-06-20T12:00:00Z' }, user); // proxima
-    await svc.crear({ pacienteId: 'p1', nombre: 'B', proximaDosis: '2026-12-20T12:00:00Z' }, user); // al_dia
-    await svc.crear({ pacienteId: 'p1', nombre: 'C', proximaDosis: '2026-01-01T12:00:00Z' }, user); // vencida
+    const { svc } = build();
+    await svc.crear({ pacienteId: 'p1', nombre: 'A', proximaDosis: '2026-06-20T12:00:00Z' }, user);
+    await svc.crear({ pacienteId: 'p1', nombre: 'B', proximaDosis: '2026-12-20T12:00:00Z' }, user);
+    await svc.crear({ pacienteId: 'p1', nombre: 'C', proximaDosis: '2026-01-01T12:00:00Z' }, user);
     const n = await svc.contarProximas(user, HOY);
     expect(n).toBe(1);
   });
