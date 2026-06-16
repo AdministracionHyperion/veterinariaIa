@@ -12,9 +12,9 @@ rewrites SPA (todas las rutas -> `/index.html`, necesario para React Router).
 
 ```
 VITE_FIREBASE_API_KEY=...
-VITE_FIREBASE_AUTH_DOMAIN=vethosia-prod.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=vethosia-prod
-VITE_FIREBASE_STORAGE_BUCKET=vethosia-prod.appspot.com
+VITE_FIREBASE_AUTH_DOMAIN=vethosia-production.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=vethosia-production
+VITE_FIREBASE_STORAGE_BUCKET=vethosia-production.firebasestorage.app
 VITE_FIREBASE_MESSAGING_SENDER_ID=...
 VITE_FIREBASE_APP_ID=...
 VITE_API_BASE_URL=https://<tu-api-en-cloud-run>      # URL del backend NestJS

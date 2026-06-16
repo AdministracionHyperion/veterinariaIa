@@ -5,7 +5,7 @@ líos típicos. Los comandos son para **Windows / PowerShell** (usá `;` para en
 
 > Pre-requisitos: Node 20, **Java JDK 21+** (Firebase CLI 15 exige Java 21 para emuladores),
 > `firebase-tools` global (`npm i -g firebase-tools`), y opcional `gcloud` para deploy.
-> Proyecto Firebase por defecto: `vethosia-prod` (en `.firebaserc`). Prod desde cero: [VETHOSIA_PROD.md](./VETHOSIA_PROD.md).
+> Proyecto Firebase por defecto: `vethosia-production` (en `.firebaserc`). Prod desde cero: [VETHOSIA_PROD.md](./VETHOSIA_PROD.md).
 
 ---
 
@@ -47,7 +47,7 @@ npm run seed:e2e-local
 # Credenciales: vet@vetia.local / VetIA-Local-2026!
 
 # 1) Emuladores (terminal 1)
-firebase emulators:start --only firestore,auth,storage --project vethosia-prod
+firebase emulators:start --only firestore,auth,storage --project vethosia-production
 # UI: http://127.0.0.1:4000
 
 # 2) API (terminal 2)
@@ -139,13 +139,13 @@ cd frontend ; npx playwright test e2e/ia-mock-local.spec.ts
 
 ```powershell
 # 1) Emuladores (terminal 1)
-firebase emulators:start --project vethosia-prod            # UI en http://localhost:4000
+firebase emulators:start --project vethosia-production            # UI en http://localhost:4000
 
 # 2) API (terminal 2)
 cd api
 copy .env.example .env
 npm install
-$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"; $env:STORAGE_EMULATOR_HOST="http://127.0.0.1:9199"; $env:GCLOUD_PROJECT="vethosia-prod"
+$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"; $env:STORAGE_EMULATOR_HOST="http://127.0.0.1:9199"; $env:GCLOUD_PROJECT="vethosia-production"
 npm run start:dev                                          # http://localhost:8080/v1/health
 
 # 3) Frontend (terminal 3)
@@ -163,9 +163,9 @@ npm run dev                                                # http://localhost:51
 functions **5001**, UI **4000**.
 
 ```powershell
-firebase emulators:start --project vethosia-prod
+firebase emulators:start --project vethosia-production
 # o solo los que necesitás:
-firebase emulators:start --only firestore,auth,storage --project vethosia-prod
+firebase emulators:start --only firestore,auth,storage --project vethosia-production
 ```
 
 Para que `firebase-admin` (en la API y los scripts) hable con los emuladores en vez de la nube,
@@ -175,7 +175,7 @@ exportá **antes** de arrancar:
 $env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"
 $env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"
 $env:STORAGE_EMULATOR_HOST="http://127.0.0.1:9199"
-$env:GCLOUD_PROJECT="vethosia-prod"
+$env:GCLOUD_PROJECT="vethosia-production"
 ```
 
 ---
@@ -233,7 +233,7 @@ La migración es **idempotente** y **reversible**. Probala siempre primero contr
 
 ```powershell
 cd api
-$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:GCLOUD_PROJECT="vethosia-prod"
+$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:GCLOUD_PROJECT="vethosia-production"
 npm run seed:emulator        # datos de ejemplo (exige emulador; no corre contra prod)
 npm run migrate              # crea org por defecto, miembros y backfillea orgId
 npm run migrate -- --revert  # rollback: quita orgId, borra miembros migrados, limpia claims
@@ -304,9 +304,9 @@ De `api/src/common/config/env.ts` y `main.ts`:
 | `PORT` | `8080` | Cloud Run lo inyecta |
 | `API_PREFIX` | `v1` | prefijo global |
 | `CORS_ORIGIN` | (abierto) | CSV de orígenes; en prod restringí |
-| `FIREBASE_PROJECT_ID` | `vethosia-prod` | |
+| `FIREBASE_PROJECT_ID` | `vethosia-production` | |
 | `GCLOUD_PROJECT` | (cae a `FIREBASE_PROJECT_ID`) | |
-| `STORAGE_BUCKET` | `vethosia-prod.appspot.com` | |
+| `STORAGE_BUCKET` | `vethosia-production.firebasestorage.app` | |
 | `FIRESTORE_EMULATOR_HOST` | (vacío) | si está → usa emuladores |
 | `FIREBASE_AUTH_EMULATOR_HOST` | (vacío) | |
 | `STORAGE_EMULATOR_HOST` | `http://127.0.0.1:9199` | usado por storage en modo emulador |

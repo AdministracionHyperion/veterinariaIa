@@ -47,7 +47,7 @@ describeIf('Consultas (integracion con emulador)', () => {
   const user: AuthUser = { uid: UID, orgId: ORG_ID, rol: 'vet', email: EMAIL };
 
   beforeAll(async () => {
-    process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT ?? 'vethosia-prod';
+    process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT ?? 'vethosia-production';
     process.env.IA_MOCK = 'true';
     process.env.NODE_ENV = 'test';
 

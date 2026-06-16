@@ -17,7 +17,7 @@
  * Como correrlo contra el EMULADOR (recomendado para probar):
  *   $env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"
  *   $env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"
- *   $env:GCLOUD_PROJECT="vethosia-prod"
+ *   $env:GCLOUD_PROJECT="vethosia-production"
  *   npm run seed:emulator         # datos de ejemplo
  *   npm run migrate               # forward
  *   npm run migrate -- --revert   # rollback
@@ -35,7 +35,7 @@ const COLECCIONES_CON_VET = ['pacientes', 'consultas', 'citas'] as const;
 function initAdmin(): admin.app.App {
   if (admin.apps.length && admin.apps[0]) return admin.apps[0];
   return admin.initializeApp({
-    projectId: process.env.GCLOUD_PROJECT ?? 'vethosia-prod',
+    projectId: process.env.GCLOUD_PROJECT ?? 'vethosia-production',
   });
 }
 
@@ -90,7 +90,7 @@ async function crearMiembros(
         rol,
       });
     } catch {
-      console.warn(`[migrate] no pude setear claims de ${uid} (¿no existe en Auth?). Sigo.`);
+      console.warn(`[migrate] no pude setear claims de ${uid} (Â¿no existe en Auth?). Sigo.`);
     }
     console.log(`[migrate] miembro ${uid} -> ${rol}`);
   }

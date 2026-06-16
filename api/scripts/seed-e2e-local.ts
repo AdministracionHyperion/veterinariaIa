@@ -1,6 +1,6 @@
 /* eslint-disable no-console */
 /**
- * Seed mínimo para E2E local: usuario Auth + whitelist vacía (login permitido).
+ * Seed mÃ­nimo para E2E local: usuario Auth + whitelist vacÃ­a (login permitido).
  * SOLO corre contra emuladores (fail-closed sin FIRESTORE_EMULATOR_HOST).
  *
  * Uso (PowerShell, con emuladores arriba):
@@ -23,7 +23,7 @@ function init(): admin.app.App {
     throw new Error('Sin FIREBASE_AUTH_EMULATOR_HOST: este seed SOLO corre contra el emulador.');
   }
   if (admin.apps.length && admin.apps[0]) return admin.apps[0];
-  return admin.initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'vethosia-prod' });
+  return admin.initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'vethosia-production' });
 }
 
 async function main(): Promise<void> {
@@ -45,7 +45,7 @@ async function main(): Promise<void> {
     console.log(`[seed:e2e] usuario creado: ${E2E_EMAIL} (${user.uid})`);
   }
 
-  // Whitelist vacía = acceso permitido (fail-closed solo si lista con emails y no coincide).
+  // Whitelist vacÃ­a = acceso permitido (fail-closed solo si lista con emails y no coincide).
   await db.collection('configuracion').doc('acceso').set(
     { emailsPermitidos: [] },
     { merge: true },
@@ -65,7 +65,7 @@ async function main(): Promise<void> {
 
   await db.collection('organizaciones').doc(E2E_ORG_ID).set(
     {
-      nombre: 'Clínica E2E Local',
+      nombre: 'ClÃ­nica E2E Local',
       creadoEn: admin.firestore.FieldValue.serverTimestamp(),
     },
     { merge: true },

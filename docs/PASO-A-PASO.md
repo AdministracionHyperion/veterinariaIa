@@ -134,7 +134,7 @@ api/src/common/firebase/{firebase.service.ts,firebase.module.ts,collections.ts}
 **Cómo verificarlo:**
 
 ```powershell
-firebase emulators:start --project vethosia-prod   # UI en http://localhost:4000
+firebase emulators:start --project vethosia-production   # UI en http://localhost:4000
 cd frontend; npm run typecheck                    # tsc -b sin errores
 cd api; npm run typecheck                          # tsc --noEmit sin errores
 ```
@@ -201,10 +201,10 @@ api/scripts/{migrate.ts,seed-emulator.ts}
 **Cómo verificarlo:**
 
 ```powershell
-firebase emulators:start --only firestore,auth,storage --project vethosia-prod
+firebase emulators:start --only firestore,auth,storage --project vethosia-production
 # en otra terminal:
 cd api
-$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:GCLOUD_PROJECT="vethosia-prod"
+$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:GCLOUD_PROJECT="vethosia-production"
 npm run seed:emulator
 npm run migrate
 npm run migrate -- --revert   # rollback

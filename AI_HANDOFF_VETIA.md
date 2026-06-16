@@ -57,7 +57,7 @@ Con `VITE_USE_API_CRUD=true`, perfil veterinario y contexto auth vía `GET/PATCH
 
 ## Integration consultas (emuladores)
 
-Requisito: `firebase emulators:start --only firestore,auth,storage --project vethosia-prod`
+Requisito: `firebase emulators:start --only firestore,auth,storage --project vethosia-production`
 
 PowerShell desde `api/`:
 
@@ -65,7 +65,7 @@ PowerShell desde `api/`:
 $env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"
 $env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"
 $env:STORAGE_EMULATOR_HOST="http://127.0.0.1:9199"
-$env:GCLOUD_PROJECT="vethosia-prod"
+$env:GCLOUD_PROJECT="vethosia-production"
 npm run test:integration -- consultas.integration
 npm run test:integration -- me.integration
 npm run test:integration -- brigadas.integration
@@ -95,16 +95,16 @@ Cubre POST/PATCH/DELETE/aprobar incl. DELETE tenant OK, cross-tenant 403, 404, a
 ## Firebase Hosting (frontend prod)
 
 - `firebase.json` → `hosting.public`: `frontend/dist`.
-- Proyecto: **`vethosia-prod`** (`.firebaserc`). Guía completa: `docs/VETHOSIA_PROD.md`.
+- Proyecto: **`vethosia-production`** (`.firebaserc`). Guía completa: `docs/VETHOSIA_PROD.md`.
 - Dominio futuro: `vethosia.com` / `www.vethosia.com`; API: `https://api.vethosia.com`.
 - Build previo: `cd frontend && npm run build` (inyectar `VITE_*` prod, no commitear).
-- Deploy: `firebase deploy --only hosting --project vethosia-prod`.
+- Deploy: `firebase deploy --only hosting --project vethosia-production`.
 - Preview local: `firebase emulators:start --only hosting` (sirve `frontend/dist` si existe).
 
 ## Siguiente paso
 
-Crear proyecto GCP `vethosia-prod` en consola (checklist en `docs/VETHOSIA_PROD.md`). Deploy API + Hosting.
+Proyecto **`vethosia-production`** creado con Web App. Pendiente: Auth, Firestore, deploy reglas, Cloud Run, Hosting (ver `docs/VETHOSIA_PROD.md`).
 
 ---
 
-_Última actualización: 2026-06-15 (proyecto prod vethosia-prod; vetia-dd652 obsoleto)_
+_Última actualización: 2026-06-15 (proyecto real `vethosia-production`; vetia-dd652 obsoleto)_

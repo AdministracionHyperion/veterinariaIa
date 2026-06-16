@@ -24,7 +24,7 @@ async function signIn(): Promise<{ idToken: string; uid: string }> {
 
 function initAdmin(): admin.app.App {
   if (admin.apps.length && admin.apps[0]) return admin.apps[0];
-  return admin.initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'vethosia-prod' });
+  return admin.initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'vethosia-production' });
 }
 
 async function main(): Promise<void> {
@@ -58,7 +58,7 @@ async function main(): Promise<void> {
     sexo: 'macho',
     estadoReproductivo: 'entero',
     veterinarioId: uid,
-    propietario: { nombre: 'Dueño', telefono: '3000000000' },
+    propietario: { nombre: 'DueÃ±o', telefono: '3000000000' },
     creadoEn: admin.firestore.FieldValue.serverTimestamp(),
   });
   const consRef = await db.collection('consultas').add({
@@ -83,7 +83,7 @@ async function main(): Promise<void> {
     finalEstado = snap.data()?.estado ?? 'unknown';
     if (finalEstado === 'borrador' || finalEstado === 'error') {
       console.log('[e2e:api] consulta estado=', finalEstado, 'transcripcion=', !!snap.data()?.transcripcion);
-      if (finalEstado !== 'borrador') throw new Error('procesar falló en consulta');
+      if (finalEstado !== 'borrador') throw new Error('procesar fallÃ³ en consulta');
       break;
     }
   }
@@ -98,7 +98,7 @@ async function main(): Promise<void> {
     responseType: 'arraybuffer',
   });
   if (pdfGet.status !== 200 || pdfGet.data.byteLength < 100) {
-    throw new Error('PDF server-side vacío o no descargable');
+    throw new Error('PDF server-side vacÃ­o o no descargable');
   }
   console.log('[e2e:api] pdf bytes=', pdfGet.data.byteLength);
 
@@ -106,7 +106,7 @@ async function main(): Promise<void> {
     `${API}/v1/consultas/${consRef.id}/email`,
     {
       emailDestinatario: 'dueno-mock@example.com',
-      nombrePropietario: 'Dueño Smoke',
+      nombrePropietario: 'DueÃ±o Smoke',
       nombrePaciente: 'API Smoke Paciente',
       pdfUrl: pdf.data.url,
       nombreVet: 'Vet E2E Local',
@@ -114,7 +114,7 @@ async function main(): Promise<void> {
     { headers },
   );
   console.log('[e2e:api] email mock OK', mail.data);
-  if (!mail.data?.success) throw new Error('email mock no devolvió success');
+  if (!mail.data?.success) throw new Error('email mock no devolviÃ³ success');
 
   console.log('[e2e:api] OK');
 }

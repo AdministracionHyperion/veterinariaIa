@@ -1,6 +1,6 @@
 {
   "projects": {
-    "default": "vethosia-prod",
-    "prod": "vethosia-prod"
+    "default": "vethosia-production",
+    "prod": "vethosia-production"
   }
 }

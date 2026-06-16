@@ -62,7 +62,7 @@ Para que `firebase-admin` hable con los **emuladores** en vez de la nube, export
 $env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"
 $env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"
 $env:STORAGE_EMULATOR_HOST="http://127.0.0.1:9199"
-$env:GCLOUD_PROJECT="vethosia-prod"
+$env:GCLOUD_PROJECT="vethosia-production"
 ```
 
 ## Scripts
@@ -82,7 +82,7 @@ Ver `scripts/migrate.ts`. Idempotente y reversible:
 
 ```powershell
 # probar contra el emulador (recomendado)
-$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:GCLOUD_PROJECT="vethosia-prod"
+$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"; $env:GCLOUD_PROJECT="vethosia-production"
 npm run seed:emulator       # datos de ejemplo
 npm run migrate             # crea org por defecto, miembros y backfillea orgId
 npm run migrate -- --revert # rollback (quita orgId, borra miembros migrados)

@@ -24,7 +24,7 @@ describeIf('HcService (integracion con emulador)', () => {
   const ids = Array.from({ length: totalConsultas }, (_, i) => `int-c-${i}`);
 
   beforeAll(() => {
-    process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT ?? 'vethosia-prod';
+    process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT ?? 'vethosia-production';
     firebase = new FirebaseService();
     firebase.init();
     const repo = new ConsultasRepository(firebase);

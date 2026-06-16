@@ -5,7 +5,7 @@
  *
  * Uso (PowerShell):
  *   $env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"
- *   $env:GCLOUD_PROJECT="vethosia-prod"
+ *   $env:GCLOUD_PROJECT="vethosia-production"
  *   npm run seed:emulator
  *
  * SEGURIDAD: se niega a correr si NO detecta el emulador, para no ensuciar prod por error.
@@ -17,14 +17,14 @@ function init(): admin.app.App {
     throw new Error('Sin FIRESTORE_EMULATOR_HOST: este seed SOLO corre contra el emulador.');
   }
   if (admin.apps.length && admin.apps[0]) return admin.apps[0];
-  return admin.initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'vethosia-prod' });
+  return admin.initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'vethosia-production' });
 }
 
 async function main(): Promise<void> {
   const db = init().firestore();
   const vets = [
-    { uid: 'vet-ana', nombre: 'Ana Pérez', veterinaria: 'Clínica Norte' },
-    { uid: 'vet-beto', nombre: 'Beto Gómez', veterinaria: 'Clínica Sur' },
+    { uid: 'vet-ana', nombre: 'Ana PÃ©rez', veterinaria: 'ClÃ­nica Norte' },
+    { uid: 'vet-beto', nombre: 'Beto GÃ³mez', veterinaria: 'ClÃ­nica Sur' },
   ];
 
   for (const v of vets) {
@@ -41,7 +41,7 @@ async function main(): Promise<void> {
       sexo: 'macho',
       estadoReproductivo: 'entero',
       veterinarioId: v.uid,
-      propietario: { nombre: 'Dueño Ejemplo', telefono: '3000000000' },
+      propietario: { nombre: 'DueÃ±o Ejemplo', telefono: '3000000000' },
       creadoEn: admin.firestore.FieldValue.serverTimestamp(),
     });
 
@@ -56,7 +56,7 @@ async function main(): Promise<void> {
     await db.collection('brigadas').add({
       nombre: `Brigada de ${v.nombre}`,
       fecha: '2026-01-01',
-      ubicacion: { direccion: 'Centro', ciudad: 'Bogotá' },
+      ubicacion: { direccion: 'Centro', ciudad: 'BogotÃ¡' },
       veterinarioIds: [v.uid],
       estado: 'planificada',
       creadoEn: admin.firestore.FieldValue.serverTimestamp(),

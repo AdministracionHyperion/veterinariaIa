@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Puerto dedicado para E2E: evita colisión con `npm run dev` en :5173 y garantiza
+// Puerto dedicado para E2E: evita colisiÃ³n con `npm run dev` en :5173 y garantiza
 // que Vite arranca con los feature flags tenant (VITE_USE_API_CRUD, etc.).
 const E2E_PORT = 5174;
 const E2E_BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
@@ -8,17 +8,17 @@ const E2E_BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
 /** Env inyectado al webServer de Vite (Strangler Fig tenant + emuladores). */
 const e2eWebEnv: Record<string, string> = {
   VITE_USE_FIREBASE_EMULATORS: 'true',
-  // Vacío = requests relativas /v1/* vía proxy de Vite (sin CORS en :5174).
+  // VacÃ­o = requests relativas /v1/* vÃ­a proxy de Vite (sin CORS en :5174).
   VITE_API_BASE_URL: '',
   VITE_USE_API_IA: 'true',
   VITE_USE_API_HC: 'true',
   VITE_USE_API_DOCS: 'true',
   VITE_USE_API_CRUD: 'true',
   VITE_FIREBASE_API_KEY: process.env.VITE_FIREBASE_API_KEY ?? 'fake-api-key',
-  VITE_FIREBASE_AUTH_DOMAIN: process.env.VITE_FIREBASE_AUTH_DOMAIN ?? 'vethosia-prod.firebaseapp.com',
-  VITE_FIREBASE_PROJECT_ID: process.env.VITE_FIREBASE_PROJECT_ID ?? 'vethosia-prod',
+  VITE_FIREBASE_AUTH_DOMAIN: process.env.VITE_FIREBASE_AUTH_DOMAIN ?? 'vethosia-production.firebaseapp.com',
+  VITE_FIREBASE_PROJECT_ID: process.env.VITE_FIREBASE_PROJECT_ID ?? 'vethosia-production',
   VITE_FIREBASE_STORAGE_BUCKET:
-    process.env.VITE_FIREBASE_STORAGE_BUCKET ?? 'vethosia-prod.appspot.com',
+    process.env.VITE_FIREBASE_STORAGE_BUCKET ?? 'vethosia-production.firebasestorage.app',
   VITE_FIREBASE_MESSAGING_SENDER_ID: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? '000000000000',
   VITE_FIREBASE_APP_ID:
     process.env.VITE_FIREBASE_APP_ID ?? '1:000000000000:web:0000000000000000000000',

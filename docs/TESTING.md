@@ -94,7 +94,7 @@ npm run test:unit       # 12 tests verdes, no necesitan emulador
 
 ```powershell
 cd api
-firebase emulators:exec --project vethosia-prod --only firestore,storage,auth "npm run test:rules"
+firebase emulators:exec --project vethosia-production --only firestore,storage,auth "npm run test:rules"
 ```
 
 ---
@@ -107,7 +107,7 @@ real de que la numeración por clínica no se pisa bajo concurrencia.
 
 ```powershell
 cd api
-firebase emulators:exec --project vethosia-prod --only firestore,storage,auth "npm run test:integration"
+firebase emulators:exec --project vethosia-production --only firestore,storage,auth "npm run test:integration"
 ```
 
 > Sin emulador, los tests de reglas e integración se **saltan** solos. En CI corren en el job

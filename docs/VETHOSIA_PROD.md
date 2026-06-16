@@ -3,22 +3,28 @@
 Proyecto Firebase/GCP **nuevo** para producción. El ID histórico `vetia-dd652` queda **obsoleto**
 (no se usa en deploy ni en nuevos entornos).
 
-## ID de proyecto recomendado
+## ID de proyecto (activo)
+
+**Project ID en uso:** `vethosia-production`  
+**Storage bucket:** `vethosia-production.firebasestorage.app`  
+**Web App:** registrada (config pública en `frontend/.env.example`).
+
+IDs alternativos (solo si hubiera que recrear el proyecto):
 
 | Prioridad | Project ID | Notas |
 |-----------|------------|--------|
-| 1 | **`vethosia-prod`** | Preferido. Debe estar libre al crear en GCP Console. |
-| 2 | `vethosia-app-prod` | Si `vethosia-prod` está tomado. |
-| 3 | `vethosia-prod-2026` | Alternativa con año. |
-| 4 | `vethosia-clinic-prod` | Alternativa descriptiva. |
+| — | **`vethosia-production`** | **Actual** |
+| 2 | `vethosia-app-prod` | Reserva |
+| 3 | `vethosia-prod-2026` | Reserva con año |
+| 4 | `vethosia-clinic-prod` | Reserva descriptiva |
 
-Tras crear el proyecto, actualizar `.firebaserc` si el ID final difiere del default del repo.
+El repo (`.firebaserc`, CI, defaults) apunta a `vethosia-production`.
 
 ## Local vs producción
 
 | Aspecto | Local / CI (emuladores) | Producción |
 |---------|-------------------------|------------|
-| Proyecto Firebase | Mismo ID (`vethosia-prod`) solo como **label** del emulador | Proyecto GCP real creado en consola |
+| Proyecto Firebase | Mismo ID (`vethosia-production`) solo como **label** del emulador | Proyecto GCP real creado en consola |
 | Credenciales cloud | **No** — `FIRESTORE_EMULATOR_HOST` etc. activos | ADC / service account Cloud Run |
 | Datos | Emulador efímero o seed local | Firestore/Storage cloud |
 | API keys IA/email | `IA_MOCK=true`, `EMAIL_MOCK=true` | Proveedores reales, mocks **prohibidos** |
@@ -35,24 +41,24 @@ Ejecutar en orden (una persona con permisos Owner en GCP). **No commitear secret
 
 ### 1. Proyecto y billing
 
-- [ ] Crear proyecto GCP con ID elegido (p. ej. `vethosia-prod`).
-- [ ] Vincular **billing account**.
+- [x] Crear proyecto GCP **`vethosia-production`**.
+- [ ] Vincular **billing account** (confirmar activo).
 - [ ] Anotar **Project number** (necesario para IAM).
 
 ### 2. Firebase
 
-- [ ] [Firebase Console](https://console.firebase.google.com) → Add project → mismo ID GCP.
-- [ ] Registrar **Web App** → copiar config (`apiKey`, `appId`, `messagingSenderId`).
+- [x] Firebase vinculado al proyecto GCP.
+- [x] **Web App** registrada → config en `frontend/.env.example` (bloque producción).
 - [ ] **Authentication** → habilitar Email/Password y Google (según producto).
 - [ ] **Authentication → Settings → Authorized domains** → `vethosia.com`, `www.vethosia.com`, localhost.
 - [ ] **Firestore** → crear base (modo production), región `us-central1` (o la elegida).
-- [ ] **Storage** → habilitar; anotar bucket default (`vethosia-prod.appspot.com` o `.firebasestorage.app`).
+- [ ] **Storage** → habilitar; bucket: **`vethosia-production.firebasestorage.app`**.
 - [ ] **Hosting** → se activa al primer deploy desde CLI.
 
 ### 3. Deploy reglas (sin datos de negocio aún)
 
 ```bash
-firebase deploy --only firestore:rules,firestore:indexes,storage --project vethosia-prod
+firebase deploy --only firestore:rules,firestore:indexes,storage --project vethosia-production
 ```
 
 ### 4. Cloud Run (API)
@@ -65,7 +71,7 @@ firebase deploy --only firestore:rules,firestore:indexes,storage --project vetho
 ### 5. Cloud Tasks
 
 ```bash
-gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-prod
+gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-production
 ```
 
 (Nombre de cola alineado con `CLOUD_TASKS_QUEUE` en la API.)
@@ -91,7 +97,7 @@ Montar en Cloud Run con `--set-secrets`.
 ### 7. Frontend Hosting
 
 - [ ] Build con variables `VITE_*` de prod (ver abajo).
-- [ ] `firebase deploy --only hosting --project vethosia-prod`
+- [ ] `firebase deploy --only hosting --project vethosia-production`
 - [ ] Custom domains: `vethosia.com`, `www.vethosia.com` (DNS según consola Firebase).
 
 ### 8. Smoke tests
@@ -114,9 +120,9 @@ API_PREFIX=v1
 PORT=8080
 CORS_ORIGIN=https://vethosia.com,https://www.vethosia.com
 
-FIREBASE_PROJECT_ID=vethosia-prod
-GCLOUD_PROJECT=vethosia-prod
-STORAGE_BUCKET=vethosia-prod.appspot.com
+FIREBASE_PROJECT_ID=vethosia-production
+GCLOUD_PROJECT=vethosia-production
+STORAGE_BUCKET=vethosia-production.firebasestorage.app
 
 IA_MOCK=false
 EMAIL_MOCK=false
@@ -139,12 +145,13 @@ Secrets vía GSM → `--set-secrets` (ver tabla arriba).
 ### Frontend (build-time `VITE_*`)
 
 ```env
-VITE_FIREBASE_API_KEY=<desde Firebase Console Web App>
-VITE_FIREBASE_AUTH_DOMAIN=vethosia.com
-VITE_FIREBASE_PROJECT_ID=vethosia-prod
-VITE_FIREBASE_STORAGE_BUCKET=vethosia-prod.appspot.com
-VITE_FIREBASE_MESSAGING_SENDER_ID=<desde Console>
-VITE_FIREBASE_APP_ID=<desde Console>
+VITE_FIREBASE_API_KEY=AIzaSyAU2qA1IGPyYGxmVEtU3HbT8dvkFk6YSyc
+VITE_FIREBASE_AUTH_DOMAIN=vethosia-production.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=vethosia-production
+VITE_FIREBASE_STORAGE_BUCKET=vethosia-production.firebasestorage.app
+VITE_FIREBASE_MESSAGING_SENDER_ID=306398232425
+VITE_FIREBASE_APP_ID=1:306398232425:web:3d5edaa1dda496e4f2c7f8
+# VITE_FIREBASE_MEASUREMENT_ID=G-620ZZP7F69  # Analytics opcional
 
 VITE_USE_FIREBASE_EMULATORS=false
 VITE_API_BASE_URL=https://api.vethosia.com
@@ -154,6 +161,8 @@ VITE_USE_API_DOCS=true
 VITE_USE_API_CRUD=true
 VITE_WHATSAPP_COUNTRY_CODE=57
 ```
+
+Tras verificar dominio custom, `VITE_FIREBASE_AUTH_DOMAIN` puede pasar a `vethosia.com`.
 
 ---
 
