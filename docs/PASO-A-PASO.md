@@ -173,7 +173,8 @@ flowchart LR
 - El **contador HC no es escribible desde el cliente** (`configuracion/{docId}`: `write: if false`).
   Solo lo toca el Admin SDK (API/Functions), que se salta las reglas.
 - `storage.rules`: `audios/{uid}/**` solo del dueño, máx **50 MB**, content-type `audio/.*`;
-  `historiales/**` lectura autenticada, máx **20 MB**, solo `application/pdf`.
+  `historiales/{orgId}/**` lectura por org (write solo API); `fotos-pacientes/{orgId}/{pacienteId}/**`
+  lectura/escritura por miembros de la org (máx **10 MB**, `image/.*`); legacy `fotos-pacientes/{uid}/{pacienteId}`.
 - `firestore.indexes.json`: índices compuestos para las dos variantes (por `veterinarioId` legacy
   y por `orgId`) en `consultas`, `pacientes` y `citas`.
 

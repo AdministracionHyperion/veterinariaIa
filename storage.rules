@@ -1,14 +1,11 @@
 rules_version = '2';
 
 // VetIA - reglas de Storage.
-// Dos arboles importantes:
-//   audios/{uid}/...      -> grabaciones de consulta, las sube el dueño.
-//   historiales/...       -> PDFs de historia clinica.
-// El backend (Admin SDK) se salta estas reglas, asi que estos chequeos son para el
-// acceso directo del cliente. Mantenemos el modelo "el uid de la carpeta manda" que
-// ya usaba la app (audios/{veterinarioId}/...) y por ahora seguimos atando historiales
-// al usuario autenticado. Cuando el PDF pase 100% por la API (signed URLs) se puede
-// cerrar historiales del todo al cliente.
+// Arboles:
+//   audios/{uid}/...                    -> grabaciones de consulta (dueño).
+//   historiales/{orgId}/...             -> PDFs (solo lectura por org; write via API).
+//   fotos-pacientes/{orgId}/{pacienteId}/{file} -> fotos de pacientes (aislamiento por org).
+//   fotos-pacientes/{uid}/{pacienteId}  -> legacy uid-scoped (compatibilidad).
 
 service firebase.storage {
   match /b/{bucket}/o {
@@ -37,6 +34,39 @@ service firebase.storage {
     match /historiales/{orgId}/{allPaths=**} {
       allow read: if isSignedIn() && tokenOrg() == orgId;
       allow write: if false;
+    }
+
+    function hasOrgClaim() {
+      return isSignedIn()
+             && 'orgId' in request.auth.token
+             && request.auth.token.orgId != null;
+    }
+
+    function isPatientPhotoUpload() {
+      return request.resource.size < 10 * 1024 * 1024
+             && request.resource.contentType.matches('image/.*');
+    }
+
+    // Fotos de pacientes (org-scoped): fotos-pacientes/{orgId}/{pacienteId}/{fileName}
+    match /fotos-pacientes/{orgId}/{pacienteId}/{fileName} {
+      allow read: if hasOrgClaim() && tokenOrg() == orgId;
+      allow write: if hasOrgClaim() && tokenOrg() == orgId && isPatientPhotoUpload();
+      allow delete: if hasOrgClaim() && tokenOrg() == orgId;
+    }
+
+    // Legacy uid-scoped (sin subcarpeta de archivo): fotos-pacientes/{uid}/{pacienteId}
+    // Compatibilidad con datos viejos; lectura tambien para miembros de la org del paciente.
+    match /fotos-pacientes/{userId}/{pacienteId} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == userId
+        || (hasOrgClaim()
+            && firestore.get(/databases/(default)/documents/pacientes/$(pacienteId)).data.orgId
+               == tokenOrg())
+      );
+      allow write: if isSignedIn()
+                   && request.auth.uid == userId
+                   && isPatientPhotoUpload();
+      allow delete: if isSignedIn() && request.auth.uid == userId;
     }
 
     // Resto (incluida la ruta plana legacy historiales/{file}.pdf): cerrado por defecto.

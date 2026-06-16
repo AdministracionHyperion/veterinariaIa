@@ -59,7 +59,8 @@ Ejecutar en orden (una persona con permisos Owner en GCP). **No commitear secret
 
 ### 3. Deploy reglas (sin datos de negocio aún)
 
-**Estado: desplegado 2026-06-16** — reglas Firestore, índices compuestos (`citas`) y reglas Storage en prod.
+**Estado: desplegado 2026-06-16** — reglas Firestore, índices compuestos (`citas`) y reglas Storage en prod.  
+**2026-06-16 (fix fotos pacientes):** reglas `fotos-pacientes/{orgId}/{pacienteId}/**` + legacy `fotos-pacientes/{uid}/{pacienteId}`; frontend sube a ruta org-scoped.
 
 ```bash
 firebase deploy --only firestore:rules,firestore:indexes,storage --project vethosia-production

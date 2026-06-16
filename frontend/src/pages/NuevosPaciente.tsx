@@ -2,14 +2,17 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { usePacientes } from '../hooks/usePacientes';
 import { useAuth } from '../hooks/useAuth';
+import { useMe } from '../features/tenant/hooks';
 import { storage } from '../services/firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { buildPatientPhotoStoragePath } from '../lib/patientPhotoStorage';
 import type { Paciente, Propietario } from '../types';
 import { ArrowLeft, Save, AlertCircle } from 'lucide-react';
 
 const NuevosPaciente: React.FC = () => {
   const { agregarPaciente, actualizarPaciente, error: apiError } = usePacientes();
   const { user } = useAuth();
+  const { data: me } = useMe();
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
@@ -94,7 +97,15 @@ const NuevosPaciente: React.FC = () => {
       const docId = await agregarPaciente(nuevoPaciente);
       if (docId) {
         if (fotoFile && user) {
-          const fotoPath = `fotos-pacientes/${user.uid}/${docId}`;
+          const orgId = me?.orgId;
+          if (!orgId) {
+            setFormError(
+              'No se pudo subir la foto: tu cuenta no tiene organización asignada. El paciente se guardó sin imagen.',
+            );
+            navigate(`/pacientes/${docId}`);
+            return;
+          }
+          const fotoPath = buildPatientPhotoStoragePath(orgId, docId, fotoFile);
           const storageRef = ref(storage, fotoPath);
           const uploadResult = await uploadBytes(storageRef, fotoFile);
           const fotoUrl = await getDownloadURL(uploadResult.ref);
