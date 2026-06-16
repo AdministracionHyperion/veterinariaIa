@@ -1,6 +1,7 @@
 import {
   PdfService,
   countPdfPages,
+  displayPdfField,
   displayPdfValue,
   ModeloPdf,
 } from '../../src/modules/consultas/pdf.service';
@@ -68,6 +69,11 @@ function modeloDatosFaltantes(): ModeloPdf {
 }
 
 describe('PdfService render (pdfkit real)', () => {
+  it('displayPdfField usa No registrado en celdas vacías', () => {
+    expect(displayPdfField('No documentado')).toBe('No registrado');
+    expect(displayPdfField('Dorado')).toBe('Dorado');
+  });
+
   it('displayPdfValue reemplaza No documentado por mensaje de empty state', () => {
     expect(displayPdfValue('No documentado')).toBe('Sin información documentada en esta consulta');
     expect(displayPdfValue('Traqueobronquitis')).toBe('Traqueobronquitis');

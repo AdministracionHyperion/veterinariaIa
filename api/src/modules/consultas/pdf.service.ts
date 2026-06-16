@@ -10,6 +10,7 @@ import { AuditoriaService } from '../plataforma/auditoria.service';
 import { loadAppConfig } from '../../common/config/env';
 
 const ND = 'No documentado';
+const EMPTY_FIELD = 'No registrado';
 const EMPTY_SECTION = 'Sin información documentada en esta consulta';
 const FECHA_COLOMBIA = 'America/Bogota';
 
@@ -21,11 +22,9 @@ const COLOR = {
   text: '#1A1A1A',
   muted: '#6B7280',
   border: '#D1D5DB',
+  borderLight: '#E5E7EB',
   white: '#FFFFFF',
-  soapS: '#0F6E56',
-  soapO: '#1D6FA5',
-  soapA: '#B45309',
-  soapP: '#6D28D9',
+  soapAccent: '#94A3B8',
 } as const;
 
 const PRIORIDAD_LABELS: Record<string, string> = {
@@ -111,9 +110,19 @@ export interface ModeloPdf {
   transcripcion: string;
 }
 
-/** Texto visible en el PDF cuando el campo no tiene datos clínicos. */
-export function displayPdfValue(value: string): string {
+/** Texto visible en celdas y campos cortos sin datos. */
+export function displayPdfField(value: string): string {
+  return value === ND ? EMPTY_FIELD : value;
+}
+
+/** Texto visible cuando una sección completa no tiene datos clínicos. */
+export function displayPdfSection(value: string): string {
   return value === ND ? EMPTY_SECTION : value;
+}
+
+/** @deprecated Usar displayPdfSection; alias para compatibilidad con tests. */
+export function displayPdfValue(value: string): string {
+  return displayPdfSection(value);
 }
 
 // PDF server-side UNICO (pdfkit). Reglas: solo historias APROBADAS son exportables; el
@@ -470,7 +479,7 @@ class PdfLayout {
 
     this.drawHeaderBand(m.entidad);
     this.drawHcBanner(m.numeroHC, m.fechaConsulta, m.prioridad, opts?.tituloExtra);
-    this.drawConsultationDashboard(m);
+    this.drawClinicalSummary(m);
 
     this.drawTwoColumnInfoCards(
       'Propietario',
@@ -484,10 +493,13 @@ class PdfLayout {
       [
         ['Código', m.paciente.codigo],
         ['Nombre', m.paciente.nombre],
-        ['Especie / raza', `${displayPdfValue(m.paciente.especie)} · ${displayPdfValue(m.paciente.raza)}`],
-        ['Sexo / edad', `${displayPdfValue(m.paciente.sexo)} · ${displayPdfValue(m.paciente.edad)}`],
+        ['Especie', m.paciente.especie],
+        ['Raza', m.paciente.raza],
+        ['Sexo', m.paciente.sexo],
+        ['Edad', m.paciente.edad],
         ['Estado reproductivo', m.paciente.estadoReproductivo],
-        ['Color / microchip', `${displayPdfValue(m.paciente.color)} · ${displayPdfValue(m.paciente.chip)}`],
+        ['Color', m.paciente.color],
+        ['Microchip', m.paciente.chip],
       ],
     );
 
@@ -520,11 +532,11 @@ class PdfLayout {
     });
 
     this.drawSection('Plan terapéutico', () => {
-      this.drawHighlightBox(m.planTerapeutico, COLOR.soapP, '#F5F3FF');
+      this.drawHighlightBox(m.planTerapeutico, COLOR.brandDark, COLOR.brandLight);
       if (m.medicamentos.length > 0) {
-        this.y += 6;
+        this.y += 8;
         this.drawSubheading('Medicamentos prescritos');
-        this.drawMedicamentosTable(m.medicamentos);
+        this.drawMedicamentosCards(m.medicamentos);
       }
     });
 
@@ -537,7 +549,7 @@ class PdfLayout {
     });
 
     this.drawSection('Firma del profesional', () => {
-      this.drawProfessionalSignature(m.vetNombre, m.matricula);
+      this.drawProfessionalSignature(m.vetNombre, m.matricula, m.entidad.nombre, m.fechaImpresion);
     });
   }
 
@@ -615,20 +627,24 @@ class PdfLayout {
   }
 
   private drawHeaderBand(entidad: ModeloPdf['entidad']): void {
-    const bandH = 56;
+    const bandH = 62;
     this.doc.save();
     this.doc.rect(0, 0, this.pageWidth, bandH).fill(COLOR.brand);
-    this.doc
-      .rect(0, bandH - 3, this.pageWidth, 3)
-      .fill(COLOR.brandDark);
+    this.doc.rect(0, bandH - 3, this.pageWidth, 3).fill(COLOR.brandDark);
 
-    this.doc.fillColor(COLOR.white).font('Helvetica-Bold').fontSize(20);
-    this.doc.text('Vethos AI', this.left, 14);
+    this.doc.fillColor(COLOR.white).font('Helvetica-Bold').fontSize(22);
+    this.doc.text('Vethos AI', this.left, 12);
     this.doc.font('Helvetica').fontSize(8.5);
     this.doc.text('Historia clínica veterinaria', this.left, 36);
 
-    this.doc.font('Helvetica-Bold').fontSize(11);
-    this.doc.text(entidad.nombre, this.left, 14, {
+    const badgeW = 88;
+    const badgeX = this.left + 130;
+    this.doc.roundedRect(badgeX, 14, badgeW, 14, 3).fill(COLOR.brandDark);
+    this.doc.fillColor(COLOR.white).font('Helvetica-Bold').fontSize(6.5);
+    this.doc.text('DOCUMENTO OFICIAL', badgeX, 18, { width: badgeW, align: 'center' });
+
+    this.doc.fillColor(COLOR.white).font('Helvetica-Bold').fontSize(11);
+    this.doc.text(entidad.nombre, this.left, 12, {
       width: this.contentWidth,
       align: 'right',
     });
@@ -640,14 +656,14 @@ class PdfLayout {
         : '';
     if (sedeLine) {
       this.doc.font('Helvetica').fontSize(8);
-      this.doc.text(sedeLine, this.left, 30, { width: this.contentWidth, align: 'right' });
+      this.doc.text(sedeLine, this.left, 28, { width: this.contentWidth, align: 'right' });
     }
     if (entidad.telefono !== ND) {
       this.doc.font('Helvetica').fontSize(8);
       this.doc.text(`Tel: ${entidad.telefono}`, this.left, 42, { width: this.contentWidth, align: 'right' });
     }
     this.doc.restore();
-    this.y = bandH + 12;
+    this.y = bandH + 14;
     this.resetCursor();
   }
 
@@ -663,76 +679,97 @@ class PdfLayout {
   }
 
   private drawHcBanner(numeroHC: string, fecha: string, prioridad: string, extra?: string): void {
-    this.ensureSpace(48);
-    const h = 40;
+    this.ensureSpace(52);
+    const h = 44;
     this.doc.save();
     this.doc.roundedRect(this.left, this.y, this.contentWidth, h, 6).fill(COLOR.brandLight);
+    this.doc.roundedRect(this.left, this.y, 5, h, 2).fill(COLOR.brand);
     this.doc
-      .roundedRect(this.left, this.y, 5, h, 2)
-      .fill(COLOR.brand);
+      .roundedRect(this.left, this.y, this.contentWidth, h, 6)
+      .strokeColor(COLOR.border)
+      .lineWidth(0.5)
+      .stroke();
 
-    this.doc.fillColor(COLOR.brandDark).font('Helvetica-Bold').fontSize(8);
-    this.doc.text('HISTORIA CLÍNICA N°', this.left + 14, this.y + 8);
-    this.doc.font('Helvetica-Bold').fontSize(17);
-    this.doc.text(numeroHC, this.left + 14, this.y + 18);
+    this.doc.fillColor(COLOR.brandDark).font('Helvetica-Bold').fontSize(7.5);
+    this.doc.text('HISTORIA CLÍNICA N°', this.left + 14, this.y + 7);
+    this.doc.font('Helvetica-Bold').fontSize(18);
+    this.doc.text(numeroHC, this.left + 14, this.y + 17);
 
+    this.doc.font('Helvetica-Bold').fontSize(7).fillColor(COLOR.brand);
+    this.doc.text('DOCUMENTO OFICIAL', this.left + 14, this.y + 34);
+
+    const metaX = this.left + this.contentWidth * 0.42;
+    const metaW = this.contentWidth * 0.58 - 14;
     this.doc.font('Helvetica').fontSize(8).fillColor(COLOR.muted);
-    this.doc.text(`Consulta: ${fecha}`, this.left, this.y + 8, {
-      width: this.contentWidth - 14,
-      align: 'right',
-    });
-    this.doc.text(`Prioridad: ${prioridad}`, this.left, this.y + 20, {
-      width: this.contentWidth - 14,
-      align: 'right',
-    });
+    this.doc.text(`Fecha de consulta: ${fecha}`, metaX, this.y + 8, { width: metaW, align: 'right' });
+    this.doc.font('Helvetica-Bold').fontSize(8).fillColor(COLOR.brandDark);
+    this.doc.text(`Prioridad: ${prioridad}`, metaX, this.y + 20, { width: metaW, align: 'right' });
     if (extra) {
-      this.doc.font('Helvetica-Bold').fontSize(7.5).fillColor(COLOR.brand);
-      this.doc.text(extra, this.left, this.y + 30, { width: this.contentWidth - 14, align: 'right' });
+      this.doc.font('Helvetica').fontSize(7.5).fillColor(COLOR.muted);
+      this.doc.text(extra, metaX, this.y + 32, { width: metaW, align: 'right' });
     }
     this.doc.restore();
-    this.y += h + 10;
+    this.y += h + 12;
     this.resetCursor();
   }
 
-  private drawConsultationDashboard(m: ModeloPdf): void {
+  private drawClinicalSummary(m: ModeloPdf): void {
     const tiles: { label: string; value: string }[] = [
-      { label: 'Motivo', value: displayPdfValue(m.motivo) },
+      { label: 'Motivo', value: m.motivo },
       { label: 'Prioridad', value: m.prioridad },
-      { label: 'Diagnóstico', value: displayPdfValue(m.diagnostico) },
-      { label: 'Plan', value: displayPdfValue(m.planTerapeutico) },
+      { label: 'Diagnóstico', value: m.diagnostico },
+      { label: 'Plan', value: m.planTerapeutico },
     ];
-    const gap = 8;
+    const gap = 10;
     const tileW = (this.contentWidth - gap) / 2;
-    const tileH = 34;
-    const gridH = tileH * 2 + gap;
-    this.ensureSpace(gridH + 6);
+    const padX = 10;
+    const padTop = 8;
+    const labelH = 12;
+
+    this.doc.font('Helvetica').fontSize(8.5);
+    const tileHeights = tiles.map((tile) => {
+      const content = displayPdfSection(tile.value);
+      const bodyH = this.doc.heightOfString(content, { width: tileW - padX * 2, lineGap: 1 });
+      return Math.max(36, padTop + labelH + bodyH + 8);
+    });
+
+    const row0H = Math.max(tileHeights[0], tileHeights[1]);
+    const row1H = Math.max(tileHeights[2], tileHeights[3]);
+    const gridH = row0H + gap + row1H;
+    this.ensureSpace(gridH + 24);
+
+    this.drawBlockTitle('Resumen clínico');
 
     tiles.forEach((tile, idx) => {
       const col = idx % 2;
       const row = Math.floor(idx / 2);
       const x = this.left + col * (tileW + gap);
-      const y = this.y + row * (tileH + gap);
+      const y = this.y + (row === 0 ? 0 : row0H + gap);
+      const tileH = row === 0 ? row0H : row1H;
+      const content = displayPdfSection(tile.value);
+
       this.doc.save();
-      this.doc.roundedRect(x, y, tileW, tileH, 4).fill(COLOR.brandSoft);
+      this.doc.roundedRect(x, y, tileW, tileH, 5).fill(COLOR.white);
+      this.doc.roundedRect(x, y, tileW, tileH, 5).strokeColor(COLOR.borderLight).lineWidth(0.5).stroke();
       this.doc.fillColor(COLOR.muted).font('Helvetica-Bold').fontSize(7);
-      this.doc.text(tile.label.toUpperCase(), x + 8, y + 6, { width: tileW - 16 });
-      this.doc.fillColor(COLOR.text).font('Helvetica').fontSize(8);
-      this.doc.text(tile.value, x + 8, y + 16, {
-        width: tileW - 16,
-        height: 14,
-        ellipsis: true,
+      this.doc.text(tile.label.toUpperCase(), x + padX, y + padTop, { width: tileW - padX * 2 });
+      this.doc.fillColor(tile.value === ND ? COLOR.muted : COLOR.text).font('Helvetica').fontSize(8.5);
+      this.doc.text(content, x + padX, y + padTop + labelH, {
+        width: tileW - padX * 2,
+        lineGap: 1,
       });
       this.doc.restore();
     });
-    this.y += gridH + 6;
+    this.y += gridH + 8;
     this.resetCursor();
   }
 
   private drawSection(title: string, render: () => void): void {
-    this.ensureSpace(24);
+    this.ensureSpace(28);
+    this.y += 4;
     this.drawBlockTitle(title);
     render();
-    this.y += 6;
+    this.y += 10;
     this.resetCursor();
   }
 
@@ -761,15 +798,15 @@ class PdfLayout {
   }
 
   private measureCardHeight(rows: [string, string][], width: number): number {
-    const labelW = 72;
-    const valueW = width - labelW - 16;
-    let h = 28;
+    const labelW = 86;
+    const valueW = width - labelW - 20;
+    let h = 32;
     this.doc.font('Helvetica').fontSize(8);
     rows.forEach(([, value]) => {
-      const vh = this.doc.heightOfString(displayPdfValue(value), { width: valueW });
-      h += Math.max(14, vh + 4);
+      const vh = this.doc.heightOfString(displayPdfField(value), { width: valueW });
+      h += Math.max(16, vh + 6);
     });
-    return h + 4;
+    return h + 6;
   }
 
   private drawTwoColumnInfoCards(
@@ -778,14 +815,14 @@ class PdfLayout {
     rightTitle: string,
     rightRows: [string, string][],
   ): void {
-    const gap = 12;
+    const gap = 14;
     const colW = (this.contentWidth - gap) / 2;
     const cardH = Math.max(this.measureCardHeight(leftRows, colW), this.measureCardHeight(rightRows, colW));
-    this.ensureSpace(cardH + 4);
+    this.ensureSpace(cardH + 8);
     const startY = this.y;
     this.drawInfoCard(this.left, startY, colW, cardH, leftTitle, leftRows);
     this.drawInfoCard(this.left + colW + gap, startY, colW, cardH, rightTitle, rightRows);
-    this.y = startY + cardH + 4;
+    this.y = startY + cardH + 8;
     this.resetCursor();
   }
 
@@ -797,23 +834,23 @@ class PdfLayout {
     title: string,
     rows: [string, string][],
   ): void {
-    const labelW = 72;
-    const valueW = width - labelW - 16;
+    const labelW = 86;
+    const valueW = width - labelW - 20;
     this.doc.save();
     this.doc.roundedRect(x, y, width, height, 5).fill(COLOR.white);
     this.doc.roundedRect(x, y, width, height, 5).strokeColor(COLOR.border).lineWidth(0.6).stroke();
-    this.doc.rect(x, y, width, 22).fill(COLOR.brandSoft);
+    this.doc.rect(x, y, width, 24).fill(COLOR.brandSoft);
     this.doc.fillColor(COLOR.brandDark).font('Helvetica-Bold').fontSize(8.5);
-    this.doc.text(title, x + 10, y + 7);
-    let rowY = y + 28;
+    this.doc.text(title, x + 12, y + 8);
+    let rowY = y + 32;
     rows.forEach(([label, value]) => {
       this.doc.fillColor(COLOR.muted).font('Helvetica-Bold').fontSize(7.5);
-      this.doc.text(label, x + 10, rowY, { width: labelW });
-      this.doc.fillColor(COLOR.text).font('Helvetica').fontSize(8);
-      const text = displayPdfValue(value);
+      this.doc.text(label, x + 12, rowY, { width: labelW });
+      this.doc.fillColor(value === ND ? COLOR.muted : COLOR.text).font('Helvetica').fontSize(8);
+      const text = displayPdfField(value);
       const vh = this.doc.heightOfString(text, { width: valueW });
-      this.doc.text(text, x + labelW, rowY, { width: valueW });
-      rowY += Math.max(14, vh + 4);
+      this.doc.text(text, x + labelW + 4, rowY, { width: valueW });
+      rowY += Math.max(16, vh + 6);
     });
     this.doc.restore();
   }
@@ -837,128 +874,128 @@ class PdfLayout {
       this.doc.fillColor(COLOR.muted).font('Helvetica-Bold').fontSize(7);
       this.doc.text(v.label, x + 6, y + 5, { width: cellW - 12 });
       this.doc.fillColor(COLOR.text).font('Helvetica').fontSize(8);
-      this.doc.text(displayPdfValue(v.value), x + 6, y + 14, { width: cellW - 12 });
+      this.doc.text(displayPdfField(v.value), x + 6, y + 14, { width: cellW - 12 });
       this.doc.restore();
     });
     this.y += rows * (cellH + gap);
     this.resetCursor();
   }
 
-  private drawMedicamentosTable(meds: MedicamentoPdf[]): void {
-    const headers = ['Medicamento', 'Dosis', 'Vía', 'Frecuencia', 'Duración'];
-    const colFracs = [0.24, 0.16, 0.12, 0.22, 0.14];
-    const colWidths = colFracs.map((f) => f * this.contentWidth);
-    const headerH = 20;
-    const padY = 5;
-    const fontSize = 7;
-
-    const rowHeights = meds.map((m) => {
-      const values = [m.nombre, m.dosis, m.via, m.frecuencia, m.duracion];
-      this.doc.font('Helvetica').fontSize(fontSize);
-      let maxH = 14;
-      values.forEach((val, i) => {
-        const h = this.doc.heightOfString(displayPdfValue(val), { width: colWidths[i] - 8 });
-        maxH = Math.max(maxH, h + padY * 2);
-      });
-      return maxH;
-    });
-
-    const tableH = headerH + rowHeights.reduce((a, b) => a + b, 0);
-    this.ensureSpace(tableH + 4);
-
-    let x = this.left;
-    this.doc.save();
-    this.doc.rect(this.left, this.y, this.contentWidth, headerH).fill(COLOR.brand);
-    this.doc.fillColor(COLOR.white).font('Helvetica-Bold').fontSize(fontSize);
-    headers.forEach((h, i) => {
-      this.doc.text(h, x + 4, this.y + 6, { width: colWidths[i] - 8 });
-      x += colWidths[i];
-    });
-    this.doc.restore();
-    this.y += headerH;
+  private drawMedicamentosCards(meds: MedicamentoPdf[]): void {
+    const pad = 10;
+    const labelW = 68;
+    const valueW = this.contentWidth - pad * 2 - labelW - 4;
 
     meds.forEach((m, idx) => {
-      const values = [m.nombre, m.dosis, m.via, m.frecuencia, m.duracion];
-      const rowH = rowHeights[idx];
-      x = this.left;
-      const bg = idx % 2 === 0 ? '#F9FAFB' : COLOR.white;
+      const rows: [string, string][] = [
+        ['Dosis', m.dosis],
+        ['Vía', m.via],
+        ['Frecuencia', m.frecuencia],
+        ['Duración', m.duracion],
+      ];
+      if (m.indicacion !== ND) rows.push(['Indicación', m.indicacion]);
+
+      this.doc.font('Helvetica-Bold').fontSize(9);
+      const titleH = this.doc.heightOfString(m.nombre, { width: this.contentWidth - pad * 2 });
+      this.doc.font('Helvetica').fontSize(8);
+      let bodyH = titleH + 8;
+      rows.forEach(([, val]) => {
+        bodyH += Math.max(14, this.doc.heightOfString(displayPdfField(val), { width: valueW }) + 4);
+      });
+      const cardH = bodyH + pad * 2;
+      this.ensureSpace(cardH + 8);
+
       this.doc.save();
-      this.doc.rect(this.left, this.y, this.contentWidth, rowH).fill(bg);
-      this.doc.fillColor(COLOR.text).font('Helvetica').fontSize(fontSize);
-      values.forEach((val, i) => {
-        this.doc.text(displayPdfValue(val), x + 4, this.y + padY, { width: colWidths[i] - 8 });
-        x += colWidths[i];
+      this.doc.roundedRect(this.left, this.y, this.contentWidth, cardH, 5).fill(COLOR.white);
+      this.doc
+        .roundedRect(this.left, this.y, this.contentWidth, cardH, 5)
+        .strokeColor(COLOR.borderLight)
+        .lineWidth(0.5)
+        .stroke();
+      this.doc.rect(this.left, this.y, 3, cardH).fill(COLOR.brand);
+
+      this.doc.fillColor(COLOR.brandDark).font('Helvetica-Bold').fontSize(9);
+      this.doc.text(`${idx + 1}. ${m.nombre}`, this.left + pad + 4, this.y + pad, {
+        width: this.contentWidth - pad * 2 - 4,
+      });
+
+      let rowY = this.y + pad + titleH + 6;
+      rows.forEach(([label, val]) => {
+        this.doc.fillColor(COLOR.muted).font('Helvetica-Bold').fontSize(7.5);
+        this.doc.text(label, this.left + pad + 4, rowY, { width: labelW });
+        this.doc.fillColor(val === ND ? COLOR.muted : COLOR.text).font('Helvetica').fontSize(8);
+        const text = displayPdfField(val);
+        const vh = this.doc.heightOfString(text, { width: valueW });
+        this.doc.text(text, this.left + pad + 4 + labelW, rowY, { width: valueW });
+        rowY += Math.max(14, vh + 4);
       });
       this.doc.restore();
-      this.y += rowH;
+      this.y += cardH + 8;
+      this.syncY();
     });
-
-    this.doc
-      .strokeColor(COLOR.border)
-      .lineWidth(0.5)
-      .rect(this.left, this.y - tableH, this.contentWidth, tableH)
-      .stroke();
     this.resetCursor();
   }
 
   private drawSoapCards(soap: ModeloPdf['soap']): void {
-    const cards: { letter: string; title: string; text: string; accent: string }[] = [
-      { letter: 'S', title: 'Subjetivo', text: soap.subjetivo, accent: COLOR.soapS },
-      { letter: 'O', title: 'Objetivo', text: soap.objetivo, accent: COLOR.soapO },
-      { letter: 'A', title: 'Análisis', text: soap.analisis, accent: COLOR.soapA },
-      { letter: 'P', title: 'Plan', text: soap.plan, accent: COLOR.soapP },
+    const cards: { letter: string; title: string; text: string }[] = [
+      { letter: 'S', title: 'Subjetivo', text: soap.subjetivo },
+      { letter: 'O', title: 'Objetivo', text: soap.objetivo },
+      { letter: 'A', title: 'Análisis', text: soap.analisis },
+      { letter: 'P', title: 'Plan', text: soap.plan },
     ];
 
     cards.forEach((card) => {
-      const body = displayPdfValue(card.text);
+      const body = displayPdfSection(card.text);
       this.doc.font('Helvetica').fontSize(8.5);
-      const bodyH = this.doc.heightOfString(body, { width: this.contentWidth - 52, lineGap: 1 });
-      const cardH = bodyH + 28;
-      this.ensureSpace(cardH + 6);
+      const bodyH = this.doc.heightOfString(body, { width: this.contentWidth - 28, lineGap: 2 });
+      const cardH = bodyH + 24;
+      this.ensureSpace(cardH + 8);
 
       this.doc.save();
-      this.doc.roundedRect(this.left, this.y, this.contentWidth, cardH, 5).fill(COLOR.white);
-      this.doc.roundedRect(this.left, this.y, this.contentWidth, cardH, 5).strokeColor(COLOR.border).lineWidth(0.5).stroke();
-      this.doc.roundedRect(this.left, this.y, 4, cardH, 2).fill(card.accent);
-      this.doc.circle(this.left + 22, this.y + 16, 10).fill(card.accent);
-      this.doc.fillColor(COLOR.white).font('Helvetica-Bold').fontSize(9);
-      this.doc.text(card.letter, this.left + 18, this.y + 11, { width: 12, align: 'center' });
-      this.doc.fillColor(COLOR.brandDark).font('Helvetica-Bold').fontSize(9);
-      this.doc.text(card.title, this.left + 40, this.y + 10);
+      this.doc.roundedRect(this.left, this.y, this.contentWidth, cardH, 4).fill('#FAFBFC');
+      this.doc
+        .roundedRect(this.left, this.y, this.contentWidth, cardH, 4)
+        .strokeColor(COLOR.borderLight)
+        .lineWidth(0.5)
+        .stroke();
+      this.doc.rect(this.left, this.y, 2.5, cardH).fill(COLOR.soapAccent);
+
+      this.doc.fillColor(COLOR.brandDark).font('Helvetica-Bold').fontSize(8.5);
+      this.doc.text(`${card.letter} · ${card.title}`, this.left + 12, this.y + 8);
       this.doc.fillColor(card.text === ND ? COLOR.muted : COLOR.text).font('Helvetica').fontSize(8.5);
-      this.doc.text(body, this.left + 40, this.y + 24, {
-        width: this.contentWidth - 52,
-        lineGap: 1,
+      this.doc.text(body, this.left + 12, this.y + 22, {
+        width: this.contentWidth - 28,
+        lineGap: 2,
       });
       this.doc.restore();
-      this.y += cardH + 6;
+      this.y += cardH + 8;
       this.syncY();
     });
     this.resetCursor();
   }
 
   private drawHighlightBox(text: string, titleColor: string, bg: string): void {
-    const content = displayPdfValue(text);
+    const content = displayPdfSection(text);
     this.doc.font('Helvetica').fontSize(9);
-    const bodyH = this.doc.heightOfString(content, { width: this.contentWidth - 24, lineGap: 1 });
-    const boxH = bodyH + 16;
-    this.ensureSpace(boxH + 4);
+    const bodyH = this.doc.heightOfString(content, { width: this.contentWidth - 24, lineGap: 2 });
+    const boxH = bodyH + 18;
+    this.ensureSpace(boxH + 6);
 
     this.doc.save();
     this.doc.roundedRect(this.left, this.y, this.contentWidth, boxH, 5).fill(bg);
-    this.doc.roundedRect(this.left, this.y, this.contentWidth, boxH, 5).strokeColor(titleColor).lineWidth(0.8).stroke();
+    this.doc.roundedRect(this.left, this.y, this.contentWidth, boxH, 5).strokeColor(titleColor).lineWidth(0.6).stroke();
     this.doc.fillColor(text === ND ? COLOR.muted : titleColor).font('Helvetica').fontSize(9);
-    this.doc.text(content, this.left + 12, this.y + 8, {
+    this.doc.text(content, this.left + 12, this.y + 9, {
       width: this.contentWidth - 24,
-      lineGap: 1,
+      lineGap: 2,
     });
     this.doc.restore();
-    this.y += boxH + 4;
+    this.y += boxH + 6;
     this.syncY();
   }
 
   private drawParagraph(text: string, fontSize = 9): void {
-    const display = displayPdfValue(text);
+    const display = displayPdfSection(text);
     const isEmpty = text === ND;
     this.doc.font('Helvetica').fontSize(fontSize).fillColor(isEmpty ? COLOR.muted : COLOR.text);
     this.ensureSpace(fontSize + 8);
@@ -968,29 +1005,45 @@ class PdfLayout {
       lineGap: 2,
     });
     this.syncY();
-    this.y += 4;
+    this.y += 6;
     this.resetCursor();
   }
 
-  private drawProfessionalSignature(vetNombre: string, matricula: string): void {
-    this.ensureSpace(58);
+  private drawProfessionalSignature(
+    vetNombre: string,
+    matricula: string,
+    entidad: string,
+    fechaEmision: string,
+  ): void {
+    const blockH = 96;
+    this.ensureSpace(blockH + 8);
     this.doc.save();
+    this.doc.roundedRect(this.left, this.y, this.contentWidth, blockH, 5).fill('#FAFBFC');
+    this.doc
+      .roundedRect(this.left, this.y, this.contentWidth, blockH, 5)
+      .strokeColor(COLOR.border)
+      .lineWidth(0.5)
+      .stroke();
+
+    this.doc.fillColor(COLOR.muted).font('Helvetica-Bold').fontSize(7.5);
+    this.doc.text('FIRMA DEL PROFESIONAL', this.left + 14, this.y + 10);
+
     this.doc
       .strokeColor(COLOR.text)
       .lineWidth(0.6)
-      .moveTo(this.left, this.y + 30)
-      .lineTo(this.left + 200, this.y + 30)
+      .moveTo(this.left + 14, this.y + 38)
+      .lineTo(this.left + 220, this.y + 38)
       .stroke();
+
     this.doc.fillColor(COLOR.text).font('Helvetica-Bold').fontSize(10);
-    this.doc.text(`Dr(a). ${vetNombre}`, this.left, this.y + 36);
-    this.doc.font('Helvetica').fontSize(9).fillColor(COLOR.muted);
-    this.doc.text(
-      matricula !== ND ? `Matrícula profesional: ${matricula}` : `Matrícula profesional: ${EMPTY_SECTION}`,
-      this.left,
-      this.y + 50,
-    );
+    this.doc.text(`Dr(a). ${vetNombre}`, this.left + 14, this.y + 44);
+    this.doc.font('Helvetica').fontSize(8.5).fillColor(COLOR.muted);
+    this.doc.text(`Matrícula: ${displayPdfField(matricula)}`, this.left + 14, this.y + 58);
+    this.doc.text(`Entidad: ${displayPdfField(entidad)}`, this.left + 14, this.y + 70);
+    this.doc.text(`Fecha de emisión: ${displayPdfField(fechaEmision)}`, this.left + 14, this.y + 82);
+
     this.doc.restore();
-    this.y += 62;
+    this.y += blockH + 8;
     this.resetCursor();
   }
 }
