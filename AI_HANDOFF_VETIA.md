@@ -117,13 +117,14 @@ Comando usado:
 | Cloud Tasks | `vetia-ia` @ `us-central1` (RUNNING) |
 | Artifact Registry | `vethosia-api` (Docker, `us-central1`) |
 | Imagen | `us-central1-docker.pkg.dev/vethosia-production/vethosia-api/vetia-api:latest` |
-| Secret Manager | `GEMINI_API_KEY` v1 enabled; `IA_WORKER_SECRET` v2 enabled (v1 disabled) |
-| Cloud Run | **`vetia-api`** @ `us-central1` — rev `vetia-api-00004-9jx` |
+| Secret Manager | `GEMINI_API_KEY`, `IA_WORKER_SECRET`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` — v1/v2 enabled |
+| Cloud Run | **`vetia-api`** @ `us-central1` — rev **`vetia-api-00005-fc2`** |
 | URL temporal | `https://vetia-api-306398232425.us-central1.run.app` |
 | Service account | `vetia-api-sa@vethosia-production.iam.gserviceaccount.com` |
 | IAM SA | `datastore.user`, `firebaseauth.admin`, `storage.objectAdmin`, `cloudtasks.enqueuer`, `secretmanager.secretAccessor` |
 | IAM Run | `vetia-api-sa` → `run.invoker` (Cloud Tasks OIDC); ingress HTTP con **`--no-invoker-iam-check`** (org policy bloquea `allUsers`) |
-| Perfil IA prod | `STT_PROVIDER=gemini`, `LLM_PROVIDER=gemini`, `GEMINI_MODEL=gemini-2.5-flash` |
+| Perfil IA prod | `STT_PROVIDER=openai`, `LLM_PROVIDER=anthropic` (defaults: `gpt-4o-transcribe`, `claude-sonnet-4-6`); `GEMINI_API_KEY` montada como fallback |
+| IA fix 2026-06-16 | Smoke falló con **413 PayloadTooLarge** en `/v1/ia/transcribir` (audio base64); API ahora acepta body JSON hasta **50mb** |
 | Worker URL | `https://vetia-api-306398232425.us-central1.run.app/v1/ia/procesar` (+ `CLOUD_TASKS_INVOKER_SA`) |
 | Health | `GET /v1/health` → `{ status: "ok" }` **sin token**; `/v1/me` → **401** sin Bearer |
 
@@ -155,4 +156,4 @@ Bootstrap org listo. Pendiente: **login en** `https://vethosia-production.web.ap
 
 ---
 
-_Última actualización: 2026-06-16 (bootstrap org prod, admin gerencia@nextvoiceia.com)_
+_Última actualización: 2026-06-16 (IA prod: OpenAI STT + Anthropic LLM, fix 413 body limit)_

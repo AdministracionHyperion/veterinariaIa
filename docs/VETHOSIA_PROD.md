@@ -99,8 +99,10 @@ gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-pr
 
 | Secret | Uso | Versión |
 |--------|-----|---------|
-| `GEMINI_API_KEY` | STT + LLM (prod) | v1 **enabled** → montado en Run |
-| `IA_WORKER_SECRET` | Header worker `/v1/ia/procesar` | v2 **enabled** (v1 disabled) → montado en Run |
+| `GEMINI_API_KEY` | Fallback / live tests | v1 **enabled** → montado en Run |
+| `IA_WORKER_SECRET` | Header worker `/v1/ia/procesar` | v2 **enabled** → montado en Run |
+| `OPENAI_API_KEY` | STT (prod) | v1 **enabled** → montado en Run |
+| `ANTHROPIC_API_KEY` | LLM SOAP (prod) | v1 **enabled** → montado en Run |
 | `ANTHROPIC_API_KEY` | LLM SOAP (no usado en deploy actual) | pendiente |
 | `OPENAI_API_KEY` | STT (no usado en deploy actual) | pendiente |
 | `EMAIL_PASS` | SMTP | pendiente |
@@ -149,9 +151,8 @@ STORAGE_BUCKET=vethosia-production.firebasestorage.app
 
 IA_MOCK=false
 EMAIL_MOCK=false
-STT_PROVIDER=gemini
-LLM_PROVIDER=gemini
-GEMINI_MODEL=gemini-2.5-flash
+STT_PROVIDER=openai
+LLM_PROVIDER=anthropic
 QUEUE_DRIVER=cloudtasks
 CLOUD_TASKS_LOCATION=us-central1
 CLOUD_TASKS_QUEUE=vetia-ia
@@ -171,7 +172,11 @@ Secrets montados en Cloud Run (GSM `:latest`):
 ```text
 GEMINI_API_KEY=GEMINI_API_KEY:latest
 IA_WORKER_SECRET=IA_WORKER_SECRET:latest
+OPENAI_API_KEY=OPENAI_API_KEY:latest
+ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest
 ```
+
+**Nota IA (2026-06-16):** el smoke falló con `413 PayloadTooLarge` en `POST /v1/ia/transcribir` porque el frontend envía `audioBase64` inline. La API acepta JSON hasta **50mb** (`api/src/main.ts`). Mejora futura: pasar `audioPath` desde el frontend tras subir a Storage.
 
 ### Frontend (build-time `VITE_*`)
 

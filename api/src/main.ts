@@ -5,6 +5,7 @@ import * as dotenv from 'dotenv';
 dotenv.config();
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
+import { json, urlencoded } from 'express';
 import { AppModule } from './app.module';
 import { loadAppConfig } from './common/config/env';
 import { validateEnv } from './common/config/env.schema';
@@ -13,7 +14,10 @@ async function bootstrap(): Promise<void> {
   // fail-fast: si una env critica falta o es invalida, no arrancamos.
   validateEnv();
   const cfg = loadAppConfig();
-  const app = await NestFactory.create(AppModule);
+  // Limite alto para /v1/ia/transcribir con audioBase64 inline (frontend sync path).
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  app.use(json({ limit: '50mb' }));
+  app.use(urlencoded({ extended: true, limit: '50mb' }));
 
   // base path del contrato: /v1. El frontend pega contra esto.
   app.setGlobalPrefix(cfg.apiPrefix);
