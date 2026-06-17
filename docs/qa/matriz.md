@@ -75,9 +75,9 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R83 | Veterinario de veterinaria no puede ver pacientes freelance directos de la entidad sin asignacion explicita. | RBAC V2 | `access-v2.spec.ts` | OK (unit) |
 | R84 | Un paciente sigue perteneciendo a `accountId` aunque cambie o se retire el `veterinarioId`. | Modelo V2 | `access-v2.spec.ts` | OK (unit) |
 | R85 | Documento clinico nuevo sin `accountId` o con scope inconsistente se rechaza. | Modelo V2 | `access-v2.spec.ts` | OK (unit) |
-| R86 | Consumo de vet independiente incrementa `consumos/{vet_uid}_{periodo}`. | SaaS V2 | Backend unit SaaS | TODO |
-| R87 | Consumo de veterinaria independiente incrementa `consumos/{veterinariaId}_{periodo}`. | SaaS V2 | Backend unit SaaS | TODO |
-| R88 | Consumo de veterinaria bajo entidad incrementa `consumos/{entidadId}_{periodo}` y conserva dimension `veterinariaId`. | SaaS V2 | Backend unit SaaS | TODO |
+| R86 | Consumo de vet independiente incrementa `consumos/{vet_uid}_{periodo}`. | SaaS V2 | `consumo-v2.spec.ts` | OK (unit) |
+| R87 | Consumo de veterinaria independiente incrementa `consumos/{veterinariaId}_{periodo}`. | SaaS V2 | `consumo-v2.spec.ts` | OK (unit) |
+| R88 | Consumo de veterinaria bajo entidad incrementa `consumos/{entidadId}_{periodo}` y conserva dimension `veterinariaId`. | SaaS V2 | `consumo-v2.spec.ts` | OK (unit) |
 | R89 | Claims V2 sin mapping de `admin` legacy no conceden permisos V2. | Auth V2 | `access-v2.spec.ts` | OK (unit) |
 | R90 | Cambio de membresia revoca/actualiza claims y exige refresh de token. | Auth V2 | Backend integration auth | TODO |
 | R91 | Invitacion manipulada por cliente no puede cambiar `role`, `accountId`, `entidadId` ni `veterinariaId`. | Tenant V2 | Backend unit invitaciones | TODO |
