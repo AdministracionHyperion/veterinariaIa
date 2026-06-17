@@ -68,6 +68,24 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R58 | DELETE vacuna solo admin/vet; asistente → 403; cross-tenant vía PacientesService | E5 | `guards.spec.ts` + `vacunas.service.spec.ts` | OK |
 | R59 | Branding visible **Vethos AI** (navbar, login, PWA, PDF server-side footers) | E11/E8 | build frontend + `pdf.service.spec.ts` | OK |
 | R60 | PDF oficial server-side en prod; jsPDF cliente alineado branding (no preview contradictorio en UI) | E8 | `DetalleConsulta` download proxy + handoff | OK |
+| R79 | `admin_entidad` de entidad A no puede leer ni escribir documentos de entidad B. | RBAC V2 | Backend unit + Firestore emulator | TODO |
+| R80 | `admin_veterinaria` de una sede no puede leer documentos de una sede hermana. | RBAC V2 | Backend unit + Firestore emulator | TODO |
+| R81 | `admin_veterinaria` no puede operar el plan si `planOwnerId` pertenece a la entidad. | SaaS V2 | Backend unit SaaS | TODO |
+| R82 | Veterinario freelance de entidad no puede ver pacientes de una veterinaria sin asignacion explicita. | RBAC V2 | Backend unit + Firestore emulator | TODO |
+| R83 | Veterinario de veterinaria no puede ver pacientes freelance directos de la entidad sin asignacion explicita. | RBAC V2 | Backend unit + Firestore emulator | TODO |
+| R84 | Un paciente sigue perteneciendo a `accountId` aunque cambie o se retire el `veterinarioId`. | Modelo V2 | Contract/domain test | TODO |
+| R85 | Documento clinico nuevo sin `accountId` o con scope inconsistente se rechaza. | Modelo V2 | Backend unit + Firestore emulator | TODO |
+| R86 | Consumo de vet independiente incrementa `consumos/{vet_uid}_{periodo}`. | SaaS V2 | Backend unit SaaS | TODO |
+| R87 | Consumo de veterinaria independiente incrementa `consumos/{veterinariaId}_{periodo}`. | SaaS V2 | Backend unit SaaS | TODO |
+| R88 | Consumo de veterinaria bajo entidad incrementa `consumos/{entidadId}_{periodo}` y conserva dimension `veterinariaId`. | SaaS V2 | Backend unit SaaS | TODO |
+| R89 | Claims V2 sin mapping de `admin` legacy no conceden permisos V2. | Auth V2 | Backend unit auth | TODO |
+| R90 | Cambio de membresia revoca/actualiza claims y exige refresh de token. | Auth V2 | Backend integration auth | TODO |
+| R91 | Invitacion manipulada por cliente no puede cambiar `role`, `accountId`, `entidadId` ni `veterinariaId`. | Tenant V2 | Backend unit invitaciones | TODO |
+| R92 | Storage niega lectura/escritura de historiales o fotos por path de otra cuenta. | Storage V2 | Storage emulator | TODO |
+| R93 | Contador HC V2 se particiona por `accountId`; callable legacy no genera numeros V2. | Legacy/V2 | Backend unit + legacy characterization | TODO |
+| R94 | Backfill V2 es idempotente: segunda corrida no duplica consumo ni cambia mappings revisados. | Migracion V2 | Script dry-run/unit | TODO |
+| R95 | Rollback de claims restaura `orgId`/`rol` sin borrar campos V2. | Rollback V2 | Backend/script test | TODO |
+| R96 | `superadmin` solo accede por rutas auditadas de soporte, no por accidente en endpoints tenant normales. | Auth V2 | Backend unit auth/audit | TODO |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

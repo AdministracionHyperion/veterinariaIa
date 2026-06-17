@@ -123,6 +123,68 @@ flowchart LR
 (`veterinarioId == uid`). Cuando todo tenga `orgId`, se puede retirar el fallback para cerrar del
 todo.
 
+## Modelo tenant jerarquico V2 propuesto
+
+Referencia normativa: `docs/ADR/ADR-0006-rbac-tenant-v2.md`.
+
+El runtime actual continua usando `orgId` y roles legacy. Para V2 se adopta un modelo compatible por adicion de campos, sin renombrar ni borrar colecciones en la primera fase.
+
+### Scopes canonicos
+
+| Campo | Responsabilidad | Ejemplo |
+|---|---|---|
+| `accountId` | Cuenta clinica duena del paciente/documento | `vet_abc`, `vetclin_123`, `ent_123` |
+| `accountType` | Tipo de cuenta clinica | `vet_individual`, `veterinaria`, `entidad` |
+| `entidadId` | Visibilidad/agregacion de entidad | `ent_123` |
+| `veterinariaId` | Visibilidad/agregacion de sede o clinica | `vetclin_123` |
+| `veterinarioId` | Actor clinico o profesional asignado | `uid_vet_1` |
+| `planOwnerType` | Tipo de owner de plan | `vet`, `veterinaria`, `entidad` |
+| `planOwnerId` | Scope contra el que se mide consumo/cupo | `ent_123` |
+| `membershipId` | Contexto activo de un usuario | `m_123` |
+
+Regla de ownership: el paciente pertenece a `accountId`; `veterinarioId` no es propietario unico. Si un veterinario cambia de entidad, veterinaria o estado laboral, los pacientes permanecen en la cuenta clinica.
+
+### Colecciones nuevas o extendidas
+
+| Coleccion | Estado V2 | Campos clave |
+|---|---|---|
+| `entidades/{entidadId}` | Nueva | `nombre`, `estado`, `planOwnerType=entidad`, `planOwnerId`, `legacyOrgId` |
+| `veterinarias/{veterinariaId}` | Nueva | `entidadId?`, `accountType=veterinaria`, `accountId`, `planOwnerType`, `planOwnerId`, `legacyOrgId` |
+| `miembros/{membershipId}` | Reemplazo progresivo de `miembros/{uid}` | `uid`, `role`, `accountId`, `entidadId?`, `veterinariaId?`, `planOwnerId`, `vinculoTipo`, `estado` |
+| `pacientes`, `consultas`, `citas`, `vacunas`, `brigadas` | Extendidas | `accountId`, `accountType`, `entidadId?`, `veterinariaId?`, `planOwnerId`, `legacyOrgId/orgId` |
+| `suscripciones` | Extendida | `planOwnerType`, `planOwnerId`, `entidadId?`, `veterinariaId?`, `veterinarioId?` |
+| `consumos` | Extendida | documento canonico por `{planOwnerId}_{periodo}` y dimensiones `accountId`, `entidadId`, `veterinariaId`, `veterinarioId` |
+
+### Claims V2 esperados
+
+```json
+{
+  "v": 2,
+  "role": "admin_veterinaria",
+  "accountType": "veterinaria",
+  "accountId": "vetclin_123",
+  "entidadId": "ent_123",
+  "veterinariaId": "vetclin_123",
+  "membershipId": "m_123",
+  "planOwnerType": "entidad",
+  "planOwnerId": "ent_123",
+  "orgId": "legacy_org_123",
+  "rol": "admin"
+}
+```
+
+`role`, `accountId` y `planOwnerId` son canonicos V2. `orgId` y `rol` se conservan solo por compatibilidad hasta completar la migracion.
+
+### Backfill legacy
+
+El backfill debe ser idempotente y reversible:
+
+- `organizaciones/{orgId}` debe clasificarse manualmente como veterinaria independiente, entidad o caso ambiguo.
+- Documentos con `orgId` reciben `accountId`, `accountType`, `entidadId?`, `veterinariaId?`, `planOwnerId` segun la tabla de clasificacion.
+- Documentos sin `orgId` y con `veterinarioId` pasan a `accountId=vet_{veterinarioId}` salvo evidencia contraria.
+- Casos ambiguos se marcan `migrationStatus=needs_review`; no se inventa ownership.
+- `orgId`, `rol` y campos previos se preservan para rollback.
+
 ---
 
 ## Reglas de Firestore: cómo aíslan por tenant
