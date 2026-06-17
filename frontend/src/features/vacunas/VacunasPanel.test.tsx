@@ -34,11 +34,14 @@ const vacunasMock = vi.mocked({
   eliminarVacuna,
 });
 
-function renderPanel(pacienteId = 'p1') {
+function renderPanel(
+  pacienteId = 'p1',
+  pacienteEspecie: 'perro' | 'gato' | 'ave' | 'reptil' | 'otro' = 'otro',
+) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <VacunasPanel pacienteId={pacienteId} />
+      <VacunasPanel pacienteId={pacienteId} pacienteEspecie={pacienteEspecie} />
     </QueryClientProvider>,
   );
 }
@@ -74,6 +77,21 @@ describe('VacunasPanel', () => {
     renderPanel();
     expect(await screen.findByText('Rabia')).toBeInTheDocument();
     expect(screen.getByText('Al día')).toBeInTheDocument();
+  });
+
+  it('muestra catalogo base por especie y permite usarlo como selector', async () => {
+    const user = userEvent.setup();
+    renderPanel('p1', 'gato');
+
+    expect(await screen.findByText('Catalogo base por especie')).toBeInTheDocument();
+    expect(screen.getByText('Triple felina')).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByLabelText('Seleccionar vacuna del catalogo'),
+      'gato-triple-felina',
+    );
+
+    expect(screen.getByLabelText('Nombre de la vacuna')).toHaveValue('Triple felina');
   });
 
   it('permite editar una vacuna', async () => {

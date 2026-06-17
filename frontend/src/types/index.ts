@@ -79,11 +79,21 @@ export interface MedicamentoSugerido {
 }
 
 // ─── SOAP ──────────────────────────────────────────────────
+export type CertezaDiagnostica = 'presuntivo' | 'diferencial' | 'confirmado';
+
+export interface DiagnosticoEstructurado {
+  codigo: string;
+  etiqueta: string;
+  certeza?: CertezaDiagnostica;
+  textoLibre?: string;
+}
+
 export interface SOAP {
   subjetivo: string;
   objetivo: string;
   analisis: string;
   plan: string;
+  diagnosticoEstructurado?: DiagnosticoEstructurado;
   medicamentosSugeridos?: MedicamentoSugerido[];
   // false => la IA fallo y esto es solo la transcripcion cruda metida en subjetivo.
   // Lo marcamos para que la UI muestre un aviso y nadie lo confunda con una nota
@@ -102,6 +112,7 @@ export interface ResultadoSOAP {
   objetivo: string;
   analisis: string;
   plan: string;
+  diagnosticoEstructurado?: DiagnosticoEstructurado;
   medicamentosSugeridos: MedicamentoSugerido[];
   // bandera interna: true cuando salio de la IA, false cuando es el fallback.
   generadoPorIA: boolean;

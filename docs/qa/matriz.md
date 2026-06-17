@@ -89,6 +89,9 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R97 | Navegacion y dashboard interno muestran modulos por rol V2 sin datos reales obligatorios. | UI RBAC V2 | `rbac.test.ts` + `Navbar.test.tsx` + `Dashboard.test.tsx` | OK (unit) |
 | R98 | Guards frontend separan `admin_entidad`/`admin_veterinaria`, evitan `superadmin` en rutas tenant normales y conservan compatibilidad `admin`/`vet` legacy. | UI RBAC V2 | `RoleRoute.test.tsx` + `rbac.test.ts` | OK (unit) |
 | R99 | Asistente no ve acciones criticas de consulta/plan/gestion administrativa en navegacion o dashboard. | UI RBAC V2 | `Dashboard.test.tsx` + `Navbar.test.tsx` + `rbac.test.ts` | OK (unit) |
+| R100 | Diagnostico estructurado visible y compatible con texto libre existente. | Clinica F1 | `diagnosticos.test.ts` + `DiagnosticoEstructuradoPanel.test.tsx` + `SoapViewerDiagnosis.test.tsx` | OK (unit) |
+| R101 | Evolucion del paciente muestra constantes reales sin inventar datos. | Clinica F1 | `evolucion.test.ts` + `EvolucionClinicaPanel.test.tsx` | OK (unit) |
+| R102 | Catalogo base de vacunas por especie visible, solo lectura y testeado. | Clinica F1 | `catalogo.test.ts` + `VacunasPanel.test.tsx` | OK (unit) |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

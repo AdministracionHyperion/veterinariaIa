@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { SOAP } from '../types';
 import { Edit2, Save, X, BookOpen, Activity, FileSearch, Calendar } from 'lucide-react';
+import DiagnosticoEstructuradoPanel from '../features/consultas/components/DiagnosticoEstructuradoPanel';
 
 interface SoapViewerProps {
   soap?: SOAP;
@@ -8,6 +9,7 @@ interface SoapViewerProps {
 }
 
 const toEditableSoap = (soap?: SOAP): SOAP => ({
+  ...soap,
   subjetivo: soap?.subjetivo || '',
   objetivo: soap?.objetivo || '',
   analisis: soap?.analisis || '',
@@ -133,7 +135,22 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
         )}
       </div>
 
-      <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="p-6 space-y-6">
+        <DiagnosticoEstructuradoPanel
+          value={visibleSoap.diagnosticoEstructurado}
+          analisisTexto={visibleSoap.analisis}
+          editable={isEditing}
+          onChange={(diagnosticoEstructurado) =>
+            setEditSoap((prev) => {
+              const next = { ...prev };
+              if (diagnosticoEstructurado) next.diagnosticoEstructurado = diagnosticoEstructurado;
+              else delete next.diagnosticoEstructurado;
+              return next;
+            })
+          }
+        />
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {soapSections.map((sec) => (
           <div
             key={sec.key}
@@ -165,6 +182,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
             )}
           </div>
         ))}
+        </div>
       </div>
     </div>
   );

@@ -3,6 +3,8 @@ import { useParams, Link } from 'react-router-dom';
 import { usePacientes } from '../hooks/usePacientes';
 import { useConsultas } from '../hooks/useConsultas';
 import { VacunasPanel } from '../features/vacunas/VacunasPanel';
+import { EvolucionClinicaPanel } from '../features/pacientes/EvolucionClinicaPanel';
+import { construirEvolucionClinica } from '../features/pacientes/evolucion';
 import type { Paciente, Consulta } from '../types';
 import {
   LineChart,
@@ -154,14 +156,14 @@ const DetallePaciente: React.FC = () => {
   const otrosPacientes = pacientes.filter(p => p.id !== id);
 
   // Evolución data
-  const consultasOrdenadas = [...consultasPaciente].sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime());
-  const evolucionDatos = consultasOrdenadas
-    .filter(c => c.signosVitales?.peso || c.signosVitales?.temperatura)
-    .map(c => ({
-      fecha: new Date(c.fechaHora).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' }),
-      peso: c.signosVitales?.peso != null ? Number(c.signosVitales.peso) : null,
-      temperatura: c.signosVitales?.temperatura != null ? Number(c.signosVitales.temperatura) : null,
-      hc: c.numeroHC || ''
+  const evolucionClinica = construirEvolucionClinica(consultasPaciente);
+  const evolucionDatos = evolucionClinica.puntos
+    .filter((p) => p.peso !== undefined || p.temperatura !== undefined)
+    .map((p) => ({
+      fecha: p.fechaLabel,
+      peso: p.peso ?? null,
+      temperatura: p.temperatura ?? null,
+      hc: p.numeroHC || ''
     }));
 
   const hasPesoData = evolucionDatos.some(d => d.peso !== null);
@@ -209,7 +211,7 @@ const DetallePaciente: React.FC = () => {
 
       {id && (
         <div className="mb-8">
-          <VacunasPanel pacienteId={id} />
+          <VacunasPanel pacienteId={id} pacienteEspecie={paciente.especie} />
         </div>
       )}
 
@@ -328,7 +330,8 @@ const DetallePaciente: React.FC = () => {
 
         {/* Right Side: Evolución & Timeline */}
         <div className="lg:col-span-2 space-y-6">
-          
+          <EvolucionClinicaPanel consultas={consultasPaciente} />
+
           {/* Evolución Clínica Charts */}
           <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
             <h3 className="font-bold text-slate-800 text-sm border-b border-slate-100 pb-3 mb-6 flex items-center gap-2">

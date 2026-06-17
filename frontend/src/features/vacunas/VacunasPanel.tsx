@@ -13,6 +13,8 @@ import {
 import { useMe } from '../tenant/hooks';
 import { puedeEliminar } from '../../lib/rbac';
 import { Card, Button, Badge, Skeleton } from '../../components/ui/Primitives';
+import type { Paciente } from '../../types';
+import { etiquetaIntervalo, vacunasCatalogoPorEspecie } from './catalogo';
 
 const inputStyle: React.CSSProperties = {
   padding: 8,
@@ -21,7 +23,10 @@ const inputStyle: React.CSSProperties = {
 };
 
 // Tabla de vacunas por paciente con estado por fecha (Al día / Próxima / Vencida) — PDF 04.C.
-const VacunasPanel: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
+const VacunasPanel: React.FC<{
+  pacienteId: string;
+  pacienteEspecie?: Paciente['especie'];
+}> = ({ pacienteId, pacienteEspecie }) => {
   const { data: me } = useMe();
   const puedeBorrar = puedeEliminar(me?.rol);
   const qc = useQueryClient();
@@ -30,6 +35,7 @@ const VacunasPanel: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
   const [editId, setEditId] = useState<string | null>(null);
   const [editNombre, setEditNombre] = useState('');
   const [editProxima, setEditProxima] = useState('');
+  const catalogo = vacunasCatalogoPorEspecie(pacienteEspecie);
 
   const vacunas = useQuery({
     queryKey: ['vacunas', pacienteId],
@@ -74,6 +80,12 @@ const VacunasPanel: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
     setEditProxima('');
   };
 
+  const seleccionarCatalogo = (codigo: string) => {
+    const item = catalogo.find((v) => v.codigo === codigo);
+    if (!item) return;
+    setNombre(item.nombre);
+  };
+
   const confirmarEliminar = (v: Vacuna) => {
     if (
       !window.confirm(
@@ -95,6 +107,57 @@ const VacunasPanel: React.FC<{ pacienteId: string }> = ({ pacienteId }) => {
   return (
     <Card>
       <h2 style={{ fontWeight: 700, marginBottom: 12 }}>Vacunas</h2>
+
+      {catalogo.length > 0 && (
+        <div
+          aria-label="Catalogo base de vacunas"
+          style={{
+            border: '1px solid var(--border)',
+            borderRadius: 8,
+            padding: 12,
+            marginBottom: 12,
+            background: 'rgba(15, 110, 86, 0.04)',
+          }}
+        >
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ flex: 1, minWidth: 180 }}>
+              <strong style={{ display: 'block', fontSize: 14 }}>Catalogo base por especie</strong>
+              <span style={{ color: 'var(--muted)', fontSize: 13 }}>
+                Solo lectura. Puedes usarlo como referencia o escribir una vacuna propia.
+              </span>
+            </div>
+            <select
+              aria-label="Seleccionar vacuna del catalogo"
+              defaultValue=""
+              onChange={(e) => seleccionarCatalogo(e.target.value)}
+              style={{ ...inputStyle, minWidth: 220, background: 'white' }}
+            >
+              <option value="">Usar vacuna del catalogo</option>
+              {catalogo.map((item) => (
+                <option key={item.codigo} value={item.codigo}>
+                  {item.nombre} - {etiquetaIntervalo(item.intervaloDias)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <ul
+            style={{
+              listStyle: 'none',
+              padding: 0,
+              margin: '10px 0 0',
+              display: 'grid',
+              gap: 6,
+            }}
+          >
+            {catalogo.slice(0, 4).map((item) => (
+              <li key={item.codigo} style={{ fontSize: 13, color: 'var(--muted)' }}>
+                <strong style={{ color: 'var(--text)' }}>{item.nombre}</strong> -{' '}
+                {etiquetaIntervalo(item.intervaloDias)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
         <input
