@@ -34,3 +34,6 @@ Thumbs.db
 
 # Patch local de fixes (generar con: git diff main..HEAD > vetia-local-fixes.patch)
 vetia-local-fixes.patch
+
+# Backups locales de export Cloud Run (no versionar)
+vetia-api-run-config-backup-*.yaml
