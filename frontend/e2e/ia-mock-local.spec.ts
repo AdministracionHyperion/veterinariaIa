@@ -1,9 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { loginE2E } from './helpers/auth';
 
-const E2E_EMAIL = process.env.E2E_EMAIL ?? 'vet@vetia.local';
-const E2E_PASSWORD = process.env.E2E_PASSWORD ?? 'VetIA-Local-2026!';
-
-test.describe('E2E local IA mock', () => {
+test.describe('E2E flujo clínico crítico R117 (IA mock local)', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       class FakeMediaRecorder {
@@ -37,11 +35,7 @@ test.describe('E2E local IA mock', () => {
     test.setTimeout(120_000);
 
     // 1) Login
-    await page.goto('/login');
-    await page.getByLabel('Correo electrónico').fill(E2E_EMAIL);
-    await page.getByLabel('Contraseña').fill(E2E_PASSWORD);
-    await page.getByRole('button', { name: /^Iniciar sesión$/i }).click();
-    await expect(page).toHaveURL(/\//, { timeout: 15_000 });
+    await loginE2E(page);
     await expect(page.getByText(/SOAP con IA/i)).toBeVisible({ timeout: 15_000 });
     await page.screenshot({ path: 'e2e-screenshots/00-dashboard.png', fullPage: true });
 
@@ -81,13 +75,17 @@ test.describe('E2E local IA mock', () => {
     expect(consultaApi.ok()).toBeTruthy();
 
     // IA mock puede completar muy rápido; validamos resultado en detalle de consulta
-    await expect(page.getByText(/Nota Médica SOAP/i)).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByText(/Nota M[eé]dica SOAP/i)).toBeVisible({ timeout: 90_000 });
     await expect(page).toHaveURL(/\/pacientes\/[^/]+\/consultas\//);
     await expect(page.getByText(/vómito|gastroenteritis|Max/i).first()).toBeVisible({
       timeout: 15_000,
     });
 
     await page.screenshot({ path: 'e2e-screenshots/02-consulta-soap.png', fullPage: true });
+
+    // 6b) Borrador: no exportar PDF hasta aprobar
+    await expect(page.getByRole('button', { name: /Descargar PDF/i })).not.toBeVisible();
+    await expect(page.getByRole('button', { name: /Aprobar Consulta/i })).toBeVisible();
 
     // 7) Aprobar vía POST /v1/consultas/:id/aprobar (consumo + auditoría server-side)
     const aprobarApiPromise = page.waitForResponse(

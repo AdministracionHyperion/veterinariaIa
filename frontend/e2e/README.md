@@ -9,7 +9,9 @@ Los e2e viven acá (fuera de `src/`) y los corre Playwright, no Vitest.
 npm run e2e:install
 
 # 2) Infra local (emuladores Firebase + API :8081 + seed tenant)
-#    cd ../api && npm run seed:e2e-local
+#    cd ../api
+#    # El projectId del seed debe coincidir con VITE_FIREBASE_PROJECT_ID de Playwright (.firebaserc).
+#    $env:GCLOUD_PROJECT='vethosia-production'; $env:FIREBASE_PROJECT_ID='vethosia-production'; npm run seed:e2e-local
 
 # 3) Correr e2e (levanta Vite en :5174 con VITE_USE_API_CRUD=true y demás flags)
 npm run e2e
@@ -21,8 +23,10 @@ API IA/HC/DOCS). Usa puerto **5174** para no chocar con `npm run dev` en 5173.
 ## Specs
 
 - `smoke.spec.ts`: **ejecutable sin backend**. Verifica login UI (no requiere emuladores).
-- `ia-mock-local.spec.ts`: flujo tenant completo (login seed → paciente API → consulta API
+- `ia-mock-local.spec.ts`: flujo tenant completo R117 (login seed → paciente API → consulta API
   → IA mock → SOAP → aprobar → PDF/email/WhatsApp). Requiere emuladores + API + seed.
+- `roles-principales.spec.ts`: cobertura R118 de navbar, guards y acciones críticas por rol
+  (mock de `/v1/me` + datos de consulta). Requiere emuladores + API + seed.
 
 ## Notas del entorno
 

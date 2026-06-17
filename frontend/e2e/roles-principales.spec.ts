@@ -1,0 +1,141 @@
+import { test, expect } from '@playwright/test';
+import { loginE2E } from './helpers/auth';
+import {
+  ME_ADMIN_ENTIDAD,
+  ME_ADMIN_VETERINARIA,
+  ME_ASISTENTE,
+  ME_SUPERADMIN,
+  ME_VETERINARIO,
+} from './helpers/me-profiles';
+import type { MeProfile } from '../src/features/tenant/api';
+
+async function loginAndMockMe(
+  page: import('@playwright/test').Page,
+  profile: Omit<MeProfile, 'uid'>,
+): Promise<void> {
+  const mePromise = page.waitForResponse(
+    (r) => r.url().includes('/v1/me') && r.request().method() === 'GET' && r.ok(),
+    { timeout: 15_000 },
+  );
+  await loginE2E(page);
+  const realMe = (await (await mePromise).json()) as MeProfile;
+  const mocked: MeProfile = { ...profile, uid: realMe.uid, email: realMe.email ?? profile.email };
+
+  await page.route('**/v1/me', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(mocked),
+    });
+  });
+  await page.reload();
+}
+
+function nav(page: import('@playwright/test').Page) {
+  return page.locator('nav');
+}
+
+test.describe('E2E roles principales (R118)', () => {
+  test('veterinario ve flujo clínico operativo', async ({ page }) => {
+    await loginAndMockMe(page, ME_VETERINARIO);
+    const navbar = nav(page);
+    await expect(navbar.getByRole('link', { name: 'Pacientes', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: 'Agenda', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: 'Nuevo paciente', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: 'Vista entidad' })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: /Suscripcion/i })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: /Soporte plataforma/i })).toHaveCount(0);
+  });
+
+  test('asistente no ve módulos administrativos ni acciones críticas en borrador', async ({ page }) => {
+    await loginAndMockMe(page, ME_ASISTENTE);
+    await page.route('**/v1/consultas/cons-e2e-asistente', async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'cons-e2e-asistente',
+          pacienteId: 'pac-e2e',
+          estado: 'borrador',
+          soap: { subjetivo: 'Paciente con vómito', objetivo: 'Deshidratación leve' },
+          transcripcion: 'Paciente con vómito',
+        }),
+      });
+    });
+    await page.route('**/v1/pacientes/pac-e2e', async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'pac-e2e',
+          nombre: 'Firulais E2E',
+          propietario: { nombre: 'Dueño', telefono: '3001234567' },
+        }),
+      });
+    });
+
+    const navbar = nav(page);
+    await expect(navbar.getByRole('link', { name: 'Pacientes', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: /Veterinarias/i })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: /Suscripcion/i })).toHaveCount(0);
+
+    await page.goto('/pacientes/pac-e2e/consultas/cons-e2e-asistente');
+    await expect(page.getByText(/Nota M[eé]dica SOAP/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: /Aprobar Consulta/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Eliminar/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Descargar PDF/i })).toHaveCount(0);
+  });
+
+  test('admin_entidad accede a vista entidad y no ve soporte plataforma', async ({ page }) => {
+    await loginAndMockMe(page, ME_ADMIN_ENTIDAD);
+    const navbar = nav(page);
+    await expect(navbar.getByRole('link', { name: 'Vista entidad', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: 'Veterinarias', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: /Suscripcion/i })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: /Soporte plataforma/i })).toHaveCount(0);
+
+    await page.goto('/entidad');
+    await expect(page).toHaveURL(/\/entidad/, { timeout: 10_000 });
+    await expect(page.getByText(/entidad|veterinarias|consumo/i).first()).toBeVisible();
+  });
+
+  test('admin_veterinaria accede a módulos de veterinaria', async ({ page }) => {
+    await loginAndMockMe(page, ME_ADMIN_VETERINARIA);
+    const navbar = nav(page);
+    await expect(navbar.getByRole('link', { name: 'Veterinarias', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: 'Pacientes', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: 'Vista entidad' })).toHaveCount(0);
+
+    await page.goto('/veterinaria');
+    await expect(page).toHaveURL(/\/veterinaria/, { timeout: 10_000 });
+  });
+
+  test('superadmin queda en soporte/plataforma y no entra a rutas tenant', async ({ page }) => {
+    await loginAndMockMe(page, ME_SUPERADMIN);
+    const navbar = nav(page);
+    await expect(navbar.getByRole('link', { name: /Soporte plataforma/i })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: 'Pacientes' })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: 'Vista entidad' })).toHaveCount(0);
+
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/admin/, { timeout: 10_000 });
+
+    await page.goto('/entidad');
+    await expect(page).toHaveURL(/\//, { timeout: 10_000 });
+
+    await page.goto('/veterinaria');
+    await expect(page).toHaveURL(/\//, { timeout: 10_000 });
+  });
+});

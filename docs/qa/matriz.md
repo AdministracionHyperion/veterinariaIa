@@ -106,8 +106,8 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R114 | UI muestra cartera/recibos reales de `/v1/pagos/me` o empty state seguro, sin datos falsos. | Cobros F1 | `saas/api.test.ts` + `BillingSummary.test.tsx` + `Suscripcion.test.tsx` | OK (unit) |
 | R115 | Jobs internos de suscripcion, trial, citas y vacunas son idempotentes por evento/recurso/periodo. | Jobs F1 | `plataforma.service.spec.ts` | OK (unit) |
 | R116 | Auditoria registra pagos aprobados/rechazados, recibos generados, bloqueos y jobs de sistema. | Auditoria V2 | `wompi.service.spec.ts` + `plataforma.service.spec.ts` | OK (unit) |
-| R117 | E2E cubre flujo clinico critico con entorno local autenticado/emuladores. | E2E | `frontend/e2e/ia-mock-local.spec.ts` existente; no ejecutado en este bloque | TODO (requiere entorno E2E local) |
-| R118 | E2E cubre roles principales y acciones criticas. | E2E | Pendiente de entorno autenticado/emuladores o harness de sesion mock | TODO |
+| R117 | E2E cubre flujo clinico critico con entorno local autenticado/emuladores. | E2E | `frontend/e2e/ia-mock-local.spec.ts` | OK (e2e) |
+| R118 | E2E cubre roles principales y acciones criticas. | E2E | `frontend/e2e/roles-principales.spec.ts` | OK (e2e) |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.
