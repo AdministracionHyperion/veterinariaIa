@@ -88,31 +88,79 @@ describe('Navbar (roles y entidad)', () => {
     expect(screen.queryByText('gerencia@vethosia.com')).not.toBeInTheDocument();
   });
 
-  it('vet no ve enlace Entidad; admin si', () => {
+  it('vet legacy ve flujo clinico pero no gestion administrativa', () => {
     mockUseMe.mockReturnValue({
       data: { ...meAdmin, rol: 'vet' },
       isLoading: false,
       isFetching: false,
     });
     renderNavbar();
+    expect(screen.getByRole('link', { name: /pacientes/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /agenda/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /brigadas/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /entidad/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /veterinarias/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /suscripcion/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /soporte plataforma/i })).not.toBeInTheDocument();
+  });
+
+  it('admin legacy ve modulos de admin_entidad', () => {
+    renderNavbar();
+    expect(screen.getByRole('link', { name: /vista entidad/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /veterinarias/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /suscripcion/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /pacientes/i })).not.toBeInTheDocument();
+  });
+
+  it('admin_entidad y admin_veterinaria muestran modulos separados', () => {
+    mockUseMe.mockReturnValue({
+      data: { ...meAdmin, rol: 'admin_entidad' },
+      isLoading: false,
+      isFetching: false,
+    });
+    const adminEntidadView = renderNavbar();
+    expect(screen.getByText('Admin Entidad')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /vista entidad/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /veterinarias/i })).toBeInTheDocument();
+    adminEntidadView.unmount();
 
     mockUseMe.mockReturnValue({
-      data: meAdmin,
+      data: { ...meAdmin, rol: 'admin_veterinaria' },
       isLoading: false,
       isFetching: false,
     });
     renderNavbar();
-    expect(screen.getByRole('link', { name: /entidad/i })).toBeInTheDocument();
+    expect(screen.getByText('Admin Veterinaria')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /veterinarias/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /pacientes/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /vista entidad/i })).not.toBeInTheDocument();
   });
 
-  it('asistente no ve enlace Entidad', () => {
+  it('superadmin ve soporte/plataforma', () => {
+    mockUseMe.mockReturnValue({
+      data: { ...meAdmin, rol: 'superadmin' },
+      isLoading: false,
+      isFetching: false,
+    });
+    renderNavbar();
+    expect(screen.getByText('Super Admin')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /soporte plataforma/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /vista entidad/i })).not.toBeInTheDocument();
+  });
+
+  it('asistente solo ve operacion limitada', () => {
     mockUseMe.mockReturnValue({
       data: { ...meAdmin, rol: 'asistente' },
       isLoading: false,
       isFetching: false,
     });
     renderNavbar();
+    expect(screen.getByRole('link', { name: /pacientes/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /agenda/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /nuevo paciente/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /entidad/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /veterinarias/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /suscripcion/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /soporte plataforma/i })).not.toBeInTheDocument();
   });
 });

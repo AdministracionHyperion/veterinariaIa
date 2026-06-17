@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { useMe } from '../features/tenant/hooks';
 import { usePacientes } from '../hooks/usePacientes';
 import { useConsultas } from '../hooks/useConsultas';
 import { listarCitas, type Cita as CitaApi } from '../features/citas/api';
+import { modulosInicioPorRol, rolLabel } from '../lib/rbac';
+import type { NavIcon } from '../lib/rbac';
 import { 
   Users, 
   FileText, 
@@ -13,9 +16,26 @@ import {
   Play,
   Calendar,
   Mic,
-  ArrowRight
+  ArrowRight,
+  Building2,
+  ShieldCheck,
+  CreditCard,
+  Activity,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { Consulta, Paciente, Cita } from '../types';
+
+const MODULE_ICON: Record<NavIcon, LucideIcon> = {
+  dashboard: FileText,
+  pacientes: Users,
+  agenda: Calendar,
+  brigadas: Activity,
+  nuevo: CheckCircle,
+  entidad: Building2,
+  veterinaria: Building2,
+  suscripcion: CreditCard,
+  soporte: ShieldCheck,
+};
 
 const fechaDiaLocal = (iso: string): string => {
   const d = new Date(iso);
@@ -41,6 +61,7 @@ const mapCitaApi = (c: CitaApi, nombrePaciente: string): Cita => ({
 
 const Dashboard: React.FC = () => {
   const { user } = useAuth();
+  const { data: me } = useMe();
   const { pacientes, loading: loadingPacientes } = usePacientes();
   const { fetchTodasConsultas } = useConsultas();
   
@@ -86,6 +107,10 @@ const Dashboard: React.FC = () => {
   const totalPacientes = pacientes.length;
   const totalConsultas = todasConsultas.length;
   const consultasProcesadas = todasConsultas.filter(c => c.estado === 'aprobada' || c.soap).length;
+  const rol = me?.rol ?? null;
+  const modulosRol = modulosInicioPorRol(rol);
+  const puedeCrearPaciente = modulosRol.some((modulo) => modulo.id === 'nuevo-paciente');
+  const puedeNuevaConsulta = modulosRol.some((modulo) => modulo.id === 'nueva-consulta');
 
   const getPatientName = (pacienteId: string) => {
     const p = pacientes.find(pat => pat.id === pacienteId);
@@ -127,7 +152,7 @@ const Dashboard: React.FC = () => {
         <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <span className="text-xs font-semibold text-emerald-200 uppercase tracking-wider bg-white/10 px-3 py-1 rounded-full">
-              Panel de control
+              Panel de control - {rolLabel(rol)}
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mt-2 mb-1">
               Hola, Dr. {user?.nombre || 'Veterinario'}
@@ -137,17 +162,61 @@ const Dashboard: React.FC = () => {
             </p>
           </div>
           
-          <div className="flex gap-3 shrink-0">
-            <Link
-              to="/pacientes/nuevo"
-              className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#0F6E56] hover:bg-emerald-50 transition-colors shadow-md shadow-black/5"
-            >
-              <Plus className="h-4 w-4" />
-              Nuevo Paciente
-            </Link>
-          </div>
+          {puedeCrearPaciente && (
+            <div className="flex gap-3 shrink-0">
+              <Link
+                to="/pacientes/nuevo"
+                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#0F6E56] hover:bg-emerald-50 transition-colors shadow-md shadow-black/5"
+              >
+                <Plus className="h-4 w-4" />
+                Nuevo Paciente
+              </Link>
+            </div>
+          )}
         </div>
       </div>
+
+      {modulosRol.length > 0 && (
+        <section aria-label="Modulos disponibles para tu rol" className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-black text-slate-900">Modulos disponibles</h2>
+              <p className="text-sm text-slate-500">Accesos seguros segun tu rol y contexto actual.</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {modulosRol.map((modulo) => {
+              const Icon = MODULE_ICON[modulo.icon];
+              return (
+                <Link
+                  key={modulo.id}
+                  to={modulo.path}
+                  className="group rounded-2xl border border-slate-100 bg-white p-5 shadow-sm transition-all hover:border-[#0F6E56]/20 hover:shadow-md"
+                >
+                  <div className="flex items-start gap-4">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0F6E56]/10 text-[#0F6E56]">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#0F6E56]">
+                          {modulo.label}
+                        </h3>
+                        {modulo.badge && (
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            {modulo.badge}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-sm leading-5 text-slate-500">{modulo.description}</p>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -354,14 +423,15 @@ const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Floating Action Button */}
-      <Link
-        to="/pacientes"
-        className="fixed bottom-8 right-8 z-40 h-14 w-14 bg-[#0F6E56] hover:bg-[#0c5945] text-white rounded-full shadow-xl shadow-[#0F6E56]/30 flex items-center justify-center transition-all hover:scale-110 hover:shadow-2xl"
-        title="Nueva Consulta"
-      >
-        <Mic className="h-6 w-6" />
-      </Link>
+      {puedeNuevaConsulta && (
+        <Link
+          to="/pacientes"
+          className="fixed bottom-8 right-8 z-40 h-14 w-14 bg-[#0F6E56] hover:bg-[#0c5945] text-white rounded-full shadow-xl shadow-[#0F6E56]/30 flex items-center justify-center transition-all hover:scale-110 hover:shadow-2xl"
+          title="Nueva Consulta"
+        >
+          <Mic className="h-6 w-6" />
+        </Link>
+      )}
     </div>
   );
 };

@@ -28,6 +28,7 @@ import Invitacion from './pages/Invitacion';
 import AdminEntidad from './pages/AdminEntidad';
 import SuperAdmin from './pages/SuperAdmin';
 import Suscripcion from './pages/Suscripcion';
+import AdminVeterinaria from './pages/AdminVeterinaria';
 
 function App() {
   return (
@@ -54,8 +55,11 @@ function App() {
               <Route path="/invitacion" element={<Invitacion />} />
               <Route path="/suscripcion" element={<Suscripcion />} />
               {/* Dashboards por rol (guard jerarquico) */}
-              <Route element={<RoleRoute min="admin" />}>
+              <Route element={<RoleRoute min="admin_entidad" />}>
                 <Route path="/entidad" element={<AdminEntidad />} />
+              </Route>
+              <Route element={<RoleRoute min="admin_veterinaria" />}>
+                <Route path="/veterinaria" element={<AdminVeterinaria />} />
               </Route>
               <Route element={<RoleRoute min="superadmin" />}>
                 <Route path="/admin" element={<SuperAdmin />} />

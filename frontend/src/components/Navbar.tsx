@@ -3,10 +3,37 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useMe } from '../features/tenant/hooks';
 import { displayUserLabel } from '../lib/displayUser';
-import { puedeVerModulo, rolLabel } from '../lib/rbac';
+import { navItemsForRole, rolLabel } from '../lib/rbac';
+import type { NavIcon } from '../lib/rbac';
 import type { MeProfile } from '../features/tenant/api';
 import NotificationBell from './NotificationBell';
-import { LogOut, User, Menu, X, PlusCircle, LayoutDashboard, Users, Calendar, Activity, Building2, ShieldCheck } from 'lucide-react';
+import {
+  LogOut,
+  User,
+  Menu,
+  X,
+  PlusCircle,
+  LayoutDashboard,
+  Users,
+  Calendar,
+  Activity,
+  Building2,
+  ShieldCheck,
+  CreditCard,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+
+const NAV_ICON: Record<NavIcon, LucideIcon> = {
+  dashboard: LayoutDashboard,
+  pacientes: Users,
+  agenda: Calendar,
+  brigadas: Activity,
+  nuevo: PlusCircle,
+  entidad: Building2,
+  veterinaria: Building2,
+  suscripcion: CreditCard,
+  soporte: ShieldCheck,
+};
 
 /** Perfil del header: una sola fuente (/v1/me) para evitar mezclar nombre stale con rol nuevo. */
 function NavbarUserProfile({
@@ -76,7 +103,7 @@ const Navbar: React.FC = () => {
   const sessionMe = me?.uid === firebaseUser?.uid ? me : undefined;
   const profileLoading = !!firebaseUser && !sessionMe && (meLoading || isFetching);
   const rol = sessionMe?.rol ?? null;
-  const muestraEntidad = puedeVerModulo('entidades', rol);
+  const navItems = navItemsForRole(rol);
   const navigate = useNavigate();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
@@ -91,6 +118,8 @@ const Navbar: React.FC = () => {
   };
 
   const isActive = (path: string) => location.pathname === path;
+  const isNavActive = (path: string) =>
+    path === '/' ? isActive('/') : location.pathname === path || location.pathname.startsWith(`${path}/`);
   const showSession = !!firebaseUser;
 
   return (
@@ -110,75 +139,23 @@ const Navbar: React.FC = () => {
             {/* Desktop Navigation */}
             {showSession && (
               <div className="hidden md:flex items-center gap-1">
-                <Link
-                  to="/"
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    isActive('/') 
-                      ? 'bg-[#0F6E56]/10 text-[#0F6E56]' 
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                  }`}
-                >
-                  <LayoutDashboard className="h-4 w-4" />
-                  Dashboard
-                </Link>
-                <Link
-                  to="/pacientes"
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    isActive('/pacientes') || location.pathname.startsWith('/pacientes/')
-                      ? 'bg-[#0F6E56]/10 text-[#0F6E56]' 
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                  }`}
-                >
-                  <Users className="h-4 w-4" />
-                  Pacientes
-                </Link>
-                <Link
-                  to="/agenda"
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    isActive('/agenda')
-                      ? 'bg-[#0F6E56]/10 text-[#0F6E56]' 
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                  }`}
-                >
-                  <Calendar className="h-4 w-4" />
-                  Agenda
-                </Link>
-                <Link
-                  to="/brigadas"
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    isActive('/brigadas')
-                      ? 'bg-[#0F6E56]/10 text-[#0F6E56]' 
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                  }`}
-                >
-                  <Activity className="h-4 w-4" />
-                  Brigadas
-                </Link>
-                <Link
-                  to="/pacientes/nuevo"
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
-                >
-                  <PlusCircle className="h-4 w-4" />
-                  Nuevo Paciente
-                </Link>
-                {muestraEntidad && (
-                  <Link
-                    to="/entidad"
-                    className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${isActive('/entidad') ? 'bg-[#0F6E56]/10 text-[#0F6E56]' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
-                  >
-                    <Building2 className="h-4 w-4" />
-                    Entidad
-                  </Link>
-                )}
-                {rol === 'superadmin' && (
-                  <Link
-                    to="/admin"
-                    className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${isActive('/admin') ? 'bg-[#0F6E56]/10 text-[#0F6E56]' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
-                  >
-                    <ShieldCheck className="h-4 w-4" />
-                    Super Admin
-                  </Link>
-                )}
+                {navItems.map((item) => {
+                  const Icon = NAV_ICON[item.icon];
+                  return (
+                    <Link
+                      key={item.id}
+                      to={item.path}
+                      className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                        isNavActive(item.path)
+                          ? 'bg-[#0F6E56]/10 text-[#0F6E56]'
+                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {item.label}
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -227,90 +204,24 @@ const Navbar: React.FC = () => {
       {/* Mobile menu */}
       {isOpen && showSession && (
         <div className="md:hidden border-t border-slate-100 bg-white px-4 py-3 space-y-1">
-          <Link
-            to="/"
-            onClick={() => setIsOpen(false)}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium ${
-              isActive('/') 
-                ? 'bg-[#0F6E56]/10 text-[#0F6E56]' 
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <LayoutDashboard className="h-5 w-5" />
-            Dashboard
-          </Link>
-          <Link
-            to="/pacientes"
-            onClick={() => setIsOpen(false)}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium ${
-              isActive('/pacientes') 
-                ? 'bg-[#0F6E56]/10 text-[#0F6E56]' 
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <Users className="h-5 w-5" />
-            Pacientes
-          </Link>
-          <Link
-            to="/agenda"
-            onClick={() => setIsOpen(false)}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium ${
-              isActive('/agenda') 
-                ? 'bg-[#0F6E56]/10 text-[#0F6E56]' 
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <Calendar className="h-5 w-5" />
-            Agenda
-          </Link>
-          <Link
-            to="/brigadas"
-            onClick={() => setIsOpen(false)}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium ${
-              isActive('/brigadas') 
-                ? 'bg-[#0F6E56]/10 text-[#0F6E56]' 
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <Activity className="h-5 w-5" />
-            Brigadas
-          </Link>
-          <Link
-            to="/pacientes/nuevo"
-            onClick={() => setIsOpen(false)}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium text-slate-600 hover:bg-slate-50"
-          >
-            <PlusCircle className="h-5 w-5" />
-            Nuevo Paciente
-          </Link>
-          {muestraEntidad && (
-            <Link
-              to="/entidad"
-              onClick={() => setIsOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium ${
-                isActive('/entidad')
-                  ? 'bg-[#0F6E56]/10 text-[#0F6E56]'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <Building2 className="h-5 w-5" />
-              Entidad
-            </Link>
-          )}
-          {rol === 'superadmin' && (
-            <Link
-              to="/admin"
-              onClick={() => setIsOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium ${
-                isActive('/admin')
-                  ? 'bg-[#0F6E56]/10 text-[#0F6E56]'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <ShieldCheck className="h-5 w-5" />
-              Super Admin
-            </Link>
-          )}
+          {navItems.map((item) => {
+            const Icon = NAV_ICON[item.icon];
+            return (
+              <Link
+                key={item.id}
+                to={item.path}
+                onClick={() => setIsOpen(false)}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium ${
+                  isNavActive(item.path)
+                    ? 'bg-[#0F6E56]/10 text-[#0F6E56]'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                {item.label}
+              </Link>
+            );
+          })}
 
           <div className="pt-4 border-t border-slate-100 mt-2">
             <div className="px-3 py-2" onClick={() => { setIsOpen(false); navigate('/perfil'); }}>

@@ -86,6 +86,9 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R94 | Backfill V2 es idempotente: segunda corrida no duplica consumo ni cambia mappings revisados. | Migracion V2 | `backfill-v2.spec.ts` | OK (unit) |
 | R95 | Rollback de claims restaura `orgId`/`rol` sin borrar campos V2. | Rollback V2 | `claims-v2.spec.ts` | OK (unit) |
 | R96 | `superadmin` solo accede por rutas auditadas de soporte, no por accidente en endpoints tenant normales. | Auth V2 | `access-v2.spec.ts` | OK (unit) |
+| R97 | Navegacion y dashboard interno muestran modulos por rol V2 sin datos reales obligatorios. | UI RBAC V2 | `rbac.test.ts` + `Navbar.test.tsx` + `Dashboard.test.tsx` | OK (unit) |
+| R98 | Guards frontend separan `admin_entidad`/`admin_veterinaria`, evitan `superadmin` en rutas tenant normales y conservan compatibilidad `admin`/`vet` legacy. | UI RBAC V2 | `RoleRoute.test.tsx` + `rbac.test.ts` | OK (unit) |
+| R99 | Asistente no ve acciones criticas de consulta/plan/gestion administrativa en navegacion o dashboard. | UI RBAC V2 | `Dashboard.test.tsx` + `Navbar.test.tsx` + `rbac.test.ts` | OK (unit) |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

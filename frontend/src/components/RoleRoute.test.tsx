@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import RoleRoute from './RoleRoute';
+import type { Rol } from '../lib/rbac';
 
 const mockUseMe = vi.fn();
 
@@ -9,16 +10,28 @@ vi.mock('../features/tenant/hooks', () => ({
   useMe: () => mockUseMe(),
 }));
 
-function renderEntidadGuard(rol: string | null, loading = false) {
+function renderGuard({
+  rol,
+  path = '/entidad',
+  min = 'admin_entidad',
+  label = 'Panel Entidad',
+  loading = false,
+}: {
+  rol: Rol | null;
+  path?: string;
+  min?: Rol;
+  label?: string;
+  loading?: boolean;
+}) {
   mockUseMe.mockReturnValue({
     data: rol ? { rol } : null,
     isLoading: loading,
   });
   return render(
-    <MemoryRouter initialEntries={['/entidad']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route element={<RoleRoute min="admin" />}>
-          <Route path="/entidad" element={<div>Panel Entidad</div>} />
+        <Route element={<RoleRoute min={min} />}>
+          <Route path={path} element={<div>{label}</div>} />
         </Route>
         <Route path="/" element={<div>Inicio</div>} />
       </Routes>
@@ -28,23 +41,72 @@ function renderEntidadGuard(rol: string | null, loading = false) {
 
 describe('RoleRoute /entidad', () => {
   it('redirige vet a inicio', () => {
-    renderEntidadGuard('vet');
+    renderGuard({ rol: 'vet' });
     expect(screen.getByText('Inicio')).toBeInTheDocument();
     expect(screen.queryByText('Panel Entidad')).not.toBeInTheDocument();
   });
 
   it('redirige asistente a inicio', () => {
-    renderEntidadGuard('asistente');
+    renderGuard({ rol: 'asistente' });
     expect(screen.getByText('Inicio')).toBeInTheDocument();
   });
 
-  it('permite admin', () => {
-    renderEntidadGuard('admin');
+  it('permite admin legacy como admin_entidad', () => {
+    renderGuard({ rol: 'admin' });
     expect(screen.getByText('Panel Entidad')).toBeInTheDocument();
   });
 
-  it('permite superadmin', () => {
-    renderEntidadGuard('superadmin');
+  it('permite admin_entidad', () => {
+    renderGuard({ rol: 'admin_entidad' });
     expect(screen.getByText('Panel Entidad')).toBeInTheDocument();
+  });
+
+  it('redirige admin_veterinaria fuera de entidad', () => {
+    renderGuard({ rol: 'admin_veterinaria' });
+    expect(screen.getByText('Inicio')).toBeInTheDocument();
+    expect(screen.queryByText('Panel Entidad')).not.toBeInTheDocument();
+  });
+
+  it('redirige superadmin fuera de rutas tenant normales', () => {
+    renderGuard({ rol: 'superadmin' });
+    expect(screen.getByText('Inicio')).toBeInTheDocument();
+    expect(screen.queryByText('Panel Entidad')).not.toBeInTheDocument();
+  });
+
+  it('permite superadmin en soporte/plataforma', () => {
+    renderGuard({
+      rol: 'superadmin',
+      path: '/admin',
+      min: 'superadmin',
+      label: 'Soporte Plataforma',
+    });
+    expect(screen.getByText('Soporte Plataforma')).toBeInTheDocument();
+  });
+
+  it('separa acceso a veterinaria para admin_entidad/admin_veterinaria sin abrirlo a vet legacy', () => {
+    renderGuard({
+      rol: 'admin_veterinaria',
+      path: '/veterinaria',
+      min: 'admin_veterinaria',
+      label: 'Panel Veterinaria',
+    });
+    expect(screen.getByText('Panel Veterinaria')).toBeInTheDocument();
+
+    renderGuard({
+      rol: 'admin_entidad',
+      path: '/veterinaria',
+      min: 'admin_veterinaria',
+      label: 'Panel Veterinaria',
+    });
+    expect(screen.getAllByText('Panel Veterinaria')).toHaveLength(2);
+
+    renderGuard({
+      rol: 'vet',
+      path: '/veterinaria',
+      min: 'admin_veterinaria',
+      label: 'Panel Veterinaria Vet',
+    });
+    expect(screen.getByText('Inicio')).toBeInTheDocument();
+    expect(screen.queryByText('Panel Veterinaria Vet')).not.toBeInTheDocument();
   });
 });
