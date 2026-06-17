@@ -101,6 +101,13 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R109 | Backfill dry-run reporta cobertura sin escribir ni mutar datos reales. | Runtime V2 | `backfill-v2.spec.ts` | OK (unit) |
 | R110 | Aislamiento runtime V2 evita accesos cruzados entre entidad/sede y bloquea superadmin en rutas tenant normales. | Runtime V2 | `access.spec.ts` + `consultas.service.spec.ts` | OK (unit) |
 | R111 | Indices Firestore cubren queries Runtime V2 sin retirar indices legacy. | Runtime V2 | `firestore-indexes.spec.ts` | OK (unit) |
+| R112 | Pago aprobado genera recibo Fase 1 idempotente; pago duplicado no duplica recibo y firma invalida no genera recibo. | Cobros F1 | `wompi.service.spec.ts` | OK (unit) |
+| R113 | Cartera clasifica antiguedad como `al_dia`, `pendiente`, `vencido_1_30`, `vencido_31_60`, `vencido_60_mas` o `bloqueado`, sin DIAN ni dunning automatico. | Cobros F1 | `suscripciones.service.spec.ts` | OK (unit) |
+| R114 | UI muestra cartera/recibos reales de `/v1/pagos/me` o empty state seguro, sin datos falsos. | Cobros F1 | `saas/api.test.ts` + `BillingSummary.test.tsx` + `Suscripcion.test.tsx` | OK (unit) |
+| R115 | Jobs internos de suscripcion, trial, citas y vacunas son idempotentes por evento/recurso/periodo. | Jobs F1 | `plataforma.service.spec.ts` | OK (unit) |
+| R116 | Auditoria registra pagos aprobados/rechazados, recibos generados, bloqueos y jobs de sistema. | Auditoria V2 | `wompi.service.spec.ts` + `plataforma.service.spec.ts` | OK (unit) |
+| R117 | E2E cubre flujo clinico critico con entorno local autenticado/emuladores. | E2E | `frontend/e2e/ia-mock-local.spec.ts` existente; no ejecutado en este bloque | TODO (requiere entorno E2E local) |
+| R118 | E2E cubre roles principales y acciones criticas. | E2E | Pendiente de entorno autenticado/emuladores o harness de sesion mock | TODO |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

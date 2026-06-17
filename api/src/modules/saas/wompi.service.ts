@@ -4,9 +4,12 @@ import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
 import { NotificacionesService } from '../plataforma/notificaciones.service';
+import { AuditoriaService } from '../plataforma/auditoria.service';
 import { PlanesService } from './planes.service';
 import { SuscripcionesService } from './suscripciones.service';
 import { AuthUser } from '../../common/auth/auth-user.interface';
+import { CobrosService, construirReciboAprobado, ReciboDoc } from './cobros.service';
+import { SuscripcionDoc } from './plan.types';
 
 export interface WompiEvent {
   event: string;
@@ -40,6 +43,8 @@ export class WompiService {
     private readonly notificaciones: NotificacionesService,
     private readonly planes: PlanesService,
     private readonly subs: SuscripcionesService,
+    private readonly cobros: CobrosService,
+    private readonly auditoria: AuditoriaService,
   ) {}
 
   private get eventsSecret(): string {
@@ -116,6 +121,10 @@ export class WompiService {
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }));
   }
 
+  async estadoCuenta(user: AuthUser): ReturnType<CobrosService['estadoCuenta']> {
+    return this.cobros.estadoCuenta(user);
+  }
+
   // Valida la firma del webhook: checksum = SHA256(valores de properties + timestamp + secret).
   validarFirma(event: WompiEvent, secret = this.eventsSecret): boolean {
     if (!secret || !event?.signature?.checksum) return false;
@@ -128,19 +137,26 @@ export class WompiService {
   // Procesa el webhook de forma IDEMPOTENTE: si la transaccion ya fue procesada, no
   // re-activa. Si esta APPROVED, marca el pago y activa la suscripcion referenciada.
   async procesarWebhook(event: WompiEvent): Promise<{ procesado: boolean; status?: string }> {
+    const tx = event.data?.transaction;
     if (!this.validarFirma(event)) {
+      await this.auditarPagoRechazado(tx, 'firma_invalida');
       return { procesado: false };
     }
-    const tx = event.data?.transaction;
     if (!tx) return { procesado: false };
 
     const pagoRef = this.firebase.firestore.collection(COLLECTIONS.pagos).doc(tx.id);
+    const subRef = this.firebase.firestore.collection(COLLECTIONS.suscripciones).doc(tx.reference);
+    const reciboRef = this.cobros.refRecibo(tx.id);
 
-    const yaProcesado = await this.firebase.firestore.runTransaction(async (t) => {
+    const resultado = await this.firebase.firestore.runTransaction(async (t) => {
       const snap = await t.get(pagoRef);
       if (snap.exists && (snap.data() ?? {}).procesado === true) {
-        return true; // idempotencia: ya lo procesamos.
+        return { yaProcesado: true as const };
       }
+      const subSnap = await t.get(subRef);
+      const subData = subSnap.exists
+        ? ({ id: tx.reference, ...(subSnap.data() as Omit<SuscripcionDoc, 'id'>) } as SuscripcionDoc)
+        : null;
       t.set(
         pagoRef,
         {
@@ -148,21 +164,61 @@ export class WompiService {
           status: tx.status,
           reference: tx.reference,
           amountInCents: tx.amount_in_cents,
+          currency: tx.currency,
           procesado: true,
           actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
         },
         { merge: true },
       );
-      return false;
+      let recibo: Omit<ReciboDoc, 'creadoEn'> | null = null;
+      if (tx.status === 'APPROVED' && subData) {
+        t.set(subRef, { estado: 'activa' }, { merge: true });
+        recibo = construirReciboAprobado(
+          {
+            transactionId: tx.id,
+            reference: tx.reference,
+            amountInCents: tx.amount_in_cents,
+            currency: tx.currency,
+          },
+          subData,
+        );
+        t.set(
+          reciboRef,
+          { ...recibo, creadoEn: admin.firestore.FieldValue.serverTimestamp() },
+          { merge: true },
+        );
+      }
+      return { yaProcesado: false as const, sub: subData, recibo };
     });
 
-    if (yaProcesado) {
+    if (resultado.yaProcesado) {
       this.logger.log(`Webhook Wompi ${tx.id} ya procesado (idempotente).`);
       return { procesado: false, status: tx.status };
     }
 
     if (tx.status === 'APPROVED') {
-      await this.activarPorReferencia(tx.reference);
+      if (resultado.sub) {
+        this.logger.log(`Suscripcion ${tx.reference} activada por pago Wompi.`);
+        await this.notificarPagoConfirmado(resultado.sub);
+      }
+      await this.auditoria.registrar({
+        accion: 'pago.aprobado',
+        actorUid: 'sistema',
+        orgId: resultado.sub?.orgId ?? null,
+        recurso: tx.id,
+        meta: { reference: tx.reference, amountInCents: tx.amount_in_cents },
+      });
+      if (resultado.recibo) {
+        await this.auditoria.registrar({
+          accion: 'recibo.generado',
+          actorUid: 'sistema',
+          orgId: resultado.sub?.orgId ?? null,
+          recurso: resultado.recibo.id,
+          meta: { transactionId: tx.id, subscriptionId: tx.reference },
+        });
+      }
+    } else {
+      await this.auditarPagoRechazado(tx, tx.status);
     }
     return { procesado: true, status: tx.status };
   }
@@ -192,6 +248,37 @@ export class WompiService {
         cuerpo: 'Tu pago fue confirmado y la suscripcion quedo activa.',
       });
     }
+  }
+
+  private async notificarPagoConfirmado(data: { orgId?: string; veterinarioId?: string }): Promise<void> {
+    if (data.orgId) {
+      await this.notificaciones.notificarAdminsEntidad(
+        data.orgId,
+        'pago_confirmado',
+        'Pago confirmado',
+        'Tu pago fue confirmado y la suscripcion quedo activa.',
+      );
+    } else if (data.veterinarioId) {
+      await this.notificaciones.crear({
+        destinatarioUid: data.veterinarioId,
+        tipo: 'pago_confirmado',
+        titulo: 'Pago confirmado',
+        cuerpo: 'Tu pago fue confirmado y la suscripcion quedo activa.',
+      });
+    }
+  }
+
+  private async auditarPagoRechazado(
+    tx: WompiTransaction | undefined,
+    motivo: string,
+  ): Promise<void> {
+    await this.auditoria.registrar({
+      accion: 'pago.rechazado',
+      actorUid: 'sistema',
+      orgId: null,
+      recurso: tx?.id,
+      meta: { motivo, reference: tx?.reference, status: tx?.status },
+    });
   }
 
   private resolverProp(event: WompiEvent, path: string): string {

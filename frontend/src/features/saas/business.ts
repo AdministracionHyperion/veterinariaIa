@@ -26,6 +26,9 @@ export function estadoCuentaVisual(estado: string | null | undefined): EstadoCue
         detalle: 'Revisa el ciclo de facturacion para evitar bloqueo operativo.',
       };
     case 'vencida':
+    case 'vencido_1_30':
+    case 'vencido_31_60':
+    case 'vencido_60_mas':
       return {
         label: 'Vencido',
         badgeEstado: 'vencida',
@@ -33,6 +36,7 @@ export function estadoCuentaVisual(estado: string | null | undefined): EstadoCue
       };
     case 'bloqueada_mora':
     case 'bloqueado_fin_trial':
+    case 'bloqueado':
       return {
         label: 'Bloqueado',
         badgeEstado: 'bloqueada_mora',

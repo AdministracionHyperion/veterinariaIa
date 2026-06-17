@@ -5,7 +5,7 @@ const { api } = vi.hoisted(() => ({
 }));
 vi.mock('../../lib/apiClient', () => ({ apiClient: api }));
 
-import { crearCheckout } from './api';
+import { crearCheckout, estadoCuentaPagos } from './api';
 
 describe('saas api — checkout', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -80,5 +80,20 @@ describe('saas api — checkout', () => {
     });
     expect(api.post.mock.calls[0][1]).not.toHaveProperty('amountInCents');
     expect(api.post.mock.calls[0][1]).not.toHaveProperty('reference');
+  });
+
+  it('consulta cartera y recibos de la cuenta autenticada', async () => {
+    api.get.mockResolvedValue({
+      data: {
+        cartera: { estado: 'al_dia', diasVencido: 0, requierePago: false },
+        recibos: [{ id: 'txn-1', amountInCents: 99000 }],
+      },
+    });
+
+    const res = await estadoCuentaPagos();
+
+    expect(api.get).toHaveBeenCalledWith('/v1/pagos/me');
+    expect(res.recibos).toHaveLength(1);
+    expect(res.cartera.estado).toBe('al_dia');
   });
 });

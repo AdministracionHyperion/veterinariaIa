@@ -13,9 +13,11 @@ export const COLLECTIONS = {
   suscripciones: 'suscripciones',
   consumos: 'consumos',
   pagos: 'pagos',
+  recibos: 'recibos',
   notificaciones: 'notificaciones',
   auditoria: 'auditoria',
   invitaciones: 'invitaciones',
+  jobEventos: 'jobEventos',
   configuracion: 'configuracion',
 } as const;
 

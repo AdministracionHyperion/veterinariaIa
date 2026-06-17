@@ -52,6 +52,39 @@ export interface PagoLigero {
   subscriptionId?: string;
 }
 
+export type EstadoCartera =
+  | 'al_dia'
+  | 'pendiente'
+  | 'vencido_1_30'
+  | 'vencido_31_60'
+  | 'vencido_60_mas'
+  | 'bloqueado';
+
+export interface CarteraCuenta {
+  estado: EstadoCartera;
+  diasVencido: number;
+  vencimiento?: string | null;
+  requierePago: boolean;
+}
+
+export interface ReciboLigero {
+  id: string;
+  transactionId: string;
+  subscriptionId: string;
+  reference: string;
+  amountInCents: number;
+  currency: string;
+  estado: 'emitido';
+  tipo: 'recibo_fase1_no_fiscal';
+  fechaEmision: string;
+  planId?: string | null;
+}
+
+export interface EstadoCuentaPagosResponse {
+  cartera: CarteraCuenta;
+  recibos: ReciboLigero[];
+}
+
 export const listarPlanes = async (): Promise<Plan[]> => {
   const res = await apiClient.get<Plan[]>('/v1/planes');
   return res.data ?? [];
@@ -111,4 +144,9 @@ export const crearCheckout = async (input: CheckoutRequest): Promise<CheckoutDat
 export const listarPagos = async (): Promise<PagoLigero[]> => {
   const res = await apiClient.get<PagoLigero[]>('/v1/pagos');
   return res.data ?? [];
+};
+
+export const estadoCuentaPagos = async (): Promise<EstadoCuentaPagosResponse> => {
+  const res = await apiClient.get<EstadoCuentaPagosResponse>('/v1/pagos/me');
+  return res.data;
 };

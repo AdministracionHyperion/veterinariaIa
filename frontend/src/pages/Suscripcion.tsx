@@ -5,6 +5,7 @@ import {
   miSuscripcion,
   crearCheckout,
   listarPlanes,
+  estadoCuentaPagos,
   type CicloFacturacion,
 } from '../features/saas/api';
 import { BusinessOverview } from '../features/saas/BusinessOverview';
@@ -18,6 +19,7 @@ import { getErrorMessage } from '../lib/errors';
 const Suscripcion: React.FC = () => {
   const { data: me } = useMe();
   const sub = useQuery({ queryKey: ['suscripcion-me'], queryFn: miSuscripcion });
+  const cuentaPagos = useQuery({ queryKey: ['pagos-me'], queryFn: estadoCuentaPagos, retry: false });
   const planes = useQuery({ queryKey: ['planes-checkout'], queryFn: listarPlanes });
   const [error, setError] = useState('');
   const [planId, setPlanId] = useState('');
@@ -56,7 +58,12 @@ const Suscripcion: React.FC = () => {
       </div>
 
       <BusinessOverview rol={me?.rol} />
-      <BillingSummary estadoSuscripcion={sub.data?.suscripcion?.estado} />
+      <BillingSummary
+        estadoSuscripcion={sub.data?.suscripcion?.estado}
+        cartera={cuentaPagos.data?.cartera ?? null}
+        recibos={cuentaPagos.data?.recibos ?? []}
+        isLoading={cuentaPagos.isLoading}
+      />
 
       <Card>
         <section aria-label="Pagar o cambiar plan" className="space-y-4">

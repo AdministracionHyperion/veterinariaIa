@@ -1,11 +1,13 @@
 import React from 'react';
 import { ReceiptText } from 'lucide-react';
 import { Badge, Card, EmptyState, Skeleton } from '../../components/ui/Primitives';
-import type { PagoLigero } from './api';
+import type { CarteraCuenta, PagoLigero, ReciboLigero } from './api';
 import { estadoCuentaVisual, formatBusinessDate, formatCOPFromCents } from './business';
 
 interface BillingSummaryProps {
   pagos?: PagoLigero[];
+  recibos?: ReciboLigero[];
+  cartera?: CarteraCuenta | null;
   isLoading?: boolean;
   estadoSuscripcion?: string | null;
 }
@@ -15,6 +17,7 @@ function estadoPagoLabel(status: string | null | undefined): string {
     case 'approved':
     case 'aprobado':
     case 'paid':
+    case 'emitido':
       return 'Pagado';
     case 'pending':
     case 'pendiente':
@@ -33,6 +36,7 @@ function estadoPagoBadge(status: string | null | undefined): string {
     case 'approved':
     case 'aprobado':
     case 'paid':
+    case 'emitido':
       return 'activa';
     case 'pending':
     case 'pendiente':
@@ -48,10 +52,13 @@ function estadoPagoBadge(status: string | null | undefined): string {
 
 const BillingSummary: React.FC<BillingSummaryProps> = ({
   pagos = [],
+  recibos,
+  cartera,
   isLoading = false,
   estadoSuscripcion,
 }) => {
-  const estadoCuenta = estadoCuentaVisual(estadoSuscripcion);
+  const estadoCuenta = estadoCuentaVisual(cartera?.estado ?? estadoSuscripcion);
+  const items: Array<PagoLigero | ReciboLigero> = recibos ?? pagos;
 
   return (
     <Card>
@@ -64,25 +71,33 @@ const BillingSummary: React.FC<BillingSummaryProps> = ({
             <div>
               <h2 className="text-base font-black text-slate-900">Estado de cuenta y pagos</h2>
               <p className="mt-1 text-sm text-slate-500">
-                {estadoCuenta.detalle} Los pagos se muestran solo cuando existen registros disponibles.
+                {estadoCuenta.detalle} Los recibos se muestran solo cuando existen registros confirmados.
               </p>
+              {cartera?.requierePago && (
+                <p className="mt-1 text-xs font-semibold text-amber-700">
+                  {cartera.diasVencido > 0
+                    ? `${cartera.diasVencido} dias de vencimiento registrados.`
+                    : 'Hay un saldo o ciclo pendiente de regularizacion.'}
+                </p>
+              )}
             </div>
           </div>
           <Badge estado={estadoCuenta.badgeEstado}>{estadoCuenta.label}</Badge>
         </div>
 
         {isLoading && <Skeleton height={48} />}
-        {!isLoading && pagos.length === 0 && (
+        {!isLoading && items.length === 0 && (
           <EmptyState
-            titulo="Sin pagos recientes"
-            mensaje="No hay pagos recientes para mostrar. Cuando haya pagos confirmados o pendientes, apareceran aqui con su estado y referencia."
+            titulo="Sin recibos recientes"
+            mensaje="No hay recibos confirmados para mostrar. Cuando un pago aprobado sea procesado, aparecera aqui con su referencia y estado."
           />
         )}
-        {!isLoading && pagos.length > 0 && (
+        {!isLoading && items.length > 0 && (
           <ul className="divide-y divide-slate-100">
-            {pagos.slice(0, 5).map((pago, index) => {
-              const fecha = formatBusinessDate(pago.createdAt ?? pago.creadoEn);
+            {items.slice(0, 5).map((pago, index) => {
+              const fecha = formatBusinessDate('fechaEmision' in pago ? pago.fechaEmision : pago.createdAt ?? pago.creadoEn);
               const id = pago.reference ?? pago.transactionId ?? pago.id ?? `pago-${index + 1}`;
+              const status = 'estado' in pago ? pago.estado : pago.status;
               return (
                 <li key={id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
@@ -93,7 +108,7 @@ const BillingSummary: React.FC<BillingSummaryProps> = ({
                     <span className="text-sm font-semibold text-slate-700">
                       {formatCOPFromCents(pago.amountInCents)}
                     </span>
-                    <Badge estado={estadoPagoBadge(pago.status)}>{estadoPagoLabel(pago.status)}</Badge>
+                    <Badge estado={estadoPagoBadge(status)}>{estadoPagoLabel(status)}</Badge>
                   </div>
                 </li>
               );

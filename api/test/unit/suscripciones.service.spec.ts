@@ -1,6 +1,7 @@
 import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
 import { fakeFirebase } from './saas.fakes';
+import { clasificarCartera } from '../../src/modules/saas/cobros.service';
 
 const admin: AuthUser = { uid: 'a1', orgId: 'orgA', rol: 'admin' };
 
@@ -39,5 +40,34 @@ describe('SuscripcionesService', () => {
     expect(a.max).toBe(3);
     expect(a.usados).toBe(2);
     expect(a.libres).toBe(1);
+  });
+});
+
+describe('clasificarCartera', () => {
+  const hoy = new Date('2026-06-17T12:00:00Z');
+
+  it('clasifica cuenta activa como al_dia', () => {
+    expect(clasificarCartera({ estado: 'activa', vigenteHasta: '2026-07-01T00:00:00Z' }, hoy)).toMatchObject({
+      estado: 'al_dia',
+      requierePago: false,
+    });
+  });
+
+  it('clasifica pendiente cuando esta por vencer', () => {
+    expect(clasificarCartera({ estado: 'por_vencer', vigenteHasta: '2026-06-20T00:00:00Z' }, hoy)).toMatchObject({
+      estado: 'pendiente',
+      requierePago: true,
+    });
+  });
+
+  it('clasifica vencimientos por antiguedad', () => {
+    expect(clasificarCartera({ estado: 'vencida', vigenteHasta: '2026-06-10T00:00:00Z' }, hoy).estado).toBe('vencido_1_30');
+    expect(clasificarCartera({ estado: 'vencida', vigenteHasta: '2026-05-01T00:00:00Z' }, hoy).estado).toBe('vencido_31_60');
+    expect(clasificarCartera({ estado: 'vencida', vigenteHasta: '2026-03-01T00:00:00Z' }, hoy).estado).toBe('vencido_60_mas');
+  });
+
+  it('clasifica bloqueos por mora o fin de trial como bloqueado', () => {
+    expect(clasificarCartera({ estado: 'bloqueada_mora', vigenteHasta: '2026-06-01T00:00:00Z' }, hoy).estado).toBe('bloqueado');
+    expect(clasificarCartera({ estado: 'bloqueado_fin_trial', vigenteHasta: '2026-06-01T00:00:00Z' }, hoy).estado).toBe('bloqueado');
   });
 });

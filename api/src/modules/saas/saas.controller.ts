@@ -101,6 +101,11 @@ export class ConsumoController {
 export class PagosController {
   constructor(private readonly wompi: WompiService) {}
 
+  @Get('me')
+  estadoCuenta(@CurrentUser() user: AuthUser) {
+    return this.wompi.estadoCuenta(user);
+  }
+
   // Listado de eventos/pagos Wompi para Super Admin (PDF 03 'consulta eventos Wompi').
   @Roles('superadmin')
   @Get()

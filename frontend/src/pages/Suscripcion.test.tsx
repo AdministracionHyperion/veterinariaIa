@@ -4,10 +4,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Suscripcion from './Suscripcion';
 
-const { mockMiSuscripcion, mockListarPlanes, mockCrearCheckout, mockObtenerConsumo } = vi.hoisted(() => ({
+const { mockMiSuscripcion, mockListarPlanes, mockCrearCheckout, mockEstadoCuentaPagos, mockObtenerConsumo } = vi.hoisted(() => ({
   mockMiSuscripcion: vi.fn(),
   mockListarPlanes: vi.fn(),
   mockCrearCheckout: vi.fn(),
+  mockEstadoCuentaPagos: vi.fn(),
   mockObtenerConsumo: vi.fn(),
 }));
 
@@ -19,6 +20,7 @@ vi.mock('../features/saas/api', () => ({
   miSuscripcion: mockMiSuscripcion,
   listarPlanes: mockListarPlanes,
   crearCheckout: mockCrearCheckout,
+  estadoCuentaPagos: mockEstadoCuentaPagos,
 }));
 
 vi.mock('../features/metricas/api', () => ({
@@ -71,6 +73,10 @@ describe('Suscripcion', () => {
       alcanzo80: false,
       bloqueado: false,
     });
+    mockEstadoCuentaPagos.mockResolvedValue({
+      cartera: { estado: 'al_dia', diasVencido: 0, requierePago: false },
+      recibos: [],
+    });
     mockCrearCheckout.mockResolvedValue({
       reference: 'ref-safe',
       amountInCents: 99900000,
@@ -82,13 +88,13 @@ describe('Suscripcion', () => {
     });
   });
 
-  it('muestra plan, consumo y estado vacio de pagos sin datos falsos', async () => {
+  it('muestra plan, consumo y estado vacio de recibos sin datos falsos', async () => {
     renderSuscripcion();
 
     expect(await screen.findByText('plan-pro')).toBeInTheDocument();
     expect(screen.getAllByText('Al dia').length).toBeGreaterThan(0);
     expect(screen.getByRole('progressbar', { name: /uso del plan/i })).toHaveAttribute('aria-valuenow', '65');
-    expect(screen.getByText('Sin pagos recientes')).toBeInTheDocument();
+    expect(screen.getByText('Sin recibos recientes')).toBeInTheDocument();
   });
 
   it('inicia checkout enviando solo planId y ciclo', async () => {

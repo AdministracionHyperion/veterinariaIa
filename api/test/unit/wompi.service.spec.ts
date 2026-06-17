@@ -3,6 +3,7 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { WompiService, WompiEvent, WompiTransaction } from '../../src/modules/saas/wompi.service';
 import { PlanesService } from '../../src/modules/saas/planes.service';
 import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
+import { CobrosService } from '../../src/modules/saas/cobros.service';
 import { fakeFirebase } from './saas.fakes';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
 
@@ -37,8 +38,10 @@ function buildWompi() {
     })),
     assertAccesoSuscripcion: jest.fn(),
   } as unknown as SuscripcionesService;
-  const svc = new WompiService(fb, fakeNotis(), planes, subs);
-  return { svc, fs, planes, subs };
+  const auditoria = { registrar: jest.fn().mockResolvedValue({ id: 'audit' }) };
+  const cobros = new CobrosService(fb, subs);
+  const svc = new WompiService(fb, fakeNotis(), planes, subs, cobros, auditoria as never);
+  return { svc, fs, planes, subs, auditoria };
 }
 
 function firmar(event: Omit<WompiEvent, 'signature'>, props: string[]): WompiEvent {
@@ -89,21 +92,50 @@ describe('WompiService', () => {
   });
 
   it('webhook con firma invalida no procesa', async () => {
-    const { svc } = buildWompi();
+    const { svc, fs, auditoria } = buildWompi();
     const ev = evento('APPROVED');
     ev.signature.checksum = 'malo';
     const res = await svc.procesarWebhook(ev);
     expect(res.procesado).toBe(false);
+    expect([...fs.store.keys()].filter((k) => k.startsWith('recibos/'))).toHaveLength(0);
+    expect(auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ accion: 'pago.rechazado' }),
+    );
   });
 
-  it('APPROVED valido activa la suscripcion y es idempotente', async () => {
-    const { svc, fs } = buildWompi();
+  it('APPROVED valido activa la suscripcion, genera recibo y es idempotente', async () => {
+    const { svc, fs, auditoria } = buildWompi();
     fs.store.set('suscripciones/sub-1', { estado: 'vencida', orgId: 'orgA' });
     const r1 = await svc.procesarWebhook(evento('APPROVED', 'sub-1'));
     expect(r1.procesado).toBe(true);
     expect(fs.store.get('suscripciones/sub-1')).toMatchObject({ estado: 'activa' });
+    expect(fs.store.get('recibos/txn_1')).toMatchObject({
+      transactionId: 'txn_1',
+      subscriptionId: 'sub-1',
+      amountInCents: 99000,
+      tipo: 'recibo_fase1_no_fiscal',
+      estado: 'emitido',
+    });
     const r2 = await svc.procesarWebhook(evento('APPROVED', 'sub-1'));
     expect(r2.procesado).toBe(false);
+    expect([...fs.store.keys()].filter((k) => k.startsWith('recibos/'))).toHaveLength(1);
+    expect(auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ accion: 'pago.aprobado', recurso: 'txn_1' }),
+    );
+    expect(auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ accion: 'recibo.generado', recurso: 'txn_1' }),
+    );
+  });
+
+  it('DECLINED valido no genera recibo y audita pago rechazado', async () => {
+    const { svc, fs, auditoria } = buildWompi();
+    fs.store.set('suscripciones/sub-1', { estado: 'activa', orgId: 'orgA' });
+    const res = await svc.procesarWebhook(evento('DECLINED', 'sub-1'));
+    expect(res).toMatchObject({ procesado: true, status: 'DECLINED' });
+    expect([...fs.store.keys()].filter((k) => k.startsWith('recibos/'))).toHaveLength(0);
+    expect(auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ accion: 'pago.rechazado', recurso: 'txn_1' }),
+    );
   });
 
   it('checkout seguro calcula monto desde el plan (ignora cliente)', async () => {
