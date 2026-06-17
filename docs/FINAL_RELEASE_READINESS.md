@@ -1,7 +1,8 @@
 # Final Release Readiness - Vethos AI
 
 Fecha: 2026-06-17  
-HEAD auditado: `b0923de9d4c5463b4b750036a5c4ee8bf68eb094`  
+HEAD final de release: `1e7e4e583520e88dd5db40bcef77a97505d23642`  
+Commit funcional auditado: `b0923de9d4c5463b4b750036a5c4ee8bf68eb094`  
 Decision: **GO para deploy controlado**, con mitigaciones P1 obligatorias antes de enviar trafico.
 
 ## Alcance Validado
@@ -23,8 +24,9 @@ No se ejecuto deploy, push, migracion real ni acciones contra produccion.
 ## Estado Del Repo
 
 - `git status --short`: limpio antes de crear estos documentos.
+- HEAD final de release: `1e7e4e docs: add final release readiness and deploy checklist`.
 - Ultimo commit funcional auditado: `b0923de style(frontend): premium final UI polish`.
-- `HEAD`: `b0923de9d4c5463b4b750036a5c4ee8bf68eb094`.
+- El commit `1e7e4e583520e88dd5db40bcef77a97505d23642` solo agrega documentacion de release; el comportamiento desplegable corresponde al commit funcional auditado `b0923de9d4c5463b4b750036a5c4ee8bf68eb094`.
 - Stash ops confirmado intacto durante la auditoria: `stash@{0}: On local/vetia-stabilization: wip ops scripts not part of delivery`.
 - El arbol versionado no incluye basura de entrega detectada: `.env`, `node_modules/`, `dist/`, `build/`, `api-boot.log`, `api-run.log` ni `api/scripts/ops/`.
 
@@ -121,4 +123,3 @@ El deploy controlado se considera exitoso si:
 - Aprobacion de consulta genera HC/PDF.
 - Suscripcion, checkout y `/v1/pagos/me` responden sin datos falsos.
 - Roles `veterinario`, `asistente`, `admin_entidad`, `admin_veterinaria` y `superadmin` muestran modulos correctos.
-

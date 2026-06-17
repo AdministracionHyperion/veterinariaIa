@@ -2,7 +2,11 @@
 
 Objetivo: desplegar de forma controlada el HEAD auditado sin migraciones reales, sin retirar legacy y con rollback claro.
 
-HEAD objetivo: `b0923de9d4c5463b4b750036a5c4ee8bf68eb094`
+HEAD final de release objetivo: `1e7e4e583520e88dd5db40bcef77a97505d23642`
+
+Commit funcional auditado incluido en el release: `b0923de9d4c5463b4b750036a5c4ee8bf68eb094`.
+
+El commit `1e7e4e583520e88dd5db40bcef77a97505d23642` solo agrega documentacion de release; si el arbol esta limpio, el despliegue debe salir desde el HEAD actual.
 
 ## 0. Preflight
 
@@ -19,7 +23,7 @@ git ls-tree -r --name-only HEAD | Select-String -Pattern '(^|/)(\.env$|node_modu
 Condiciones:
 
 - `git status --short` limpio.
-- `HEAD` igual al commit aprobado o al commit de documentacion de release posterior.
+- `HEAD` igual a `1e7e4e583520e88dd5db40bcef77a97505d23642`, o a un commit posterior aprobado explicitamente.
 - `git stash list` conserva `wip ops scripts not part of delivery`; no aplicar ni borrar.
 - El comando de basura no debe listar `.env`, `node_modules/`, `dist/`, `build/`, logs locales ni `api/scripts/ops/`.
 
