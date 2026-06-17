@@ -7,7 +7,7 @@ import { useConsultas } from '../hooks/useConsultas';
 import { listarCitas, type Cita as CitaApi } from '../features/citas/api';
 import { BusinessOverview } from '../features/saas/BusinessOverview';
 import { puedeVerResumenNegocio } from '../features/saas/business';
-import { modulosInicioPorRol, rolLabel } from '../lib/rbac';
+import { modulosInicioPorProfile, rolLabel } from '../lib/rbac';
 import type { NavIcon } from '../lib/rbac';
 import { 
   Users, 
@@ -110,7 +110,7 @@ const Dashboard: React.FC = () => {
   const totalConsultas = todasConsultas.length;
   const consultasProcesadas = todasConsultas.filter(c => c.estado === 'aprobada' || c.soap).length;
   const rol = me?.rol ?? null;
-  const modulosRol = modulosInicioPorRol(rol);
+  const modulosRol = modulosInicioPorProfile(me ?? null);
   const puedeCrearPaciente = modulosRol.some((modulo) => modulo.id === 'nuevo-paciente');
   const puedeNuevaConsulta = modulosRol.some((modulo) => modulo.id === 'nueva-consulta');
 
@@ -218,7 +218,7 @@ const Dashboard: React.FC = () => {
         </section>
       )}
 
-      {puedeVerResumenNegocio(rol) && <BusinessOverview rol={rol} compact />}
+      {puedeVerResumenNegocio(me ?? null) && <BusinessOverview rol={rol} compact />}
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './hooks/useAuth';
 import ProtectedRoute from './components/ProtectedRoute';
 import RoleRoute from './components/RoleRoute';
+import SubscriptionRoute from './components/SubscriptionRoute';
 import Layout from './components/Layout';
 
 // Cliente de TanStack Query: cache de estado-servidor para la app (reintentos suaves,
@@ -53,7 +54,9 @@ function App() {
               <Route path="/brigadas" element={<Brigadas />} />
               <Route path="/como-funciona" element={<ComoFunciona />} />
               <Route path="/invitacion" element={<Invitacion />} />
-              <Route path="/suscripcion" element={<Suscripcion />} />
+              <Route element={<SubscriptionRoute />}>
+                <Route path="/suscripcion" element={<Suscripcion />} />
+              </Route>
               {/* Dashboards por rol (guard jerarquico) */}
               <Route element={<RoleRoute min="admin_entidad" />}>
                 <Route path="/entidad" element={<AdminEntidad />} />

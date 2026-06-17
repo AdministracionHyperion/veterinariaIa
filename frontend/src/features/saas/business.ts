@@ -1,5 +1,11 @@
 import type { ConsumoActual } from '../metricas/api';
-import { normalizarRol, type Rol } from '../../lib/rbac';
+import {
+  esVeterinarioIndependiente,
+  esVeterinarioVinculado,
+  normalizarRol,
+  type RbacProfileLike,
+  type Rol,
+} from '../../lib/rbac';
 
 export type DateLike = string | number | Date | { seconds?: number; _seconds?: number } | null | undefined;
 
@@ -79,8 +85,14 @@ export function consumoScopeLabel(rol: Rol | null | undefined): string {
   }
 }
 
-export function puedeVerResumenNegocio(rol: Rol | null | undefined): boolean {
-  return ['admin_entidad', 'admin_veterinaria', 'veterinario'].includes(normalizarRol(rol) ?? '');
+export function puedeVerResumenNegocio(input: Rol | RbacProfileLike | null | undefined): boolean {
+  const profile: RbacProfileLike | null =
+    typeof input === 'string' ? { rol: input } : input ?? null;
+  const rol = normalizarRol(profile?.rol ?? null);
+  if (rol === 'admin_entidad' || rol === 'admin_veterinaria') return true;
+  if (rol !== 'veterinario') return false;
+  if (esVeterinarioVinculado(profile)) return false;
+  return esVeterinarioIndependiente(profile);
 }
 
 export function consumoPorcentaje(consumo: Pick<ConsumoActual, 'porcentaje' | 'usados' | 'limite'> | null | undefined): number {

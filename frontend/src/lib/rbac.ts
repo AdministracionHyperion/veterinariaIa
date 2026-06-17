@@ -60,6 +60,25 @@ export interface RoleModule {
   badge?: string;
 }
 
+export type AccountTypeLike = 'vet_individual' | 'veterinaria' | 'entidad';
+export type PlanOwnerTypeLike = 'vet' | 'veterinaria' | 'entidad';
+
+export interface RbacProfileLike {
+  rol?: Rol | null;
+  orgId?: string | null;
+  accountType?: AccountTypeLike | string | null;
+  accountId?: string | null;
+  entidadId?: string | null;
+  veterinariaId?: string | null;
+  membershipId?: string | null;
+  planOwnerType?: PlanOwnerTypeLike | string | null;
+  planOwnerId?: string | null;
+}
+
+function hasValue(value: string | null | undefined): boolean {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
 export function normalizarRol(rol: Rol | null | undefined): RolCanonico | null {
   switch (rol) {
     case 'superadmin':
@@ -75,6 +94,37 @@ export function normalizarRol(rol: Rol | null | undefined): RolCanonico | null {
     default:
       return null;
   }
+}
+
+export function esVeterinarioVinculado(profile: RbacProfileLike | null | undefined): boolean {
+  if (normalizarRol(profile?.rol ?? null) !== 'veterinario') return false;
+  if (profile?.accountType === 'vet_individual' || profile?.planOwnerType === 'vet') return false;
+  return (
+    hasValue(profile?.orgId) ||
+    hasValue(profile?.entidadId) ||
+    hasValue(profile?.veterinariaId) ||
+    profile?.accountType === 'entidad' ||
+    profile?.accountType === 'veterinaria' ||
+    profile?.planOwnerType === 'entidad' ||
+    profile?.planOwnerType === 'veterinaria'
+  );
+}
+
+export function esVeterinarioIndependiente(profile: RbacProfileLike | null | undefined): boolean {
+  if (normalizarRol(profile?.rol ?? null) !== 'veterinario') return false;
+  if (esVeterinarioVinculado(profile)) return false;
+  if (profile?.accountType && profile.accountType !== 'vet_individual') return false;
+  if (profile?.planOwnerType && profile.planOwnerType !== 'vet') return false;
+  return true;
+}
+
+export function puedeGestionarSuscripcion(input: Rol | RbacProfileLike | null | undefined): boolean {
+  const profile: RbacProfileLike | null =
+    typeof input === 'string' ? { rol: input } : input ?? null;
+  const canonico = normalizarRol(profile?.rol ?? null);
+  if (canonico === 'admin_entidad' || canonico === 'admin_veterinaria') return true;
+  if (canonico === 'veterinario') return esVeterinarioIndependiente(profile);
+  return false;
 }
 
 export const MATRIZ: Record<Modulo, Record<RolCanonico, Nivel>> = {
@@ -304,26 +354,56 @@ const ROLE_MODULES: RoleModule[] = [
   },
 ];
 
+const BASE_NAV_ITEM: RoleModule = {
+  id: 'dashboard',
+  label: 'Dashboard',
+  description: 'Inicio operativo por rol.',
+  path: '/',
+  modulo: 'notificaciones',
+  icon: 'dashboard',
+  roles: ['superadmin', 'admin_entidad', 'admin_veterinaria', 'veterinario'],
+};
+
+const NAV_VISIBLE_IDS = [
+  'soporte',
+  'entidad',
+  'veterinarias',
+  'pacientes',
+  'agenda',
+  'brigadas',
+  'nuevo-paciente',
+  'suscripcion',
+];
+
+const suscripcionModule = () => ROLE_MODULES.find((m) => m.id === 'suscripcion');
+
 export function modulosInicioPorRol(rol: Rol | null | undefined): RoleModule[] {
   const canonico = normalizarRol(rol);
   if (!canonico) return [];
   return ROLE_MODULES.filter((m) => m.roles.includes(canonico) && puedeVerModulo(m.modulo, canonico));
 }
 
+export function modulosInicioPorProfile(profile: RbacProfileLike | null | undefined): RoleModule[] {
+  const modules = modulosInicioPorRol(profile?.rol ?? null);
+  if (!puedeGestionarSuscripcion(profile) || modules.some((m) => m.id === 'suscripcion')) {
+    return modules;
+  }
+  const suscripcion = suscripcionModule();
+  return suscripcion ? [...modules, suscripcion] : modules;
+}
+
 export function navItemsForRole(rol: Rol | null | undefined): RoleModule[] {
   const canonico = normalizarRol(rol);
   if (!canonico) return [];
-  const base: RoleModule = {
-    id: 'dashboard',
-    label: 'Dashboard',
-    description: 'Inicio operativo por rol.',
-    path: '/',
-    modulo: 'notificaciones',
-    icon: 'dashboard',
-    roles: ['superadmin', 'admin_entidad', 'admin_veterinaria', 'veterinario'],
-  };
   const visible = modulosInicioPorRol(canonico).filter((m) =>
-    ['soporte', 'entidad', 'veterinarias', 'pacientes', 'agenda', 'brigadas', 'nuevo-paciente', 'suscripcion'].includes(m.id),
+    NAV_VISIBLE_IDS.includes(m.id),
   );
-  return [base, ...visible];
+  return [BASE_NAV_ITEM, ...visible];
+}
+
+export function navItemsForProfile(profile: RbacProfileLike | null | undefined): RoleModule[] {
+  const canonico = normalizarRol(profile?.rol ?? null);
+  if (!canonico) return [];
+  const visible = modulosInicioPorProfile(profile).filter((m) => NAV_VISIBLE_IDS.includes(m.id));
+  return [BASE_NAV_ITEM, ...visible];
 }

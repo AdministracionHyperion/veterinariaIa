@@ -104,6 +104,19 @@ describe('Navbar (roles y entidad)', () => {
     expect(screen.queryByRole('link', { name: /soporte plataforma/i })).not.toBeInTheDocument();
   });
 
+  it('vet independiente conserva acceso a su suscripcion propia', () => {
+    mockUseMe.mockReturnValue({
+      data: { ...meAdmin, rol: 'vet', orgId: null },
+      isLoading: false,
+      isFetching: false,
+    });
+    renderNavbar();
+    expect(screen.getByRole('link', { name: /pacientes/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /suscripcion/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /entidad/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /veterinarias/i })).not.toBeInTheDocument();
+  });
+
   it('admin legacy ve modulos de admin_entidad', () => {
     renderNavbar();
     expect(screen.getByRole('link', { name: /vista entidad/i })).toBeInTheDocument();

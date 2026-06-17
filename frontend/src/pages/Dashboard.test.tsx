@@ -134,6 +134,35 @@ describe('Dashboard Pacientes Recientes', () => {
     expect(screen.queryByText(/^Vista entidad$/i)).not.toBeInTheDocument();
   });
 
+  it('veterinario vinculado no ve bloque administrativo de plan ni suscripcion', async () => {
+    mockUseMe.mockReturnValue({
+      data: { uid: 'u1', rol: 'vet', orgId: 'iVQURlMlESO5af6hbQ8I' },
+      isLoading: false,
+      isFetching: false,
+    });
+
+    renderDashboard();
+
+    expect(await screen.findByText('Modulos disponibles')).toBeInTheDocument();
+    expect(screen.getByText(/^Pacientes$/i)).toBeInTheDocument();
+    expect(screen.queryByText(/^Suscripcion$/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Resumen de negocio' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Plan, consumo y estado')).not.toBeInTheDocument();
+  });
+
+  it('veterinario independiente conserva modulo de suscripcion propia', async () => {
+    mockUseMe.mockReturnValue({
+      data: { uid: 'u1', rol: 'vet', orgId: null },
+      isLoading: false,
+      isFetching: false,
+    });
+
+    renderDashboard();
+
+    expect(await screen.findByText('Modulos disponibles')).toBeInTheDocument();
+    expect(screen.getByText(/^Suscripcion$/i)).toBeInTheDocument();
+  });
+
   it('superadmin ve soporte plataforma sin acciones clinicas directas', async () => {
     mockUseMe.mockReturnValue({
       data: { uid: 'u1', rol: 'superadmin' },

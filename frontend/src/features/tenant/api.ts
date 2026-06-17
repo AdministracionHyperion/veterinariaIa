@@ -23,6 +23,13 @@ export interface MeProfile {
   email: string | null;
   orgId: string | null;
   rol: PerfilRol | null;
+  accountId?: string | null;
+  accountType?: 'vet_individual' | 'veterinaria' | 'entidad' | null;
+  entidadId?: string | null;
+  veterinariaId?: string | null;
+  membershipId?: string | null;
+  planOwnerType?: 'vet' | 'veterinaria' | 'entidad' | null;
+  planOwnerId?: string | null;
   nombre: string | null;
   foto: string | null;
   telefono: string | null;

@@ -23,6 +23,8 @@ describe('saas business helpers', () => {
     expect(consumoScopeLabel('admin_veterinaria')).toBe('Consumo de veterinaria');
     expect(consumoScopeLabel('vet')).toBe('Consumo personal/cuenta');
     expect(puedeVerResumenNegocio('asistente')).toBe(false);
+    expect(puedeVerResumenNegocio({ rol: 'vet', orgId: 'iVQURlMlESO5af6hbQ8I' })).toBe(false);
+    expect(puedeVerResumenNegocio({ rol: 'vet', orgId: null })).toBe(true);
   });
 
   it('formatea fechas y montos de pago', () => {

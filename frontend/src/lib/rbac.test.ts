@@ -3,12 +3,17 @@ import {
   MENSAJE_SIN_PERMISO_APROBAR,
   MENSAJE_SIN_PERMISO_ELIMINAR,
   ROLES_CANONICOS,
+  esVeterinarioIndependiente,
+  esVeterinarioVinculado,
   modulosInicioPorRol,
+  modulosInicioPorProfile,
+  navItemsForProfile,
   navItemsForRole,
   nivelAcceso,
   normalizarRol,
   puedeAprobar,
   puedeEliminar,
+  puedeGestionarSuscripcion,
   puedeVerModulo,
   rolLabel,
 } from './rbac';
@@ -120,6 +125,41 @@ describe('rbac (matriz de modulos por rol)', () => {
     expect(superadminItems).toContain('soporte');
     expect(superadminItems).not.toContain('entidad');
     expect(navItemsForRole('admin_entidad').map((i) => i.id)).not.toContain('soporte');
+  });
+
+  it('distingue veterinario vinculado de veterinario independiente para suscripcion', () => {
+    const vetVinculado = { rol: 'vet' as const, orgId: 'iVQURlMlESO5af6hbQ8I' };
+    const vetFreelanceEntidad = { rol: 'veterinario' as const, entidadId: 'ent_1', planOwnerType: 'entidad' };
+    const vetIndependienteLegacy = { rol: 'vet' as const, orgId: null };
+    const vetIndependienteV2 = {
+      rol: 'veterinario' as const,
+      accountType: 'vet_individual' as const,
+      planOwnerType: 'vet' as const,
+      planOwnerId: 'vet_u1',
+    };
+
+    expect(esVeterinarioVinculado(vetVinculado)).toBe(true);
+    expect(esVeterinarioVinculado(vetFreelanceEntidad)).toBe(true);
+    expect(esVeterinarioIndependiente(vetIndependienteLegacy)).toBe(true);
+    expect(esVeterinarioIndependiente(vetIndependienteV2)).toBe(true);
+    expect(puedeGestionarSuscripcion(vetVinculado)).toBe(false);
+    expect(puedeGestionarSuscripcion(vetFreelanceEntidad)).toBe(false);
+    expect(puedeGestionarSuscripcion(vetIndependienteLegacy)).toBe(true);
+    expect(puedeGestionarSuscripcion(vetIndependienteV2)).toBe(true);
+    expect(puedeGestionarSuscripcion({ rol: 'admin_entidad' })).toBe(true);
+    expect(puedeGestionarSuscripcion({ rol: 'admin_veterinaria' })).toBe(true);
+    expect(puedeGestionarSuscripcion({ rol: 'superadmin' })).toBe(false);
+    expect(puedeGestionarSuscripcion({ rol: 'asistente' })).toBe(false);
+  });
+
+  it('nav y modulos ocultan suscripcion a vet vinculado y la conservan para vet independiente', () => {
+    const vetVinculado = { rol: 'vet' as const, orgId: 'org_legacy' };
+    const vetIndependiente = { rol: 'vet' as const, orgId: null };
+
+    expect(navItemsForProfile(vetVinculado).map((i) => i.id)).not.toContain('suscripcion');
+    expect(modulosInicioPorProfile(vetVinculado).map((i) => i.id)).not.toContain('suscripcion');
+    expect(navItemsForProfile(vetIndependiente).map((i) => i.id)).toContain('suscripcion');
+    expect(modulosInicioPorProfile(vetIndependiente).map((i) => i.id)).toContain('suscripcion');
   });
 
   it('modulosInicioPorRol separa dashboards por rol', () => {
