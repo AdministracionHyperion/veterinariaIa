@@ -94,8 +94,11 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
     await expect(navbar.getByRole('link', { name: /Suscripcion/i })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: /Soporte plataforma/i })).toHaveCount(0);
 
+    await expect(page.getByText('Rol legacy')).toBeVisible();
+
+    // Deep-link permitido, pero sin acciones criticas (aprobar/eliminar/PDF).
     await page.goto('/pacientes/pac-e2e/consultas/cons-e2e-asistente');
-    await expect(page).not.toHaveURL(/\/pacientes\/pac-e2e\/consultas\/cons-e2e-asistente/, { timeout: 10_000 });
+    await expect(page.getByText(/Nota M[eé]dica SOAP/i)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: /Aprobar Consulta/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Eliminar/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Descargar PDF/i })).toHaveCount(0);
