@@ -1,12 +1,14 @@
 # Final Deploy Checklist - Vethos AI
 
-Objetivo: desplegar de forma controlada el HEAD auditado sin migraciones reales, sin retirar legacy y con rollback claro.
+Objetivo: operar y validar de forma controlada el release desplegado, sin migraciones reales, sin retirar legacy y con rollback claro.
 
-HEAD final de release objetivo: `1e7e4e583520e88dd5db40bcef77a97505d23642`
+HEAD final de release desplegado: `c06d908818f31db8ad85e310ceab494a68a94484`
 
-Commit funcional auditado incluido en el release: `b0923de9d4c5463b4b750036a5c4ee8bf68eb094`.
+API produccion confirmada: Cloud Run `vetia-api-00026-yot` / codigo `c06d908` / URL `https://vetia-api-cwepwj6irq-uc.a.run.app`.
 
-El commit `1e7e4e583520e88dd5db40bcef77a97505d23642` solo agrega documentacion de release; si el arbol esta limpio, el despliegue debe salir desde el HEAD actual.
+Frontend produccion: Firebase Hosting desplegado y verificado. El bundle vivo contiene `https://vetia-api-cwepwj6irq-uc.a.run.app` y no contiene `https://vetia-api-306398232425.us-central1.run.app` ni `api.vethosia.com`.
+
+Roles humanos canonicos V2: `superadmin`, `admin_entidad`, `admin_veterinaria`, `veterinario`. `asistente` queda legacy/deprecated y `sistema` queda como actor interno server-side, no usuario Auth ni rol asignable.
 
 ## 0. Preflight
 
@@ -23,7 +25,7 @@ git ls-tree -r --name-only HEAD | Select-String -Pattern '(^|/)(\.env$|node_modu
 Condiciones:
 
 - `git status --short` limpio.
-- `HEAD` igual a `1e7e4e583520e88dd5db40bcef77a97505d23642`, o a un commit posterior aprobado explicitamente.
+- `HEAD` igual a `c06d908818f31db8ad85e310ceab494a68a94484`, o a un commit posterior aprobado explicitamente para docs/postdeploy.
 - `git stash list` conserva `wip ops scripts not part of delivery`; no aplicar ni borrar.
 - El comando de basura no debe listar `.env`, `node_modules/`, `dist/`, `build/`, logs locales ni `api/scripts/ops/`.
 
@@ -248,6 +250,7 @@ Deploy:
 
 ```powershell
 cd frontend
+$env:VITE_API_BASE_URL="https://vetia-api-cwepwj6irq-uc.a.run.app"
 npm run build
 cd ..
 firebase deploy --only hosting --project vethosia-production
@@ -258,12 +261,13 @@ Smoke frontend:
 1. Abrir `https://vethosia.com`.
 2. Login email/password.
 3. `/dashboard` carga sin errores.
-4. `/v1/me` retorna perfil.
-5. Roles principales ven modulos correctos.
-6. Asistente no ve acciones criticas.
-7. Admin entidad y admin veterinaria ven vistas separadas.
-8. Superadmin queda en soporte/plataforma.
-9. Suscripcion muestra plan/cartera/recibos o empty state seguro.
+4. Descargar el bundle vivo de `https://vethosia-production.web.app` y confirmar que contiene `vetia-api-cwepwj6irq-uc.a.run.app`.
+5. `/v1/me` retorna perfil.
+6. Roles canonicos ven modulos correctos.
+7. Usuario legacy `asistente` no ve acciones criticas ni modulos V2 nuevos.
+8. Admin entidad y admin veterinaria ven vistas separadas.
+9. Superadmin queda en soporte/plataforma.
+10. Suscripcion muestra plan/cartera/recibos o empty state seguro.
 
 ## 8. Monitoreo Post-Deploy
 

@@ -1,9 +1,10 @@
 # Final Release Readiness - Vethos AI
 
 Fecha: 2026-06-17  
-HEAD final de release: `1e7e4e583520e88dd5db40bcef77a97505d23642`  
-Commit funcional auditado: `b0923de9d4c5463b4b750036a5c4ee8bf68eb094`  
-Decision: **GO para deploy controlado**, con mitigaciones P1 obligatorias antes de enviar trafico.
+HEAD final de release desplegado: `c06d908818f31db8ad85e310ceab494a68a94484`  
+API produccion: Cloud Run `vetia-api-00026-yot` / codigo `c06d908` / URL `https://vetia-api-cwepwj6irq-uc.a.run.app`  
+Frontend produccion: Firebase Hosting desplegado y verificado contra esa API productiva.  
+Decision: **GO postdeploy**, con monitoreo P1 normal de operacion.
 
 ## Alcance Validado
 
@@ -19,16 +20,27 @@ Este gate cubre el estado posterior a:
 - E2E critico clinico y de roles.
 - Polish premium frontend.
 
-No se ejecuto deploy, push, migracion real ni acciones contra produccion.
+Postdeploy: se ejecuto solo deploy de Firebase Hosting para corregir el bundle frontend vivo hacia la API productiva `vetia-api-cwepwj6irq-uc.a.run.app`. No se ejecuto backend deploy, functions deploy, rules deploy, push ni migracion real.
 
 ## Estado Del Repo
 
-- `git status --short`: limpio antes de crear estos documentos.
-- HEAD final de release: `1e7e4e docs: add final release readiness and deploy checklist`.
-- Ultimo commit funcional auditado: `b0923de style(frontend): premium final UI polish`.
-- El commit `1e7e4e583520e88dd5db40bcef77a97505d23642` solo agrega documentacion de release; el comportamiento desplegable corresponde al commit funcional auditado `b0923de9d4c5463b4b750036a5c4ee8bf68eb094`.
+- `git status --short`: limpio antes del cierre postdeploy; despues solo cambian estos documentos.
+- HEAD final de release desplegado: `c06d908818f31db8ad85e310ceab494a68a94484`.
+- API productiva confirmada: revision Cloud Run `vetia-api-00026-yot`, codigo `c06d908`.
+- Frontend productivo confirmado: Firebase Hosting sirve bundle con `https://vetia-api-cwepwj6irq-uc.a.run.app`; no contiene `https://vetia-api-306398232425.us-central1.run.app` ni `api.vethosia.com`.
 - Stash ops confirmado intacto durante la auditoria: `stash@{0}: On local/vetia-stabilization: wip ops scripts not part of delivery`.
 - El arbol versionado no incluye basura de entrega detectada: `.env`, `node_modules/`, `dist/`, `build/`, `api-boot.log`, `api-run.log` ni `api/scripts/ops/`.
+
+## Roles Canonicos Postdeploy
+
+Roles humanos canonicos V2 alineados con el PDF funcional:
+
+- `superadmin`
+- `admin_entidad`
+- `admin_veterinaria`
+- `veterinario`
+
+`asistente` queda solo como `rol` legacy/deprecated: no es rol canonico V2, no debe poder invitarse/crearse en flujos nuevos y no recibe permisos V2 nuevos. `sistema` queda solo como actor interno server-side para jobs, auditoria y procesos automaticos; no es usuario Auth ni rol asignable.
 
 ## Evidencia Local Ejecutada
 
@@ -123,4 +135,5 @@ El deploy controlado se considera exitoso si:
 - SOAP se puede generar con provider configurado o fallback esperado.
 - Aprobacion de consulta genera HC/PDF.
 - Suscripcion, checkout y `/v1/pagos/me` responden sin datos falsos.
-- Roles `veterinario`, `asistente`, `admin_entidad`, `admin_veterinaria` y `superadmin` muestran modulos correctos.
+- Roles canonicos `veterinario`, `admin_entidad`, `admin_veterinaria` y `superadmin` muestran modulos correctos.
+- Usuarios legacy `asistente` quedan limitados y sin acciones criticas ni permisos V2 nuevos.
