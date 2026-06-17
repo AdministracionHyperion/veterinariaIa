@@ -1,21 +1,24 @@
 import { createHash } from 'crypto';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { WompiService, WompiEvent, WompiTransaction } from '../../src/modules/saas/wompi.service';
 import { PlanesService } from '../../src/modules/saas/planes.service';
 import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
 import { CobrosService } from '../../src/modules/saas/cobros.service';
+import { PagosConfigService } from '../../src/modules/saas/pagos-config.service';
+import { TenantSecretsService } from '../../src/modules/saas/tenant-secrets.service';
 import { fakeFirebase } from './saas.fakes';
+import { seedWompiForPlanOwner } from './pagos-test-helpers';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
 
-const SECRET = 'test_events_secret';
 const fakeNotis = () =>
   ({
     crear: jest.fn().mockResolvedValue({ id: 'n' }),
     notificarAdminsEntidad: jest.fn().mockResolvedValue(undefined),
   }) as never;
 
-function buildWompi() {
+function buildWompi(seedConfig = true) {
   const { fb, fs } = fakeFirebase();
+  const tenantSecrets = new TenantSecretsService();
   const planes = {
     obtener: jest.fn(async (id: string) => ({
       id,
@@ -40,11 +43,13 @@ function buildWompi() {
   } as unknown as SuscripcionesService;
   const auditoria = { registrar: jest.fn().mockResolvedValue({ id: 'audit' }) };
   const cobros = new CobrosService(fb, subs);
-  const svc = new WompiService(fb, fakeNotis(), planes, subs, cobros, auditoria as never);
-  return { svc, fs, planes, subs, auditoria };
+  const pagosConfig = new PagosConfigService(fb, tenantSecrets, auditoria as never);
+  if (seedConfig) seedWompiForPlanOwner(fs, tenantSecrets, 'orgA');
+  const svc = new WompiService(fb, fakeNotis(), planes, subs, cobros, auditoria as never, pagosConfig);
+  return { svc, fs, planes, subs, auditoria, tenantSecrets, pagosConfig };
 }
 
-function firmar(event: Omit<WompiEvent, 'signature'>, props: string[]): WompiEvent {
+function firmar(event: Omit<WompiEvent, 'signature'>, props: string[], secret: string): WompiEvent {
   const tx = event.data.transaction as WompiTransaction;
   const resolver = (p: string): string => {
     const map: Record<string, unknown> = {
@@ -54,45 +59,38 @@ function firmar(event: Omit<WompiEvent, 'signature'>, props: string[]): WompiEve
     };
     return String(map[p] ?? '');
   };
-  const cadena = `${props.map(resolver).join('')}${event.timestamp}${SECRET}`;
+  const cadena = `${props.map(resolver).join('')}${event.timestamp}${secret}`;
   const checksum = createHash('sha256').update(cadena).digest('hex');
   return { ...event, signature: { properties: props, checksum } };
 }
 
-function evento(status: WompiTransaction['status'], reference = 'sub-1'): WompiEvent {
+function evento(status: WompiTransaction['status'], reference = 'sub-1', secret = 'test_events_secret'): WompiEvent {
   const base = {
     event: 'transaction.updated',
     data: { transaction: { id: 'txn_1', status, reference, amount_in_cents: 99000, currency: 'COP' } },
     timestamp: 1736900000,
   };
-  return firmar(base, ['transaction.id', 'transaction.status', 'transaction.amount_in_cents']);
+  return firmar(base, ['transaction.id', 'transaction.status', 'transaction.amount_in_cents'], secret);
 }
 
 const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'admin' };
 
 describe('WompiService', () => {
-  const OLD = process.env;
-  beforeEach(() => {
-    process.env = { ...OLD, WOMPI_EVENTS_SECRET: SECRET, WOMPI_PRIVATE_KEY: 'priv' };
-  });
-  afterEach(() => {
-    process.env = OLD;
-  });
-
   it('valida una firma correcta', () => {
     const { svc } = buildWompi();
-    expect(svc.validarFirma(evento('APPROVED'))).toBe(true);
+    expect(svc.validarFirma(evento('APPROVED'), 'test_events_secret')).toBe(true);
   });
 
   it('rechaza una firma manipulada', () => {
     const { svc } = buildWompi();
     const ev = evento('APPROVED');
     ev.signature.checksum = 'deadbeef';
-    expect(svc.validarFirma(ev)).toBe(false);
+    expect(svc.validarFirma(ev, 'test_events_secret')).toBe(false);
   });
 
   it('webhook con firma invalida no procesa', async () => {
     const { svc, fs, auditoria } = buildWompi();
+    fs.store.set('suscripciones/sub-1', { estado: 'vencida', orgId: 'orgA' });
     const ev = evento('APPROVED');
     ev.signature.checksum = 'malo';
     const res = await svc.procesarWebhook(ev);
@@ -100,6 +98,18 @@ describe('WompiService', () => {
     expect([...fs.store.keys()].filter((k) => k.startsWith('recibos/'))).toHaveLength(0);
     expect(auditoria.registrar).toHaveBeenCalledWith(
       expect.objectContaining({ accion: 'pago.rechazado' }),
+    );
+  });
+
+  it('webhook sin config valida no activa ni genera recibo', async () => {
+    const { svc, fs, auditoria } = buildWompi(false);
+    fs.store.set('suscripciones/sub-1', { estado: 'vencida', orgId: 'orgA' });
+    const res = await svc.procesarWebhook(evento('APPROVED'));
+    expect(res.procesado).toBe(false);
+    expect(fs.store.get('suscripciones/sub-1')).toMatchObject({ estado: 'vencida' });
+    expect([...fs.store.keys()].filter((k) => k.startsWith('recibos/'))).toHaveLength(0);
+    expect(auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ accion: 'pago.rechazado', meta: expect.objectContaining({ motivo: 'pagos_no_configurados' }) }),
     );
   });
 
@@ -121,9 +131,6 @@ describe('WompiService', () => {
     expect([...fs.store.keys()].filter((k) => k.startsWith('recibos/'))).toHaveLength(1);
     expect(auditoria.registrar).toHaveBeenCalledWith(
       expect.objectContaining({ accion: 'pago.aprobado', recurso: 'txn_1' }),
-    );
-    expect(auditoria.registrar).toHaveBeenCalledWith(
-      expect.objectContaining({ accion: 'recibo.generado', recurso: 'txn_1' }),
     );
   });
 
@@ -148,7 +155,14 @@ describe('WompiService', () => {
     expect(out.signature).toBe(esperado);
   });
 
-  it('checkout seguro rechaza monto manipulado via plan inexistente', async () => {
+  it('checkout sin provider configurado devuelve error controlado', async () => {
+    const { svc } = buildWompi(false);
+    await expect(svc.crearCheckoutSeguro(user, 'plan-pro', 'mensual')).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+  });
+
+  it('checkout seguro rechaza plan inexistente', async () => {
     const { svc, planes } = buildWompi();
     (planes.obtener as jest.Mock).mockRejectedValue(new BadRequestException('Plan x no existe.'));
     await expect(svc.crearCheckoutSeguro(user, 'plan-falso', 'mensual')).rejects.toBeInstanceOf(

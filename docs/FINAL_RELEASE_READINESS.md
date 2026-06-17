@@ -63,6 +63,7 @@ Reglas criticas recientes:
 - R106-R111: Runtime V2 e indices Firestore cubiertos por unit tests.
 - R112-R116: Cobros, cartera, jobs y auditoria cubiertos por unit tests.
 - R117-R118: Flujos E2E clinico y roles principales cubiertos por Playwright.
+- R119-R120: Wompi por planOwner con secretos persistentes en GCP Secret Manager; Firestore solo guarda nombres de recurso; boot sin Wompi global.
 
 Parciales historicos no bloqueantes para deploy controlado:
 
@@ -75,7 +76,7 @@ Parciales historicos no bloqueantes para deploy controlado:
 **GO controlado** si se cumplen estas condiciones operativas antes de trafico:
 
 1. Desplegar indices Firestore antes de activar la nueva revision API.
-2. Validar que todos los secrets prod existen y corresponden al modo real: IA, worker, email y Wompi.
+2. Validar que todos los secrets prod existen y corresponden al modo real: IA, worker y email. Wompi global ya no es prerequisito de deploy; cada cuenta configura su proveedor desde la app.
 3. Desplegar API en Cloud Run con `--no-traffic`, smoke contra URL de revision y solo despues promover.
 4. Desplegar frontend apuntando a la API validada.
 5. Ejecutar smoke post-deploy con usuarios de prueba por rol antes de abrir a usuarios reales.
@@ -91,7 +92,7 @@ Ninguno detectado.
 ### P1
 
 - **Orden de indices**: las queries Runtime V2 por `accountId`, `entidadId`, `veterinariaId`, `pacienteId` y `fechaHora` deben tener indices creados antes de trafico. Mitigacion: desplegar `firestore:indexes` primero y esperar estado `READY`.
-- **Secrets y modo prod**: `NODE_ENV=production` bloquea mocks y exige `IA_WORKER_SECRET` de minimo 32 chars; Wompi no falla al arranque si faltan sus secrets, pero checkout/webhook quedarian inutiles o firmarian mal. Mitigacion: preflight de Secret Manager y transaccion Wompi sandbox/controlada antes de usuarios reales.
+- **Secrets y modo prod**: `NODE_ENV=production` bloquea mocks y exige `IA_WORKER_SECRET` de minimo 32 chars. Wompi global ya no es prerequisito, pero la service account de Cloud Run debe poder crear secretos, agregar versiones y leer versiones latest en Secret Manager. Mitigacion: validar IAM antes de trafico y hacer transaccion Wompi sandbox/controlada por cuenta antes de usuarios reales.
 - **CORS y comando gcloud**: `CORS_ORIGIN` contiene coma. Usar delimitador alterno en `--set-env-vars`; no copiar comandos antiguos con coma plana.
 - **Reglas Firebase direct-client**: la API es la fuente de autorizacion porque usa Admin SDK y `/v1`; no habilitar acceso cliente directo a Firestore/Storage para modelos V2 fuera de lo ya cubierto. Mantener reglas legacy compatibles y smoke de Storage/historiales.
 - **Claims V2 en usuarios reales**: si un usuario no refresca token tras cambio de membresia, puede ver claims antiguos hasta refresh. Mitigacion: forzar refresh/logout/login en smoke de roles y comunicarlo en rollout.

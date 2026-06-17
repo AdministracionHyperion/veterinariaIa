@@ -47,4 +47,21 @@ describe('BillingSummary', () => {
     expect(screen.getByText('Vencido')).toBeInTheDocument();
     expect(screen.getByText(/45 dias de vencimiento/i)).toBeInTheDocument();
   });
+
+  it('muestra pagos en linea no configurados cuando falta provider', () => {
+    render(
+      <BillingSummary
+        pagosConfig={{
+          planOwnerId: 'orgA',
+          planOwnerType: 'entidad',
+          provider: 'wompi',
+          estado: 'incompleto',
+          checkoutDisponible: false,
+          puedeConfigurar: true,
+        }}
+      />,
+    );
+
+    expect(screen.getByText(/Pagos en linea no configurados/i)).toBeInTheDocument();
+  });
 });

@@ -19,6 +19,8 @@ export type AccionAuditada =
   | 'plan.cambiar'
   | 'pago.aprobado'
   | 'pago.rechazado'
+  | 'pagos.wompi.configurado'
+  | 'pagos.wompi.deshabilitado'
   | 'recibo.generado'
   | 'suscripcion.cambiar'
   | 'cuenta.bloquear'

@@ -1,13 +1,14 @@
 import React from 'react';
 import { ReceiptText } from 'lucide-react';
 import { Badge, Card, EmptyState, Skeleton } from '../../components/ui/Primitives';
-import type { CarteraCuenta, PagoLigero, ReciboLigero } from './api';
-import { estadoCuentaVisual, formatBusinessDate, formatCOPFromCents } from './business';
+import type { CarteraCuenta, PagoLigero, PagosConfigResponse, ReciboLigero } from './api';
+import { estadoCuentaVisual, formatBusinessDate, formatCOPFromCents, pagosEnLineaLabel } from './business';
 
 interface BillingSummaryProps {
   pagos?: PagoLigero[];
   recibos?: ReciboLigero[];
   cartera?: CarteraCuenta | null;
+  pagosConfig?: PagosConfigResponse | null;
   isLoading?: boolean;
   estadoSuscripcion?: string | null;
 }
@@ -54,11 +55,13 @@ const BillingSummary: React.FC<BillingSummaryProps> = ({
   pagos = [],
   recibos,
   cartera,
+  pagosConfig,
   isLoading = false,
   estadoSuscripcion,
 }) => {
   const estadoCuenta = estadoCuentaVisual(cartera?.estado ?? estadoSuscripcion);
   const items: Array<PagoLigero | ReciboLigero> = recibos ?? pagos;
+  const pagosLabel = pagosEnLineaLabel(pagosConfig?.estado);
 
   return (
     <Card>
@@ -73,6 +76,18 @@ const BillingSummary: React.FC<BillingSummaryProps> = ({
               <p className="mt-1 text-sm text-slate-500">
                 {estadoCuenta.detalle} Los recibos se muestran solo cuando existen registros confirmados.
               </p>
+              {pagosConfig && (
+                <p
+                  className={`mt-2 text-xs font-semibold ${
+                    pagosConfig.checkoutDisponible ? 'text-[#0F6E56]' : 'text-amber-700'
+                  }`}
+                >
+                  {pagosLabel}
+                  {!pagosConfig.checkoutDisponible && pagosConfig.puedeConfigurar
+                    ? '. Configura Wompi abajo para habilitar checkout.'
+                    : ''}
+                </p>
+              )}
               {cartera?.requierePago && (
                 <p className="mt-1 text-xs font-semibold text-amber-700">
                   {cartera.diasVencido > 0

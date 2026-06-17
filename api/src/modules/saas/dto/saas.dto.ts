@@ -34,6 +34,13 @@ export class CheckoutDto {
   @IsOptional() @IsIn(['mensual', 'anual']) ciclo?: 'mensual' | 'anual';
 }
 
+export class ConfigurarWompiDto {
+  @IsString() @MinLength(8) publicKey!: string;
+  @IsString() @MinLength(8) privateKey!: string;
+  @IsString() @MinLength(8) eventsSecret!: string;
+  @IsString() @MinLength(8) integritySecret!: string;
+}
+
 export class ExtenderTrialDto {
   @IsOptional() @IsInt() @Min(1) dias?: number;
 }

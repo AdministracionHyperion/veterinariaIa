@@ -4,11 +4,19 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Suscripcion from './Suscripcion';
 
-const { mockMiSuscripcion, mockListarPlanes, mockCrearCheckout, mockEstadoCuentaPagos, mockObtenerConsumo } = vi.hoisted(() => ({
+const {
+  mockMiSuscripcion,
+  mockListarPlanes,
+  mockCrearCheckout,
+  mockEstadoCuentaPagos,
+  mockPagosConfigMe,
+  mockObtenerConsumo,
+} = vi.hoisted(() => ({
   mockMiSuscripcion: vi.fn(),
   mockListarPlanes: vi.fn(),
   mockCrearCheckout: vi.fn(),
   mockEstadoCuentaPagos: vi.fn(),
+  mockPagosConfigMe: vi.fn(),
   mockObtenerConsumo: vi.fn(),
 }));
 
@@ -21,6 +29,7 @@ vi.mock('../features/saas/api', () => ({
   listarPlanes: mockListarPlanes,
   crearCheckout: mockCrearCheckout,
   estadoCuentaPagos: mockEstadoCuentaPagos,
+  pagosConfigMe: mockPagosConfigMe,
 }));
 
 vi.mock('../features/metricas/api', () => ({
@@ -77,6 +86,15 @@ describe('Suscripcion', () => {
       cartera: { estado: 'al_dia', diasVencido: 0, requierePago: false },
       recibos: [],
     });
+    mockPagosConfigMe.mockResolvedValue({
+      planOwnerId: 'orgA',
+      planOwnerType: 'entidad',
+      provider: 'wompi',
+      estado: 'configurado',
+      checkoutDisponible: true,
+      puedeConfigurar: true,
+      updatedAt: null,
+    });
     mockCrearCheckout.mockResolvedValue({
       reference: 'ref-safe',
       amountInCents: 99900000,
@@ -97,7 +115,7 @@ describe('Suscripcion', () => {
     expect(screen.getByText('Sin recibos recientes')).toBeInTheDocument();
   });
 
-  it('inicia checkout enviando solo planId y ciclo', async () => {
+  it('inicia checkout enviando solo planId y ciclo cuando Wompi esta configurado', async () => {
     renderSuscripcion();
 
     fireEvent.change(await screen.findByLabelText('Plan'), { target: { value: 'plan-plus' } });
@@ -108,7 +126,41 @@ describe('Suscripcion', () => {
       expect(mockCrearCheckout).toHaveBeenCalledWith({ planId: 'plan-plus', ciclo: 'anual' });
     });
     expect(mockCrearCheckout.mock.calls[0][0]).not.toHaveProperty('amountInCents');
-    expect(mockCrearCheckout.mock.calls[0][0]).not.toHaveProperty('reference');
     expect(await screen.findByText(/ref-safe/)).toBeInTheDocument();
+  });
+
+  it('muestra pagos no configurados y deshabilita checkout', async () => {
+    mockPagosConfigMe.mockResolvedValue({
+      planOwnerId: 'orgA',
+      planOwnerType: 'entidad',
+      provider: 'wompi',
+      estado: 'incompleto',
+      checkoutDisponible: false,
+      puedeConfigurar: true,
+      updatedAt: null,
+    });
+
+    renderSuscripcion();
+
+    expect((await screen.findAllByText(/Pagos en linea no configurados/i)).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /iniciar pago con wompi/i })).toBeDisabled();
+    expect(screen.getByRole('region', { name: /configurar pagos wompi/i })).toBeInTheDocument();
+  });
+
+  it('asistente no ve CTA de configuracion Wompi', async () => {
+    mockPagosConfigMe.mockResolvedValue({
+      planOwnerId: 'orgA',
+      planOwnerType: 'entidad',
+      provider: 'wompi',
+      estado: 'incompleto',
+      checkoutDisponible: false,
+      puedeConfigurar: false,
+      updatedAt: null,
+    });
+
+    renderSuscripcion();
+
+    expect((await screen.findAllByText(/Pagos en linea no configurados/i)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('region', { name: /configurar pagos wompi/i })).not.toBeInTheDocument();
   });
 });

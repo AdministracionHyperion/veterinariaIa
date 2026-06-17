@@ -1,13 +1,15 @@
-import { Body, Controller, Get, Param, Patch, Post, HttpCode } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, HttpCode, Put } from '@nestjs/common';
 import { PlanesService } from './planes.service';
 import { SuscripcionesService } from './suscripciones.service';
 import { ConsumoService } from './consumo.service';
 import { WompiService, WompiEvent } from './wompi.service';
+import { PagosConfigService } from './pagos-config.service';
 import {
   CrearPlanDto,
   ActualizarPlanDto,
   CambiarEstadoSuscripcionDto,
   CheckoutDto,
+  ConfigurarWompiDto,
   ExtenderTrialDto,
 } from './dto/saas.dto';
 import { PlanDoc } from './plan.types';
@@ -99,11 +101,29 @@ export class ConsumoController {
 // ── Pagos (Wompi) ───────────────────────────────────────────────────
 @Controller('pagos')
 export class PagosController {
-  constructor(private readonly wompi: WompiService) {}
+  constructor(
+    private readonly wompi: WompiService,
+    private readonly pagosConfig: PagosConfigService,
+  ) {}
 
   @Get('me')
   estadoCuenta(@CurrentUser() user: AuthUser) {
     return this.wompi.estadoCuenta(user);
+  }
+
+  @Get('config/me')
+  configMe(@CurrentUser() user: AuthUser) {
+    return this.pagosConfig.getConfigPublic(user);
+  }
+
+  @Put('config/wompi')
+  configurarWompi(@Body() dto: ConfigurarWompiDto, @CurrentUser() user: AuthUser) {
+    return this.pagosConfig.configurarWompi(user, dto);
+  }
+
+  @Patch('config/wompi/deshabilitar')
+  deshabilitarWompi(@CurrentUser() user: AuthUser) {
+    return this.pagosConfig.deshabilitarWompi(user);
   }
 
   // Listado de eventos/pagos Wompi para Super Admin (PDF 03 'consulta eventos Wompi').

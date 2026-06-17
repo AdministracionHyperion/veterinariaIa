@@ -70,6 +70,7 @@ export const envSchema = z
     WOMPI_PUBLIC_KEY: z.string().optional(),
     WOMPI_PRIVATE_KEY: z.string().optional(),
     WOMPI_EVENTS_SECRET: z.string().optional(),
+    WOMPI_INTEGRITY_SECRET: z.string().optional(),
     WOMPI_BASE_URL: z.string().url().default('https://sandbox.wompi.co/v1'),
 
     // Sesion

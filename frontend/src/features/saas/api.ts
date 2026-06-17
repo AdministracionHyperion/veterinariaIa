@@ -85,6 +85,25 @@ export interface EstadoCuentaPagosResponse {
   recibos: ReciboLigero[];
 }
 
+export type PagosProviderEstado = 'configurado' | 'incompleto' | 'deshabilitado';
+
+export interface PagosConfigResponse {
+  planOwnerId: string;
+  planOwnerType: string;
+  provider: 'wompi';
+  estado: PagosProviderEstado;
+  checkoutDisponible: boolean;
+  puedeConfigurar: boolean;
+  updatedAt?: string | null;
+}
+
+export interface ConfigurarWompiRequest {
+  publicKey: string;
+  privateKey: string;
+  eventsSecret: string;
+  integritySecret: string;
+}
+
 export const listarPlanes = async (): Promise<Plan[]> => {
   const res = await apiClient.get<Plan[]>('/v1/planes');
   return res.data ?? [];
@@ -148,5 +167,15 @@ export const listarPagos = async (): Promise<PagoLigero[]> => {
 
 export const estadoCuentaPagos = async (): Promise<EstadoCuentaPagosResponse> => {
   const res = await apiClient.get<EstadoCuentaPagosResponse>('/v1/pagos/me');
+  return res.data;
+};
+
+export const pagosConfigMe = async (): Promise<PagosConfigResponse> => {
+  const res = await apiClient.get<PagosConfigResponse>('/v1/pagos/config/me');
+  return res.data;
+};
+
+export const configurarWompi = async (input: ConfigurarWompiRequest): Promise<PagosConfigResponse> => {
+  const res = await apiClient.put<PagosConfigResponse>('/v1/pagos/config/wompi', input);
   return res.data;
 };

@@ -108,6 +108,8 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R116 | Auditoria registra pagos aprobados/rechazados, recibos generados, bloqueos y jobs de sistema. | Auditoria V2 | `wompi.service.spec.ts` + `plataforma.service.spec.ts` | OK (unit) |
 | R117 | E2E cubre flujo clinico critico con entorno local autenticado/emuladores. | E2E | `frontend/e2e/ia-mock-local.spec.ts` | OK (e2e) |
 | R118 | E2E cubre roles principales y acciones criticas. | E2E | `frontend/e2e/roles-principales.spec.ts` | OK (e2e) |
+| R119 | Wompi se configura por planOwner con roles correctos; secretos persistidos en GCP Secret Manager y Firestore solo guarda nombres de recurso. | Pagos tenant | `tenant-secrets.service.ts` + `pagos-config.service.spec.ts` + `wompi.service.spec.ts` + `Suscripcion.test.tsx` | OK (unit) |
+| R120 | Deploy no bloquea por Wompi global; checkout queda deshabilitado hasta configuracion de cuenta. | Pagos tenant | `pagos-config.service.spec.ts` + `env.schema.ts` + `Suscripcion.test.tsx` | OK (unit) |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

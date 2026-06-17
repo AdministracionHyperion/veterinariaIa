@@ -6,20 +6,22 @@ import {
   crearCheckout,
   listarPlanes,
   estadoCuentaPagos,
+  pagosConfigMe,
   type CicloFacturacion,
 } from '../features/saas/api';
 import { BusinessOverview } from '../features/saas/BusinessOverview';
 import { BillingSummary } from '../features/saas/BillingSummary';
+import { WompiConfigPanel } from '../features/saas/WompiConfigPanel';
+import { checkoutHabilitado } from '../features/saas/business';
 import { useMe } from '../features/tenant/hooks';
 import { Card, Button, Skeleton } from '../components/ui/Primitives';
 import { getErrorMessage } from '../lib/errors';
 
-// Gestion de suscripcion + checkout Wompi. El backend calcula monto, referencia
-// y firma de integridad; aqui solo enviamos planId + ciclo.
 const Suscripcion: React.FC = () => {
   const { data: me } = useMe();
   const sub = useQuery({ queryKey: ['suscripcion-me'], queryFn: miSuscripcion });
   const cuentaPagos = useQuery({ queryKey: ['pagos-me'], queryFn: estadoCuentaPagos, retry: false });
+  const pagosConfig = useQuery({ queryKey: ['pagos-config-me'], queryFn: pagosConfigMe, retry: false });
   const planes = useQuery({ queryKey: ['planes-checkout'], queryFn: listarPlanes });
   const [error, setError] = useState('');
   const [planId, setPlanId] = useState('');
@@ -29,8 +31,13 @@ const Suscripcion: React.FC = () => {
 
   const activos = (planes.data ?? []).filter((p) => p.activo);
   const planSel = activos.find((p) => p.id === planId);
+  const checkoutOk = checkoutHabilitado(pagosConfig.data);
 
   const pagar = async () => {
+    if (!checkoutOk) {
+      setError('Pagos en linea no configurados para esta cuenta.');
+      return;
+    }
     if (!planId) {
       setError('Selecciona un plan.');
       return;
@@ -62,8 +69,11 @@ const Suscripcion: React.FC = () => {
         estadoSuscripcion={sub.data?.suscripcion?.estado}
         cartera={cuentaPagos.data?.cartera ?? null}
         recibos={cuentaPagos.data?.recibos ?? []}
-        isLoading={cuentaPagos.isLoading}
+        pagosConfig={pagosConfig.data ?? null}
+        isLoading={cuentaPagos.isLoading || pagosConfig.isLoading}
       />
+
+      {pagosConfig.data && <WompiConfigPanel config={pagosConfig.data} />}
 
       <Card>
         <section aria-label="Pagar o cambiar plan" className="space-y-4">
@@ -72,6 +82,11 @@ const Suscripcion: React.FC = () => {
             <p className="mt-1 text-sm text-slate-500">
               El monto final, la referencia y la firma se calculan en el servidor antes de abrir Wompi.
             </p>
+            {!checkoutOk && pagosConfig.data && (
+              <p className="mt-2 text-sm font-medium text-amber-700">
+                Pagos en linea no configurados. El checkout permanece deshabilitado hasta configurar Wompi.
+              </p>
+            )}
           </div>
 
           {planes.isLoading && <Skeleton height={40} />}
@@ -129,7 +144,7 @@ const Suscripcion: React.FC = () => {
             </div>
           )}
 
-          <Button onClick={pagar} disabled={pagando || !planId || activos.length === 0}>
+          <Button onClick={pagar} disabled={pagando || !planId || activos.length === 0 || !checkoutOk}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               <CreditCard size={16} />
               {pagando ? 'Preparando pago...' : 'Iniciar pago con Wompi'}

@@ -10,6 +10,8 @@ import { SuscripcionesService } from './suscripciones.service';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import { CobrosService, construirReciboAprobado, ReciboDoc } from './cobros.service';
 import { SuscripcionDoc } from './plan.types';
+import { PagosConfigService } from './pagos-config.service';
+import { planOwnerFromSubscription } from './pagos-plan-owner';
 
 export interface WompiEvent {
   event: string;
@@ -45,22 +47,16 @@ export class WompiService {
     private readonly subs: SuscripcionesService,
     private readonly cobros: CobrosService,
     private readonly auditoria: AuditoriaService,
+    private readonly pagosConfig: PagosConfigService,
   ) {}
 
-  private get eventsSecret(): string {
-    return process.env.WOMPI_EVENTS_SECRET ?? '';
-  }
-  private get integritySecret(): string {
-    // en Wompi el secreto de integridad suele ser el private key del comercio.
-    return process.env.WOMPI_INTEGRITY_SECRET ?? process.env.WOMPI_PRIVATE_KEY ?? '';
-  }
-  private get publicKey(): string {
-    return process.env.WOMPI_PUBLIC_KEY ?? '';
-  }
-
-  // Firma de integridad para el checkout: SHA256(reference + amount + currency + secret).
-  generarIntegridad(reference: string, amountInCents: number, currency = 'COP'): string {
-    const cadena = `${reference}${amountInCents}${currency}${this.integritySecret}`;
+  generarIntegridad(
+    reference: string,
+    amountInCents: number,
+    integritySecret: string,
+    currency = 'COP',
+  ): string {
+    const cadena = `${reference}${amountInCents}${currency}${integritySecret}`;
     return createHash('sha256').update(cadena).digest('hex');
   }
 
@@ -104,12 +100,15 @@ export class WompiService {
     const amountInCents = montoPesos * 100;
     const reference = sub.id;
 
+    const scope = planOwnerFromSubscription(sub);
+    const creds = await this.pagosConfig.requireWompiCredentials(scope);
+
     return {
       reference,
       amountInCents,
       currency,
-      publicKey: this.publicKey,
-      signature: this.generarIntegridad(reference, amountInCents, currency),
+      publicKey: creds.publicKey,
+      signature: this.generarIntegridad(reference, amountInCents, creds.integritySecret, currency),
       planId,
       subscriptionId: sub.id,
     };
@@ -126,7 +125,7 @@ export class WompiService {
   }
 
   // Valida la firma del webhook: checksum = SHA256(valores de properties + timestamp + secret).
-  validarFirma(event: WompiEvent, secret = this.eventsSecret): boolean {
+  validarFirma(event: WompiEvent, secret: string): boolean {
     if (!secret || !event?.signature?.checksum) return false;
     const valores = (event.signature.properties ?? []).map((p) => this.resolverProp(event, p));
     const cadena = `${valores.join('')}${event.timestamp}${secret}`;
@@ -138,11 +137,32 @@ export class WompiService {
   // re-activa. Si esta APPROVED, marca el pago y activa la suscripcion referenciada.
   async procesarWebhook(event: WompiEvent): Promise<{ procesado: boolean; status?: string }> {
     const tx = event.data?.transaction;
-    if (!this.validarFirma(event)) {
+    if (!tx?.reference) return { procesado: false };
+
+    const subSnap = await this.firebase.firestore
+      .collection(COLLECTIONS.suscripciones)
+      .doc(tx.reference)
+      .get();
+    if (!subSnap.exists) {
+      await this.auditarPagoRechazado(tx, 'suscripcion_no_encontrada');
+      return { procesado: false };
+    }
+    const subData = {
+      id: tx.reference,
+      ...(subSnap.data() as Omit<SuscripcionDoc, 'id'>),
+    } as SuscripcionDoc;
+    const scope = planOwnerFromSubscription(subData);
+    const credRes = await this.pagosConfig.resolveWebhookCredentials(scope);
+    if (!credRes.ok) {
+      await this.auditarPagoRechazado(tx, credRes.reason);
+      return { procesado: false };
+    }
+    const creds = credRes.credentials;
+
+    if (!this.validarFirma(event, creds.eventsSecret)) {
       await this.auditarPagoRechazado(tx, 'firma_invalida');
       return { procesado: false };
     }
-    if (!tx) return { procesado: false };
 
     const pagoRef = this.firebase.firestore.collection(COLLECTIONS.pagos).doc(tx.id);
     const subRef = this.firebase.firestore.collection(COLLECTIONS.suscripciones).doc(tx.reference);
@@ -153,9 +173,9 @@ export class WompiService {
       if (snap.exists && (snap.data() ?? {}).procesado === true) {
         return { yaProcesado: true as const };
       }
-      const subSnap = await t.get(subRef);
-      const subData = subSnap.exists
-        ? ({ id: tx.reference, ...(subSnap.data() as Omit<SuscripcionDoc, 'id'>) } as SuscripcionDoc)
+      const subSnapTx = await t.get(subRef);
+      const subTx = subSnapTx.exists
+        ? ({ id: tx.reference, ...(subSnapTx.data() as Omit<SuscripcionDoc, 'id'>) } as SuscripcionDoc)
         : null;
       t.set(
         pagoRef,
@@ -171,7 +191,7 @@ export class WompiService {
         { merge: true },
       );
       let recibo: Omit<ReciboDoc, 'creadoEn'> | null = null;
-      if (tx.status === 'APPROVED' && subData) {
+      if (tx.status === 'APPROVED' && subTx) {
         t.set(subRef, { estado: 'activa' }, { merge: true });
         recibo = construirReciboAprobado(
           {
@@ -180,7 +200,7 @@ export class WompiService {
             amountInCents: tx.amount_in_cents,
             currency: tx.currency,
           },
-          subData,
+          subTx,
         );
         t.set(
           reciboRef,
@@ -188,7 +208,7 @@ export class WompiService {
           { merge: true },
         );
       }
-      return { yaProcesado: false as const, sub: subData, recibo };
+      return { yaProcesado: false as const, sub: subTx, recibo };
     });
 
     if (resultado.yaProcesado) {

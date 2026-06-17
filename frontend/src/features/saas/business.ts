@@ -115,3 +115,18 @@ export function formatCOPFromCents(amountInCents: number | null | undefined): st
   if (typeof amountInCents !== 'number' || Number.isNaN(amountInCents)) return 'Monto no disponible';
   return `${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(amountInCents / 100)} COP`;
 }
+
+export function pagosEnLineaLabel(estado: string | null | undefined): string {
+  switch (estado) {
+    case 'configurado':
+      return 'Pagos en linea configurados';
+    case 'deshabilitado':
+      return 'Pagos en linea deshabilitados';
+    default:
+      return 'Pagos en linea no configurados';
+  }
+}
+
+export function checkoutHabilitado(config: { checkoutDisponible?: boolean } | null | undefined): boolean {
+  return config?.checkoutDisponible === true;
+}

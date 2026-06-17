@@ -42,16 +42,34 @@ gcloud secrets versions access latest --secret=ANTHROPIC_API_KEY --project=vetho
 gcloud secrets versions access latest --secret=OPENAI_API_KEY --project=vethosia-production --out-file=NUL
 gcloud secrets versions access latest --secret=GEMINI_API_KEY --project=vethosia-production --out-file=NUL
 gcloud secrets versions access latest --secret=IA_WORKER_SECRET --project=vethosia-production --out-file=NUL
-gcloud secrets versions access latest --secret=WOMPI_EVENTS_SECRET --project=vethosia-production --out-file=NUL
-gcloud secrets versions access latest --secret=WOMPI_PRIVATE_KEY --project=vethosia-production --out-file=NUL
 ```
 
-Si Wompi checkout real se habilita en F1, agregar tambien:
+Wompi ya no es obligatorio a nivel global para arrancar la API. Los secretos Wompi se configuran por cuenta (`planOwner`) desde la app y se almacenan en Secret Manager con nombres derivados del `planOwnerId`. El deploy no debe bloquearse si faltan `WOMPI_*` globales; el checkout permanece deshabilitado hasta que cada cuenta configure su proveedor.
+
+Opcional (solo compat legacy o cuentas ya migradas manualmente):
 
 ```powershell
+gcloud secrets versions access latest --secret=WOMPI_EVENTS_SECRET --project=vethosia-production --out-file=NUL
+gcloud secrets versions access latest --secret=WOMPI_PRIVATE_KEY --project=vethosia-production --out-file=NUL
 gcloud secrets versions access latest --secret=WOMPI_PUBLIC_KEY --project=vethosia-production --out-file=NUL
 gcloud secrets versions access latest --secret=WOMPI_INTEGRITY_SECRET --project=vethosia-production --out-file=NUL
 ```
+
+Validar IAM de Secret Manager para la service account runtime de Cloud Run. Si la API usa una service account custom, completar `$RUN_SA` con ese correo; si usa la default, resolverla desde el numero de proyecto:
+
+```powershell
+$RUN_SA = gcloud run services describe vethosia-api --region us-central1 --project vethosia-production --format="value(spec.template.spec.serviceAccountName)"
+if (-not $RUN_SA) {
+  $PROJECT_NUMBER = gcloud projects describe vethosia-production --format="value(projectNumber)"
+  $RUN_SA = "$PROJECT_NUMBER-compute@developer.gserviceaccount.com"
+}
+gcloud projects get-iam-policy vethosia-production `
+  --flatten="bindings[].members" `
+  --filter="bindings.members:serviceAccount:$RUN_SA AND bindings.role:roles/secretmanager.admin" `
+  --format="table(bindings.role,bindings.members)"
+```
+
+Gate: debe existir un rol que permita como minimo `secretmanager.secrets.create`, `secretmanager.secrets.get`, `secretmanager.versions.add` y `secretmanager.versions.access`. Para F1 se acepta `roles/secretmanager.admin` acotado al proyecto; en hardening posterior reemplazar por un rol custom de menor privilegio.
 
 Backup recomendado antes de cambios:
 
@@ -129,8 +147,10 @@ gcloud run deploy vethosia-api `
   --allow-unauthenticated `
   --no-traffic `
   --set-env-vars "^|^NODE_ENV=production|LLM_PROVIDER=anthropic|STT_PROVIDER=openai|QUEUE_DRIVER=cloudtasks|CORS_ORIGIN=https://vethosia.com,https://www.vethosia.com|FIREBASE_PROJECT_ID=vethosia-production|GCLOUD_PROJECT=vethosia-production|STORAGE_BUCKET=vethosia-production.firebasestorage.app|IA_WORKER_URL=https://api.vethosia.com/v1/ia/procesar" `
-  --set-secrets ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,IA_WORKER_SECRET=IA_WORKER_SECRET:latest,WOMPI_EVENTS_SECRET=WOMPI_EVENTS_SECRET:latest,WOMPI_PRIVATE_KEY=WOMPI_PRIVATE_KEY:latest,WOMPI_PUBLIC_KEY=WOMPI_PUBLIC_KEY:latest,WOMPI_INTEGRITY_SECRET=WOMPI_INTEGRITY_SECRET:latest
+  --set-secrets ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,IA_WORKER_SECRET=IA_WORKER_SECRET:latest
 ```
+
+Nota: no montar `WOMPI_*` globales en Cloud Run salvo compat legacy. Cada cuenta configura Wompi desde `/v1/pagos/config/wompi`.
 
 Obtener URL de la nueva revision y probarla directamente:
 
