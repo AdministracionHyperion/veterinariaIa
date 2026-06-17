@@ -41,6 +41,60 @@ describe('SuscripcionesService', () => {
     expect(a.usados).toBe(2);
     expect(a.libres).toBe(1);
   });
+
+  it('admin_veterinaria gestiona suscripcion solo si planOwner es su veterinaria', async () => {
+    const { svc, fs } = build();
+    const adminVet: AuthUser = {
+      uid: 'adminVet',
+      rol: 'admin',
+      v: 2,
+      role: 'admin_veterinaria',
+      accountType: 'veterinaria',
+      accountId: 'vetclin_1',
+      veterinariaId: 'vetclin_1',
+      membershipId: 'm_adminVet',
+      planOwnerType: 'veterinaria',
+      planOwnerId: 'vetclin_1',
+    };
+    fs.store.set('suscripciones/sub-vetclin', {
+      planOwnerType: 'veterinaria',
+      planOwnerId: 'vetclin_1',
+      veterinariaId: 'vetclin_1',
+      estado: 'trial_activa',
+    });
+
+    const res = await svc.cambiarEstado('sub-vetclin', 'activa', adminVet);
+
+    expect(res.estado).toBe('activa');
+  });
+
+  it('admin_veterinaria con plan heredado solo lectura: no cambia suscripcion de entidad', async () => {
+    const { svc, fs } = build();
+    const adminVet: AuthUser = {
+      uid: 'adminVet',
+      orgId: 'orgA',
+      rol: 'admin',
+      v: 2,
+      role: 'admin_veterinaria',
+      accountType: 'veterinaria',
+      accountId: 'vetclin_1',
+      veterinariaId: 'vetclin_1',
+      entidadId: 'ent_1',
+      membershipId: 'm_adminVet',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+    };
+    fs.store.set('suscripciones/sub-ent', {
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+      entidadId: 'ent_1',
+      estado: 'trial_activa',
+    });
+
+    await expect(svc.cambiarEstado('sub-ent', 'activa', adminVet)).rejects.toThrow(
+      /plan owner/i,
+    );
+  });
 });
 
 describe('clasificarCartera', () => {

@@ -25,10 +25,12 @@ describe('MeController', () => {
     const perfil = opts.perfil ?? perfilBase;
     return {
       obtenerMiembro: jest.fn().mockResolvedValue(opts.miembro ?? null),
+      obtenerMembershipV2: jest.fn().mockResolvedValue(null),
       asegurarPerfilVeterinario: jest.fn().mockResolvedValue(perfil),
       obtenerPerfilVeterinario: jest.fn().mockResolvedValue(perfil),
       actualizarPerfilVeterinario: jest.fn().mockResolvedValue({ ...perfil, telefono: '999' }),
       obtenerNombreOrganizacion: jest.fn().mockResolvedValue(opts.orgNombre ?? 'Clínica Test'),
+      obtenerNombreVeterinaria: jest.fn().mockResolvedValue('Sede Norte'),
     } as unknown as TenantService;
   };
 
@@ -63,14 +65,54 @@ describe('MeController', () => {
     expect(tenant.obtenerMiembro).toHaveBeenCalledWith('u2');
   });
 
+  it('devuelve role V2 admin_veterinaria con prioridad sobre rol legacy admin', async () => {
+    const tenant = tenantWith({ miembro: null });
+    const ctrl = new MeController(tenant, accesoOk());
+    const user: AuthUser = {
+      uid: 'adminVet',
+      email: 'admin.veterinaria@x.com',
+      orgId: 'orgA',
+      rol: 'admin',
+      v: 2,
+      role: 'admin_veterinaria',
+      accountType: 'veterinaria',
+      accountId: 'vetclin_1',
+      veterinariaId: 'vetclin_1',
+      entidadId: 'ent_1',
+      membershipId: 'm_admin_vet',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+    };
+
+    const res = await ctrl.me(user);
+
+    expect(res).toMatchObject({
+      uid: 'adminVet',
+      rol: 'admin',
+      role: 'admin_veterinaria',
+      accountType: 'veterinaria',
+      accountId: 'vetclin_1',
+      veterinariaId: 'vetclin_1',
+      entidadId: 'ent_1',
+      membershipId: 'm_admin_vet',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+      organizacionNombre: 'Clínica Test',
+      veterinariaNombre: 'Sede Norte',
+    });
+    expect(tenant.obtenerMiembro).not.toHaveBeenCalled();
+  });
+
   it('PATCH actualiza solo campos permitidos del perfil propio', async () => {
     const perfilActualizado = { ...perfilBase, telefono: '999', veterinaria: 'Nueva' };
     const tenant = {
       obtenerMiembro: jest.fn().mockResolvedValue(null),
+      obtenerMembershipV2: jest.fn().mockResolvedValue(null),
       asegurarPerfilVeterinario: jest.fn().mockResolvedValue(perfilBase),
       obtenerPerfilVeterinario: jest.fn().mockResolvedValue(perfilActualizado),
       actualizarPerfilVeterinario: jest.fn().mockResolvedValue(perfilActualizado),
       obtenerNombreOrganizacion: jest.fn().mockResolvedValue(null),
+      obtenerNombreVeterinaria: jest.fn().mockResolvedValue(null),
     } as unknown as TenantService;
     const acceso = accesoOk();
     const ctrl = new MeController(tenant, acceso);

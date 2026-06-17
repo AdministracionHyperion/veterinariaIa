@@ -14,6 +14,7 @@ import {
   puedeAprobar,
   puedeEliminar,
   puedeGestionarSuscripcion,
+  puedeVerSuscripcion,
   puedeVerModulo,
   rolLabel,
 } from './rbac';
@@ -147,19 +148,59 @@ describe('rbac (matriz de modulos por rol)', () => {
     expect(puedeGestionarSuscripcion(vetIndependienteLegacy)).toBe(true);
     expect(puedeGestionarSuscripcion(vetIndependienteV2)).toBe(true);
     expect(puedeGestionarSuscripcion({ rol: 'admin_entidad' })).toBe(true);
-    expect(puedeGestionarSuscripcion({ rol: 'admin_veterinaria' })).toBe(true);
+    expect(
+      puedeGestionarSuscripcion({
+        rol: 'admin_veterinaria',
+        veterinariaId: 'vetclin_1',
+        planOwnerType: 'veterinaria',
+        planOwnerId: 'vetclin_1',
+      }),
+    ).toBe(true);
+    expect(
+      puedeGestionarSuscripcion({
+        role: 'admin_veterinaria',
+        rol: 'admin',
+        veterinariaId: 'vetclin_1',
+        entidadId: 'ent_1',
+        planOwnerType: 'entidad',
+        planOwnerId: 'ent_1',
+      }),
+    ).toBe(false);
+    expect(
+      puedeVerSuscripcion({
+        role: 'admin_veterinaria',
+        rol: 'admin',
+        veterinariaId: 'vetclin_1',
+        planOwnerType: 'entidad',
+        planOwnerId: 'ent_1',
+      }),
+    ).toBe(true);
     expect(puedeGestionarSuscripcion({ rol: 'superadmin' })).toBe(false);
     expect(puedeGestionarSuscripcion({ rol: 'asistente' })).toBe(false);
   });
 
-  it('nav y modulos ocultan suscripcion a vet vinculado y la conservan para vet independiente', () => {
+  it('nav y modulos respetan scope V2 y no degradan admin_veterinaria a entidad', () => {
     const vetVinculado = { rol: 'vet' as const, orgId: 'org_legacy' };
     const vetIndependiente = { rol: 'vet' as const, orgId: null };
+    const adminVetHeredado = {
+      role: 'admin_veterinaria' as const,
+      rol: 'admin' as const,
+      orgId: 'org_legacy',
+      veterinariaId: 'vetclin_1',
+      entidadId: 'ent_1',
+      planOwnerType: 'entidad' as const,
+      planOwnerId: 'ent_1',
+    };
 
     expect(navItemsForProfile(vetVinculado).map((i) => i.id)).not.toContain('suscripcion');
     expect(modulosInicioPorProfile(vetVinculado).map((i) => i.id)).not.toContain('suscripcion');
     expect(navItemsForProfile(vetIndependiente).map((i) => i.id)).toContain('suscripcion');
     expect(modulosInicioPorProfile(vetIndependiente).map((i) => i.id)).toContain('suscripcion');
+    expect(navItemsForProfile(adminVetHeredado).map((i) => i.id)).toEqual(
+      expect.arrayContaining(['dashboard', 'veterinarias', 'pacientes', 'agenda', 'suscripcion']),
+    );
+    expect(navItemsForProfile(adminVetHeredado).map((i) => i.id)).not.toContain('entidad');
+    expect(modulosInicioPorProfile(adminVetHeredado).map((i) => i.id)).not.toContain('entidad');
   });
 
   it('modulosInicioPorRol separa dashboards por rol', () => {

@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import BusinessOverview from './BusinessOverview';
-import type { Rol } from '../../lib/rbac';
+import type { RbacProfileLike, Rol } from '../../lib/rbac';
 
 const { mockMiSuscripcion, mockObtenerConsumo } = vi.hoisted(() => ({
   mockMiSuscripcion: vi.fn(),
@@ -18,12 +18,12 @@ vi.mock('../metricas/api', () => ({
   obtenerConsumo: mockObtenerConsumo,
 }));
 
-function renderOverview(rol: Rol | null) {
+function renderOverview(rol: Rol | null, profile?: RbacProfileLike | null) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
-        <BusinessOverview rol={rol} />
+        <BusinessOverview rol={rol} profile={profile} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -66,13 +66,34 @@ describe('BusinessOverview', () => {
   });
 
   it('separa consumo de veterinaria y no muestra CTA de plan al veterinario', async () => {
-    const adminView = renderOverview('admin_veterinaria');
+    const adminView = renderOverview('admin_veterinaria', {
+      role: 'admin_veterinaria',
+      rol: 'admin',
+      veterinariaId: 'vetclin_1',
+      planOwnerType: 'veterinaria',
+      planOwnerId: 'vetclin_1',
+    });
     expect(await screen.findByText('Consumo de veterinaria')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /gestionar suscripcion/i })).toBeInTheDocument();
     adminView.unmount();
 
-    renderOverview('veterinario');
+    renderOverview('veterinario', { rol: 'veterinario', orgId: 'orgA' });
     expect(await screen.findByText('Consumo personal/cuenta')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /gestionar suscripcion/i })).not.toBeInTheDocument();
+  });
+
+  it('admin_veterinaria con plan heredado ve estado sin CTA de gestion', async () => {
+    renderOverview('admin_veterinaria', {
+      role: 'admin_veterinaria',
+      rol: 'admin',
+      veterinariaId: 'vetclin_1',
+      entidadId: 'ent_1',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+    });
+
+    expect(await screen.findByText('Consumo de veterinaria')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /gestionar suscripcion/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Plan heredado de la entidad/i)).toBeInTheDocument();
   });
 });

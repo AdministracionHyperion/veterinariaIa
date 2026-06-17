@@ -11,6 +11,7 @@ const {
   mockEstadoCuentaPagos,
   mockPagosConfigMe,
   mockObtenerConsumo,
+  mockUseMe,
 } = vi.hoisted(() => ({
   mockMiSuscripcion: vi.fn(),
   mockListarPlanes: vi.fn(),
@@ -18,10 +19,11 @@ const {
   mockEstadoCuentaPagos: vi.fn(),
   mockPagosConfigMe: vi.fn(),
   mockObtenerConsumo: vi.fn(),
+  mockUseMe: vi.fn(),
 }));
 
 vi.mock('../features/tenant/hooks', () => ({
-  useMe: () => ({ data: { uid: 'u1', rol: 'admin_entidad' } }),
+  useMe: () => mockUseMe(),
 }));
 
 vi.mock('../features/saas/api', () => ({
@@ -50,6 +52,9 @@ function renderSuscripcion() {
 describe('Suscripcion', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseMe.mockReturnValue({
+      data: { uid: 'u1', rol: 'admin_entidad', role: 'admin_entidad' },
+    });
     mockMiSuscripcion.mockResolvedValue({
       suscripcion: {
         id: 'sub1',
@@ -148,6 +153,9 @@ describe('Suscripcion', () => {
   });
 
   it('asistente no ve CTA de configuracion Wompi', async () => {
+    mockUseMe.mockReturnValue({
+      data: { uid: 'u1', rol: 'asistente' },
+    });
     mockPagosConfigMe.mockResolvedValue({
       planOwnerId: 'orgA',
       planOwnerType: 'entidad',
@@ -161,6 +169,37 @@ describe('Suscripcion', () => {
     renderSuscripcion();
 
     expect((await screen.findAllByText(/Pagos en linea no configurados/i)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('region', { name: /configurar pagos wompi/i })).not.toBeInTheDocument();
+  });
+
+  it('admin_veterinaria con plan heredado ve suscripcion solo lectura sin checkout ni Wompi', async () => {
+    mockUseMe.mockReturnValue({
+      data: {
+        uid: 'adminVet',
+        rol: 'admin',
+        role: 'admin_veterinaria',
+        orgId: 'orgA',
+        veterinariaId: 'vetclin_1',
+        entidadId: 'ent_1',
+        planOwnerType: 'entidad',
+        planOwnerId: 'ent_1',
+      },
+    });
+    mockPagosConfigMe.mockResolvedValue({
+      planOwnerId: 'ent_1',
+      planOwnerType: 'entidad',
+      provider: 'wompi',
+      estado: 'configurado',
+      checkoutDisponible: true,
+      puedeConfigurar: false,
+      updatedAt: null,
+    });
+
+    renderSuscripcion();
+
+    expect(await screen.findByRole('region', { name: /suscripcion heredada/i })).toBeInTheDocument();
+    expect(screen.getByText(/solo lectura/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /iniciar pago con wompi/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: /configurar pagos wompi/i })).not.toBeInTheDocument();
   });
 });

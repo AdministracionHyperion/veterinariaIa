@@ -65,6 +65,7 @@ export type PlanOwnerTypeLike = 'vet' | 'veterinaria' | 'entidad';
 
 export interface RbacProfileLike {
   rol?: Rol | null;
+  role?: RolCanonico | null;
   orgId?: string | null;
   accountType?: AccountTypeLike | string | null;
   accountId?: string | null;
@@ -96,8 +97,13 @@ export function normalizarRol(rol: Rol | null | undefined): RolCanonico | null {
   }
 }
 
+function rolEfectivo(input: Rol | RbacProfileLike | null | undefined): Rol | RolCanonico | null {
+  if (typeof input === 'string') return input;
+  return input?.role ?? input?.rol ?? null;
+}
+
 export function esVeterinarioVinculado(profile: RbacProfileLike | null | undefined): boolean {
-  if (normalizarRol(profile?.rol ?? null) !== 'veterinario') return false;
+  if (normalizarRol(rolEfectivo(profile)) !== 'veterinario') return false;
   if (profile?.accountType === 'vet_individual' || profile?.planOwnerType === 'vet') return false;
   return (
     hasValue(profile?.orgId) ||
@@ -111,7 +117,7 @@ export function esVeterinarioVinculado(profile: RbacProfileLike | null | undefin
 }
 
 export function esVeterinarioIndependiente(profile: RbacProfileLike | null | undefined): boolean {
-  if (normalizarRol(profile?.rol ?? null) !== 'veterinario') return false;
+  if (normalizarRol(rolEfectivo(profile)) !== 'veterinario') return false;
   if (esVeterinarioVinculado(profile)) return false;
   if (profile?.accountType && profile.accountType !== 'vet_individual') return false;
   if (profile?.planOwnerType && profile.planOwnerType !== 'vet') return false;
@@ -121,8 +127,26 @@ export function esVeterinarioIndependiente(profile: RbacProfileLike | null | und
 export function puedeGestionarSuscripcion(input: Rol | RbacProfileLike | null | undefined): boolean {
   const profile: RbacProfileLike | null =
     typeof input === 'string' ? { rol: input } : input ?? null;
-  const canonico = normalizarRol(profile?.rol ?? null);
-  if (canonico === 'admin_entidad' || canonico === 'admin_veterinaria') return true;
+  const canonico = normalizarRol(rolEfectivo(profile));
+  if (canonico === 'admin_entidad') return true;
+  if (canonico === 'admin_veterinaria') {
+    return (
+      profile?.planOwnerType === 'veterinaria' &&
+      hasValue(profile.planOwnerId) &&
+      hasValue(profile.veterinariaId) &&
+      profile.planOwnerId === profile.veterinariaId
+    );
+  }
+  if (canonico === 'veterinario') return esVeterinarioIndependiente(profile);
+  return false;
+}
+
+export function puedeVerSuscripcion(input: Rol | RbacProfileLike | null | undefined): boolean {
+  const profile: RbacProfileLike | null =
+    typeof input === 'string' ? { rol: input } : input ?? null;
+  const canonico = normalizarRol(rolEfectivo(profile));
+  if (canonico === 'admin_entidad') return true;
+  if (canonico === 'admin_veterinaria') return hasValue(profile?.veterinariaId);
   if (canonico === 'veterinario') return esVeterinarioIndependiente(profile);
   return false;
 }
@@ -384,8 +408,11 @@ export function modulosInicioPorRol(rol: Rol | null | undefined): RoleModule[] {
 }
 
 export function modulosInicioPorProfile(profile: RbacProfileLike | null | undefined): RoleModule[] {
-  const modules = modulosInicioPorRol(profile?.rol ?? null);
-  if (!puedeGestionarSuscripcion(profile) || modules.some((m) => m.id === 'suscripcion')) {
+  const modules = modulosInicioPorRol(rolEfectivo(profile));
+  if (!puedeVerSuscripcion(profile)) {
+    return modules.filter((m) => m.id !== 'suscripcion');
+  }
+  if (modules.some((m) => m.id === 'suscripcion')) {
     return modules;
   }
   const suscripcion = suscripcionModule();
@@ -402,7 +429,7 @@ export function navItemsForRole(rol: Rol | null | undefined): RoleModule[] {
 }
 
 export function navItemsForProfile(profile: RbacProfileLike | null | undefined): RoleModule[] {
-  const canonico = normalizarRol(profile?.rol ?? null);
+  const canonico = normalizarRol(rolEfectivo(profile));
   if (!canonico) return [];
   const visible = modulosInicioPorProfile(profile).filter((m) => NAV_VISIBLE_IDS.includes(m.id));
   return [BASE_NAV_ITEM, ...visible];

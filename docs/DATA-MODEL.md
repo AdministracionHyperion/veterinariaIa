@@ -150,9 +150,9 @@ Regla de ownership: el paciente pertenece a `accountId`; `veterinarioId` no es p
 
 | Coleccion | Estado V2 | Campos clave |
 |---|---|---|
-| `entidades/{entidadId}` | Nueva | `nombre`, `estado`, `planOwnerType=entidad`, `planOwnerId`, `legacyOrgId` |
-| `veterinarias/{veterinariaId}` | Nueva | `entidadId?`, `accountType=veterinaria`, `accountId`, `planOwnerType`, `planOwnerId`, `legacyOrgId` |
-| `miembros/{membershipId}` | Reemplazo progresivo de `miembros/{uid}` | `uid`, `role`, `accountId`, `entidadId?`, `veterinariaId?`, `planOwnerId`, `vinculoTipo`, `estado` |
+| `entidades/{entidadId}` | Nueva | `nombre`, `estado`, `planOwnerType=entidad`, `planOwnerId`, `legacyOrgId`, `createdAt`, `updatedAt` |
+| `veterinarias/{veterinariaId}` | Nueva | `nombre`, `orgId`, `legacyOrgId`, `entidadId?`, `accountType=veterinaria`, `accountId`, `planOwnerType`, `planOwnerId`, `estado`, `createdAt`, `updatedAt` |
+| `miembros/{membershipId}` | Reemplazo progresivo de `miembros/{uid}` | `uid`, `role`, `rol`, `orgId`, `accountType`, `accountId`, `entidadId?`, `veterinariaId?`, `planOwnerType`, `planOwnerId`, `membershipId`, `vinculoTipo`, `estado` |
 | `pacientes`, `consultas`, `citas`, `vacunas`, `brigadas` | Extendidas | `accountId`, `accountType`, `entidadId?`, `veterinariaId?`, `planOwnerId`, `legacyOrgId/orgId` |
 | `suscripciones` | Extendida | `planOwnerType`, `planOwnerId`, `entidadId?`, `veterinariaId?`, `veterinarioId?` |
 | `consumos` | Extendida | documento canonico por `{planOwnerId}_{periodo}` y dimensiones `accountId`, `entidadId`, `veterinariaId`, `veterinarioId` |
@@ -178,6 +178,14 @@ Regla de ownership: el paciente pertenece a `accountId`; `veterinarioId` no es p
 `role`, `accountId` y `planOwnerId` son canonicos V2. `orgId` y `rol` se conservan solo por compatibilidad hasta completar la migracion.
 
 Roles humanos validos para `role` V2: `superadmin`, `admin_entidad`, `admin_veterinaria`, `veterinario`. `sistema` no es `role` de Auth; solo puede aparecer como actor interno en jobs/auditoria. `asistente` no es `role` V2 valido.
+
+### Resolucion `/v1/me` para Admin Veterinaria
+
+`/v1/me` debe devolver `role` V2 y el scope completo cuando exista en claims o en
+`miembros/{membershipId}`. Si un usuario trae `role=admin_veterinaria` y `rol=admin`, el `role`
+tiene prioridad y la UI/API lo tratan como administrador de veterinaria, no como administrador de
+entidad. La respuesta esperada incluye `orgId`, `rol`, `role`, `accountType`, `accountId`,
+`entidadId`, `veterinariaId`, `membershipId`, `planOwnerType` y `planOwnerId`.
 
 ### Backfill legacy
 

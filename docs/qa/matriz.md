@@ -113,6 +113,7 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R121 | Roles humanos canonicos coinciden con el PDF: `superadmin`, `admin_entidad`, `admin_veterinaria`, `veterinario`. | RBAC V2 | `access-v2.spec.ts` + `claims-v2.spec.ts` + `rbac.test.ts` | OK (unit) |
 | R122 | `sistema` solo opera como actor interno de jobs/auditoria y no como usuario Auth ni rol asignable. | RBAC V2 | `access-v2.spec.ts` + `claims-v2.spec.ts` + `plataforma.service.spec.ts` | OK (unit) |
 | R123 | `asistente` queda legacy/deprecated: no es RolV2, no puede invitarse/crearse y no recibe permisos V2 nuevos. | RBAC V2 | `access-v2.spec.ts` + `invitaciones.service.spec.ts` + `tenant.service.spec.ts` + `rbac.test.ts` + `Navbar.test.tsx` + `Dashboard.test.tsx` | OK (unit) |
+| R124 | `admin_veterinaria` tiene scope V2 real: `/v1/me` no degrada a Admin Entidad, invita veterinarios a su sede, no ve sedes hermanas y suscripcion heredada queda solo lectura. | RBAC V2 | `me.controller.spec.ts` + `tenant.service.spec.ts` + `invitaciones.service.spec.ts` + `suscripciones.service.spec.ts` + `Navbar.test.tsx` + `RoleRoute.test.tsx` + `AdminVeterinaria.test.tsx` + `Suscripcion.test.tsx` | OK (unit) |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

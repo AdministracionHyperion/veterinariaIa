@@ -69,6 +69,19 @@ interface InvitacionAceptada {
   vinculoTipo?: VinculoTipoV2;
 }
 
+export interface CrearInvitacionV2Input {
+  email: string;
+  role: RolInvitacionV2;
+  orgId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
+  accountId?: string;
+  accountType?: AccountTypeV2;
+  planOwnerType?: PlanOwnerTypeV2;
+  planOwnerId?: string;
+  vinculoTipo?: VinculoTipoV2;
+}
+
 // Invitaciones persistidas, one-time-use, expirables y revocables. El token es opaco
 // (id + firma HMAC); el estado vive en Firestore para evitar reutilizacion.
 @Injectable()
@@ -151,6 +164,56 @@ export class InvitacionesService {
       orgId,
       recurso: ref.id,
       meta: { email: emailNorm, rol },
+    });
+    return { token, expiraEn: new Date(exp).toISOString(), invitacionId: ref.id };
+  }
+
+  async crearV2(
+    input: CrearInvitacionV2Input,
+    invitador: AuthUser,
+  ): Promise<{ token: string; expiraEn: string; invitacionId: string }> {
+    const scope = this.scopeInvitacionV2(input, invitador);
+    const disponibles = await this.subs.asientosDisponibles({ ...invitador, orgId: scope.orgId } as AuthUser);
+    if (disponibles.libres <= 0) {
+      throw new BadRequestException('No hay asientos disponibles en el plan de la cuenta.');
+    }
+
+    const exp = Date.now() + this.ttlMs;
+    const emailNorm = this.normalizarEmail(input.email);
+    const ref = this.firebase.firestore.collection(COLLECTIONS.invitaciones).doc();
+    const doc: InvitacionDoc = {
+      orgId: scope.orgId,
+      email: emailNorm,
+      rol: scope.rol,
+      role: scope.role,
+      accountType: scope.accountType,
+      accountId: scope.accountId,
+      entidadId: scope.entidadId,
+      veterinariaId: scope.veterinariaId,
+      planOwnerType: scope.planOwnerType,
+      planOwnerId: scope.planOwnerId,
+      vinculoTipo: scope.vinculoTipo,
+      exp,
+      creadoPor: invitador.uid,
+    };
+    await ref.set({
+      ...doc,
+      creadoEn: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    const token = this.empaquetarToken({
+      id: ref.id,
+      orgId: doc.orgId,
+      email: emailNorm,
+      rol: doc.rol,
+      exp,
+    });
+    await this.auditoria.registrar({
+      accion: 'invitacion.crear',
+      actorUid: invitador.uid,
+      orgId: doc.orgId,
+      recurso: ref.id,
+      meta: { email: emailNorm, rol: doc.rol, role: doc.role, veterinariaId: doc.veterinariaId },
     });
     return { token, expiraEn: new Date(exp).toISOString(), invitacionId: ref.id };
   }
@@ -244,7 +307,22 @@ export class InvitacionesService {
       return trusted;
     });
 
-    const miembro = await this.tenant.asignarMiembro(invitacion.orgId, user.uid, invitacion.rol);
+    const miembro = invitacion.role
+      ? await this.tenant.asignarMiembroV2({
+          uid: user.uid,
+          email: user.email ?? null,
+          orgId: invitacion.orgId,
+          rol: invitacion.rol === 'admin' ? 'admin' : 'vet',
+          role: invitacion.role,
+          accountType: invitacion.accountType ?? 'veterinaria',
+          accountId: invitacion.accountId ?? invitacion.veterinariaId ?? invitacion.orgId,
+          entidadId: invitacion.entidadId,
+          veterinariaId: invitacion.veterinariaId,
+          planOwnerType: invitacion.planOwnerType ?? 'entidad',
+          planOwnerId: invitacion.planOwnerId ?? invitacion.entidadId ?? invitacion.orgId,
+          vinculoTipo: invitacion.vinculoTipo,
+        })
+      : await this.tenant.asignarMiembro(invitacion.orgId, user.uid, invitacion.rol);
     await this.auditoria.registrar({
       accion: 'invitacion.aceptar',
       actorUid: user.uid,
@@ -281,5 +359,55 @@ export class InvitacionesService {
       return role;
     }
     throw new ForbiddenException('Invitacion con rol V2 no permitido.');
+  }
+
+  private scopeInvitacionV2(
+    input: CrearInvitacionV2Input,
+    invitador: AuthUser,
+  ): InvitacionAceptada {
+    if (!input.role || input.role === 'admin_entidad') {
+      throw new BadRequestException('Este flujo solo vincula usuarios al scope de una veterinaria.');
+    }
+
+    if (invitador.role === 'admin_veterinaria') {
+      if (!invitador.veterinariaId || !invitador.accountId) {
+        throw new ForbiddenException('El admin veterinaria no tiene scope de veterinaria.');
+      }
+      if (input.role !== 'veterinario') {
+        throw new ForbiddenException('Admin Veterinaria solo puede invitar veterinarios.');
+      }
+      return {
+        orgId: invitador.orgId ?? input.orgId ?? invitador.veterinariaId,
+        rol: 'vet',
+        role: 'veterinario',
+        accountType: 'veterinaria',
+        accountId: invitador.accountId,
+        entidadId: invitador.entidadId,
+        veterinariaId: invitador.veterinariaId,
+        planOwnerType: invitador.planOwnerType ?? 'veterinaria',
+        planOwnerId: invitador.planOwnerId ?? invitador.veterinariaId,
+        vinculoTipo: input.vinculoTipo ?? 'staff',
+      };
+    }
+
+    if (invitador.role === 'admin_entidad' || invitador.rol === 'superadmin') {
+      if (!input.veterinariaId || !input.accountId) {
+        throw new BadRequestException('veterinariaId/accountId requeridos para invitacion V2.');
+      }
+      return {
+        orgId: input.orgId ?? invitador.orgId ?? input.entidadId ?? input.veterinariaId,
+        rol: input.role === 'admin_veterinaria' ? 'admin' : 'vet',
+        role: input.role,
+        accountType: input.accountType ?? 'veterinaria',
+        accountId: input.accountId,
+        entidadId: input.entidadId,
+        veterinariaId: input.veterinariaId,
+        planOwnerType: input.planOwnerType ?? 'veterinaria',
+        planOwnerId: input.planOwnerId ?? input.veterinariaId,
+        vinculoTipo: input.vinculoTipo ?? (input.role === 'admin_veterinaria' ? 'owner' : 'staff'),
+      };
+    }
+
+    throw new ForbiddenException('No tienes permiso para crear invitaciones V2.');
   }
 }

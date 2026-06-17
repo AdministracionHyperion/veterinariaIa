@@ -149,6 +149,29 @@ describe('Navbar (roles y entidad)', () => {
     expect(screen.queryByRole('link', { name: /vista entidad/i })).not.toBeInTheDocument();
   });
 
+  it('usa role V2 admin_veterinaria sobre rol legacy admin', () => {
+    mockUseMe.mockReturnValue({
+      data: {
+        ...meAdmin,
+        rol: 'admin',
+        role: 'admin_veterinaria',
+        veterinariaId: 'vetclin_1',
+        entidadId: 'ent_1',
+        planOwnerType: 'entidad',
+        planOwnerId: 'ent_1',
+      },
+      isLoading: false,
+      isFetching: false,
+    });
+    renderNavbar();
+    expect(screen.getByText('Admin Veterinaria')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /veterinarias/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /pacientes/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /suscripcion/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /vista entidad/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /soporte plataforma/i })).not.toBeInTheDocument();
+  });
+
   it('superadmin ve soporte/plataforma', () => {
     mockUseMe.mockReturnValue({
       data: { ...meAdmin, rol: 'superadmin' },

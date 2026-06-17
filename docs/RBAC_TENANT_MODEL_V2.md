@@ -13,7 +13,7 @@ El PDF define que el paciente pertenece a la **cuenta**, no al veterinario indiv
 |---|---|---|---|
 | `superadmin` | `superadmin` | Equipo interno Vethos: cuentas, planes, cobros, metricas globales, auditoria, configuracion. | Parcial |
 | `admin_entidad` | hoy se usa `admin` | Administra una entidad/gobierno/cadena/ONG con veterinarias y vets freelance. | Parcial/fusionado |
-| `admin_veterinaria` | no existe | Administra una clinica/hospital y sus veterinarios. | Falta |
+| `admin_veterinaria` | `admin` legacy + `role=admin_veterinaria` | Administra una clinica/hospital y sus veterinarios. | Soporte local aditivo; pendiente backfill prod |
 | `veterinario` | `vet` | Usuario clinico que atiende pacientes, consultas, agenda, vacunas y PDF. | Parcial |
 
 Fuera de los roles humanos canonicos:
@@ -21,7 +21,7 @@ Fuera de los roles humanos canonicos:
 - `sistema` es actor interno para jobs automaticos, consumo, suscripcion, recordatorios, pagos y auditoria. No debe existir como usuario Auth ni como `role` asignable.
 - `asistente` existe solo como `rol` legacy/deprecated si hay datos antiguos. No se debe mapear a `veterinario`, no puede invitarse/crearse de nuevo y no recibe permisos V2 nuevos.
 
-Decision necesaria: si se mantienen claims cortos (`admin`, `vet`) debe agregarse un atributo de scope (`accountType`, `tenantLevel`, `parentId`) para distinguir Admin Entidad de Admin Veterinaria. La alternativa mas clara es migrar claims a roles explicitos V2.
+Decision aplicada: los claims V2 usan roles explicitos (`admin_entidad`, `admin_veterinaria`, `veterinario`, `superadmin`) y conservan `rol` legacy solo como compatibilidad. Cuando `role=admin_veterinaria` convive con `rol=admin`, el sistema debe resolverlo como Admin Veterinaria, nunca como Admin Entidad.
 
 ## Modelo de cuentas
 
@@ -43,6 +43,32 @@ Modelo actual: `organizaciones/{orgId}` + `miembros/{uid}` + docs de negocio con
 5. El Super Admin cruza tenants solo en endpoints declarados con `@Roles('superadmin')` y auditoria.
 6. El Admin Entidad no debe editar datos personales de veterinarios, solo activar/desactivar/vincular y ver metricas permitidas.
 7. El Admin Veterinaria no debe ver sedes hermanas ni entidades no vinculadas.
+
+## Scope Admin Veterinaria V2
+
+Un `admin_veterinaria` valido requiere estos campos:
+
+| Campo | Regla |
+|---|---|
+| `role` | Siempre `admin_veterinaria`; no se deriva desde `rol=admin`. |
+| `rol` legacy | `admin`, solo para compatibilidad con endpoints que aun aceptan roles cortos. |
+| `accountType` | `veterinaria`. |
+| `accountId` | Igual a `veterinariaId`. |
+| `veterinariaId` | Sede/clinica administrada. Es obligatorio. |
+| `entidadId` | Opcional si la veterinaria pertenece a una entidad. |
+| `planOwnerType` | `veterinaria` si la clinica paga; `entidad` si hereda plan. |
+| `planOwnerId` | `veterinariaId` cuando paga la clinica; `entidadId` cuando hereda plan. |
+| `membershipId` | Documento `miembros/{membershipId}` que vincula usuario, rol y scope. |
+| `orgId` | Legacy de compatibilidad para datos aun no backfilleados. |
+
+Permisos especificos:
+
+- Puede ver y operar pacientes, citas, consultas, vacunas, metricas y equipo de su `veterinariaId`.
+- Puede invitar veterinarios a su propia veterinaria; el cliente no decide rol ni scope efectivo.
+- No puede listar miembros de toda la entidad ni bloquear miembros globales desde endpoints legacy.
+- No puede entrar a plataforma/soporte ni actuar como `superadmin`.
+- Puede gestionar suscripcion y Wompi solo si `planOwnerType=veterinaria` y `planOwnerId=veterinariaId`.
+- Si `planOwnerType=entidad`, ve la suscripcion como estado heredado de solo lectura.
 
 ## Permisos por rol
 

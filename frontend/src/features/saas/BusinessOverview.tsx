@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowRight, CreditCard, Gauge } from 'lucide-react';
 import { miSuscripcion } from './api';
 import { obtenerConsumo } from '../metricas/api';
 import { Badge, Card, Skeleton } from '../../components/ui/Primitives';
-import type { Rol } from '../../lib/rbac';
+import { puedeGestionarSuscripcion, type RbacProfileLike, type Rol } from '../../lib/rbac';
 import {
   consumoPorcentaje,
   consumoScopeLabel,
@@ -15,6 +15,7 @@ import {
 
 interface BusinessOverviewProps {
   rol?: Rol | null;
+  profile?: RbacProfileLike | null;
   compact?: boolean;
 }
 
@@ -25,7 +26,7 @@ const dato = (label: string, value: React.ReactNode) => (
   </div>
 );
 
-const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, compact = false }) => {
+const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, profile, compact = false }) => {
   const suscripcion = useQuery({
     queryKey: ['suscripcion-me'],
     queryFn: miSuscripcion,
@@ -45,7 +46,7 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, compact = fals
   const vigenteHasta = formatBusinessDate(sub?.vigenteHasta);
   const trialHasta = formatBusinessDate(sub?.trialHasta);
   const limite = consumo.data?.limite ?? sub?.limiteHistoriasMes ?? null;
-  const puedeGestionarPlan = rol === 'admin_entidad' || rol === 'admin_veterinaria' || rol === 'admin';
+  const puedeGestionarPlan = puedeGestionarSuscripcion(profile ?? rol);
 
   return (
     <Card className={compact ? 'p-5' : undefined}>
@@ -143,7 +144,11 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, compact = fals
         </div>
 
         <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-slate-500">{estado.detalle}</p>
+          <p className="text-sm text-slate-500">
+            {rol === 'admin_veterinaria' && !puedeGestionarPlan
+              ? 'Plan heredado de la entidad. Puedes consultar el estado, pero la gestion de pagos pertenece al admin de entidad.'
+              : estado.detalle}
+          </p>
           {puedeGestionarPlan && (
             <Link
               to="/suscripcion"

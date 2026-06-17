@@ -8,7 +8,12 @@ export interface PlanOwnerScope {
 }
 
 /** Resuelve planOwner desde suscripcion (referencia de checkout/webhook). */
-export function planOwnerFromSubscription(sub: Pick<SuscripcionDoc, 'orgId' | 'veterinarioId'>): PlanOwnerScope {
+export function planOwnerFromSubscription(
+  sub: Pick<SuscripcionDoc, 'orgId' | 'veterinarioId' | 'planOwnerType' | 'planOwnerId'>,
+): PlanOwnerScope {
+  if (sub.planOwnerId && sub.planOwnerType) {
+    return { planOwnerType: sub.planOwnerType, planOwnerId: sub.planOwnerId };
+  }
   if (sub.orgId) {
     return { planOwnerType: 'entidad', planOwnerId: sub.orgId };
   }

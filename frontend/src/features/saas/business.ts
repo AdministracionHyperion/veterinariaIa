@@ -88,7 +88,7 @@ export function consumoScopeLabel(rol: Rol | null | undefined): string {
 export function puedeVerResumenNegocio(input: Rol | RbacProfileLike | null | undefined): boolean {
   const profile: RbacProfileLike | null =
     typeof input === 'string' ? { rol: input } : input ?? null;
-  const rol = normalizarRol(profile?.rol ?? null);
+  const rol = normalizarRol(profile?.role ?? profile?.rol ?? null);
   if (rol === 'admin_entidad' || rol === 'admin_veterinaria') return true;
   if (rol !== 'veterinario') return false;
   if (esVeterinarioVinculado(profile)) return false;

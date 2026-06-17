@@ -16,6 +16,7 @@ import { checkoutHabilitado } from '../features/saas/business';
 import { useMe } from '../features/tenant/hooks';
 import { Card, Button, Skeleton } from '../components/ui/Primitives';
 import { getErrorMessage } from '../lib/errors';
+import { puedeGestionarSuscripcion } from '../lib/rbac';
 
 const Suscripcion: React.FC = () => {
   const { data: me } = useMe();
@@ -32,6 +33,7 @@ const Suscripcion: React.FC = () => {
   const activos = (planes.data ?? []).filter((p) => p.activo);
   const planSel = activos.find((p) => p.id === planId);
   const checkoutOk = checkoutHabilitado(pagosConfig.data);
+  const puedeGestionarPlan = puedeGestionarSuscripcion(me ?? null);
 
   const pagar = async () => {
     if (!checkoutOk) {
@@ -64,7 +66,7 @@ const Suscripcion: React.FC = () => {
         </p>
       </div>
 
-      <BusinessOverview rol={me?.rol} />
+      <BusinessOverview rol={me?.role ?? me?.rol} profile={me ?? null} />
       <BillingSummary
         estadoSuscripcion={sub.data?.suscripcion?.estado}
         cartera={cuentaPagos.data?.cartera ?? null}
@@ -73,8 +75,9 @@ const Suscripcion: React.FC = () => {
         isLoading={cuentaPagos.isLoading || pagosConfig.isLoading}
       />
 
-      {pagosConfig.data && <WompiConfigPanel config={pagosConfig.data} />}
+      {puedeGestionarPlan && pagosConfig.data && <WompiConfigPanel config={pagosConfig.data} />}
 
+      {puedeGestionarPlan ? (
       <Card>
         <section aria-label="Pagar o cambiar plan" className="space-y-4">
           <div>
@@ -168,6 +171,17 @@ const Suscripcion: React.FC = () => {
           )}
         </section>
       </Card>
+      ) : (
+        <Card>
+          <section aria-label="Suscripcion heredada" className="space-y-2">
+            <h2 className="text-base font-black text-slate-900">Suscripcion solo lectura</h2>
+            <p className="text-sm leading-6 text-slate-500">
+              Esta veterinaria opera con un plan heredado. Puedes consultar consumo y estado de cuenta,
+              pero no cambiar plan, pagar ni configurar Wompi desde este perfil.
+            </p>
+          </section>
+        </Card>
+      )}
     </div>
   );
 };

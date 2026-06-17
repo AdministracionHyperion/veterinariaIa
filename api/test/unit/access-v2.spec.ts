@@ -116,6 +116,41 @@ describe('access-v2 (RBAC/tenant jerarquico Fase 0)', () => {
     ).toBe(false);
   });
 
+  it('admin_veterinaria opera plan solo cuando la veterinaria es planOwner', () => {
+    const adminVetPlanPropio: AuthUserV2 = {
+      ...adminVeterinariaA,
+      planOwnerType: 'veterinaria',
+      planOwnerId: 'vet-a',
+    };
+
+    expect(
+      canOperatePlanV2(adminVetPlanPropio, {
+        planOwnerType: 'veterinaria',
+        planOwnerId: 'vet-a',
+        veterinariaId: 'vet-a',
+      }),
+    ).toBe(true);
+    expect(
+      canOperatePlanV2(adminVetPlanPropio, {
+        planOwnerType: 'veterinaria',
+        planOwnerId: 'vet-b',
+        veterinariaId: 'vet-b',
+      }),
+    ).toBe(false);
+  });
+
+  it('admin_veterinaria ve su veterinaria pero no sede hermana', () => {
+    expect(canAccessResourceV2(adminVeterinariaA, recursoVeterinariaA)).toBe(true);
+    expect(
+      canAccessResourceV2(adminVeterinariaA, {
+        accountType: 'veterinaria',
+        accountId: 'vet-hermana',
+        entidadId: 'ent-a',
+        veterinariaId: 'vet-hermana',
+      }),
+    ).toBe(false);
+  });
+
   it('veterinario freelance de entidad no ve pacientes de veterinaria sin asignacion explicita', () => {
     expect(canAccessResourceV2(freelanceEntidadA, recursoVeterinariaA)).toBe(false);
   });

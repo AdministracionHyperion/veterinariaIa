@@ -1,5 +1,7 @@
 // Nombres de colecciones en un solo lugar para no andar con strings sueltos.
 export const COLLECTIONS = {
+  entidades: 'entidades',
+  veterinarias: 'veterinarias',
   organizaciones: 'organizaciones',
   miembros: 'miembros',
   veterinarios: 'veterinarios',

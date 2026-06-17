@@ -109,7 +109,7 @@ const Dashboard: React.FC = () => {
   const totalPacientes = pacientes.length;
   const totalConsultas = todasConsultas.length;
   const consultasProcesadas = todasConsultas.filter(c => c.estado === 'aprobada' || c.soap).length;
-  const rol = me?.rol ?? null;
+  const rol = me?.role ?? me?.rol ?? null;
   const modulosRol = modulosInicioPorProfile(me ?? null);
   const puedeCrearPaciente = modulosRol.some((modulo) => modulo.id === 'nuevo-paciente');
   const puedeNuevaConsulta = modulosRol.some((modulo) => modulo.id === 'nueva-consulta');

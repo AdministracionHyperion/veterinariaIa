@@ -124,4 +124,16 @@ describe('RolesGuard (jerarquico)', () => {
       guardFor(['admin', 'vet']).canActivate(makeContext({ user: { uid: 'v', rol: 'vet' } })),
     ).toBe(true);
   });
+
+  it('role V2 admin_veterinaria pasa rutas admin sin degradarse a admin_entidad', () => {
+    const ctx = makeContext({ user: { uid: 'adminVet', role: 'admin_veterinaria' } });
+    expect(guardFor(['admin']).canActivate(ctx)).toBe(true);
+    expect(() => guardFor(['superadmin']).canActivate(ctx)).toThrow(ForbiddenException);
+  });
+
+  it('role V2 veterinario pasa rutas vet pero no admin', () => {
+    const ctx = makeContext({ user: { uid: 'vet', role: 'veterinario' } });
+    expect(guardFor(['vet']).canActivate(ctx)).toBe(true);
+    expect(() => guardFor(['admin']).canActivate(ctx)).toThrow(ForbiddenException);
+  });
 });

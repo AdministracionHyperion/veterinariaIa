@@ -1,6 +1,11 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { InvitacionesService } from './invitaciones.service';
-import { CrearInvitacionDto, AceptarInvitacionDto, RevocarInvitacionDto } from './dto/invitacion.dto';
+import {
+  CrearInvitacionDto,
+  CrearInvitacionV2Dto,
+  AceptarInvitacionDto,
+  RevocarInvitacionDto,
+} from './dto/invitacion.dto';
 import { Roles } from '../../common/auth/roles.decorator';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthUser } from '../../common/auth/auth-user.interface';
@@ -15,6 +20,13 @@ export class InvitacionesController {
   @HttpCode(200)
   crear(@Body() dto: CrearInvitacionDto, @CurrentUser() user: AuthUser) {
     return this.invitaciones.crear(dto.orgId, dto.email, dto.rol, user);
+  }
+
+  @Roles('admin')
+  @Post('v2')
+  @HttpCode(200)
+  crearV2(@Body() dto: CrearInvitacionV2Dto, @CurrentUser() user: AuthUser) {
+    return this.invitaciones.crearV2(dto, user);
   }
 
   // Acepta una invitacion: requiere estar autenticado (el uid del aceptante se toma del token).

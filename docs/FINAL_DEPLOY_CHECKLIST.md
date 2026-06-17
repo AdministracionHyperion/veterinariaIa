@@ -10,6 +10,8 @@ Frontend produccion: Firebase Hosting desplegado y verificado. El bundle vivo co
 
 Roles humanos canonicos V2: `superadmin`, `admin_entidad`, `admin_veterinaria`, `veterinario`. `asistente` queda legacy/deprecated y `sistema` queda como actor interno server-side, no usuario Auth ni rol asignable.
 
+Gate Admin Veterinaria: no crear `admin.veterinaria@vethosia.com` en Auth ni asignar claims reales hasta que exista `veterinarias/{veterinariaId}` productivo, membership V2 completo, smokes de `/v1/me` y aislamiento por veterinaria. El soporte local es aditivo, pero produccion sigue principalmente en `orgId` legacy.
+
 ## 0. Preflight
 
 Ejecutar desde la raiz del repo:
@@ -28,6 +30,7 @@ Condiciones:
 - `HEAD` igual a `c06d908818f31db8ad85e310ceab494a68a94484`, o a un commit posterior aprobado explicitamente para docs/postdeploy.
 - `git stash list` conserva `wip ops scripts not part of delivery`; no aplicar ni borrar.
 - El comando de basura no debe listar `.env`, `node_modules/`, `dist/`, `build/`, logs locales ni `api/scripts/ops/`.
+- Confirmar que no se crearon usuarios/claims nuevos para `admin.veterinaria@vethosia.com` antes del backfill de scope V2.
 
 Validar proyecto:
 

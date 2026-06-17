@@ -7,6 +7,7 @@ import { SuscripcionDoc, LIMITE_TRIAL_DEFECTO } from './plan.types';
 import { EstadoSuscripcion, puedeTransicionarSuscripcion } from './suscripcion.state';
 import { AuditoriaService } from '../plataforma/auditoria.service';
 import { esSuperadmin } from '../../common/auth/access';
+import { canOperatePlanV2, isAuthUserV2 } from '../../common/auth/access-v2';
 
 @Injectable()
 export class SuscripcionesService {
@@ -19,8 +20,11 @@ export class SuscripcionesService {
     return this.firebase.firestore.collection(COLLECTIONS.suscripciones);
   }
 
-  // Scope de la suscripcion: entidad (orgId) o vet independiente.
+  // Scope de la suscripcion: planOwner V2 si existe; si no, entidad (orgId) o vet independiente.
   private scopeQuery(user: AuthUser): admin.firestore.Query {
+    if (user.planOwnerId && user.planOwnerType) {
+      return this.col.where('planOwnerId', '==', user.planOwnerId);
+    }
     return user.orgId
       ? this.col.where('orgId', '==', user.orgId)
       : this.col.where('veterinarioId', '==', user.uid);
@@ -29,6 +33,21 @@ export class SuscripcionesService {
   /** Valida que el actor pueda operar sobre la suscripcion (servicio, no solo controller). */
   assertAccesoSuscripcion(actor: AuthUser, sub: SuscripcionDoc): void {
     if (esSuperadmin(actor)) return;
+    if (isAuthUserV2(actor)) {
+      const planOwnerType = sub.planOwnerType ?? (sub.orgId ? 'entidad' : 'vet');
+      const planOwnerId = sub.planOwnerId ?? sub.orgId ?? (sub.veterinarioId ? `vet_${sub.veterinarioId}` : undefined);
+      if (
+        !canOperatePlanV2(actor, {
+          planOwnerType,
+          planOwnerId,
+          entidadId: sub.entidadId,
+          veterinariaId: sub.veterinariaId,
+        })
+      ) {
+        throw new ForbiddenException('No puedes modificar la suscripcion de este plan owner.');
+      }
+      return;
+    }
     if (sub.orgId) {
       if (actor.orgId !== sub.orgId) {
         throw new ForbiddenException('No puedes modificar la suscripcion de otra organizacion.');
@@ -111,13 +130,17 @@ export class SuscripcionesService {
   // Para vet independiente no aplica herencia de asientos (asientosMax efectivo = 1).
   async asientosDisponibles(user: AuthUser): Promise<{ usados: number; max: number; libres: number }> {
     const sub = await this.obtenerDeUsuario(user);
-    const max = user.orgId ? (sub?.asientosMax ?? 1) : 1;
+    const esPlanCompartido = Boolean(user.orgId || (user.planOwnerType && user.planOwnerType !== 'vet'));
+    const max = esPlanCompartido ? (sub?.asientosMax ?? 1) : 1;
     let usados = 0;
-    if (user.orgId) {
+    if (user.planOwnerId && user.planOwnerType) {
       const snap = await this.firebase.firestore
         .collection(COLLECTIONS.miembros)
-        .where('orgId', '==', user.orgId)
+        .where('planOwnerId', '==', user.planOwnerId)
         .get();
+      usados = snap.size;
+    } else if (user.orgId) {
+      const snap = await this.firebase.firestore.collection(COLLECTIONS.miembros).where('orgId', '==', user.orgId).get();
       usados = snap.size;
     } else {
       usados = 1;
@@ -126,7 +149,7 @@ export class SuscripcionesService {
   }
 
   async puedeAgregarMiembro(user: AuthUser): Promise<boolean> {
-    if (!user.orgId) return false; // sin herencia de asientos para independiente
+    if (!user.orgId && user.planOwnerType !== 'veterinaria' && user.planOwnerType !== 'entidad') return false;
     return (await this.asientosDisponibles(user)).libres > 0;
   }
 }

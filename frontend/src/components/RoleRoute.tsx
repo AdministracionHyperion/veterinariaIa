@@ -18,7 +18,7 @@ const RoleRoute: React.FC<{ min: Rol }> = ({ min }) => {
   if (isLoading) {
     return <div style={{ padding: 24, color: 'var(--muted)' }}>Cargando permisos...</div>;
   }
-  const rol = normalizarRol(data?.rol ?? null);
+  const rol = normalizarRol(data?.role ?? data?.rol ?? null);
   const minimo = normalizarRol(min);
   if (rol === 'superadmin' && minimo !== 'superadmin') {
     return <Navigate to="/" replace />;

@@ -13,6 +13,19 @@ function build(libres = 3) {
   const { fb, fs } = fakeFirebase();
   const tenant = {
     asignarMiembro: jest.fn(async () => ({ orgId: 'orgA', rol: 'vet' as const })),
+    asignarMiembroV2: jest.fn(async (input: Record<string, unknown>) => ({
+      orgId: input.orgId ?? 'orgA',
+      rol: input.rol ?? 'vet',
+      role: input.role,
+      accountType: input.accountType,
+      accountId: input.accountId,
+      entidadId: input.entidadId,
+      veterinariaId: input.veterinariaId,
+      membershipId: input.membershipId ?? `m_${input.uid}`,
+      planOwnerType: input.planOwnerType,
+      planOwnerId: input.planOwnerId,
+      vinculoTipo: input.vinculoTipo,
+    })),
   } as unknown as TenantService;
   const subs = {
     asientosDisponibles: jest.fn(async () => ({ usados: 1, max: 1 + libres, libres })),
@@ -110,7 +123,14 @@ describe('InvitacionesService', () => {
 
     expect(res.rol).toBe('vet');
     expect(res.role).toBe('veterinario');
-    expect(tenant.asignarMiembro).toHaveBeenCalledWith('orgA', 'nuevoVet', 'vet');
+    expect(tenant.asignarMiembroV2).toHaveBeenCalledWith(
+      expect.objectContaining({
+        uid: 'nuevoVet',
+        rol: 'vet',
+        role: 'veterinario',
+        accountId: 'account-server',
+      }),
+    );
   });
 
   it('R123: rechaza invitacion persistida con role=asistente', async () => {
@@ -202,5 +222,65 @@ describe('InvitacionesService', () => {
     await expect(
       svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' }),
     ).rejects.toThrow(/revocad/i);
+  });
+
+  it('admin_veterinaria puede invitar veterinario solo a su veterinaria', async () => {
+    const { svc, fs } = build(2);
+    const adminVet: AuthUser = {
+      uid: 'adminVet',
+      email: 'admin.veterinaria@x.com',
+      orgId: 'orgA',
+      rol: 'admin',
+      v: 2,
+      role: 'admin_veterinaria',
+      accountType: 'veterinaria',
+      accountId: 'vetclin_1',
+      veterinariaId: 'vetclin_1',
+      entidadId: 'ent_1',
+      membershipId: 'm_adminVet',
+      planOwnerType: 'veterinaria',
+      planOwnerId: 'vetclin_1',
+    };
+
+    const { invitacionId } = await svc.crearV2(
+      {
+        email: 'vet.nuevo@x.com',
+        role: 'veterinario',
+        veterinariaId: 'vetclin_evil',
+        accountId: 'vetclin_evil',
+      },
+      adminVet,
+    );
+
+    expect(fs.store.get(`invitaciones/${invitacionId}`)).toMatchObject({
+      orgId: 'orgA',
+      rol: 'vet',
+      role: 'veterinario',
+      accountType: 'veterinaria',
+      accountId: 'vetclin_1',
+      veterinariaId: 'vetclin_1',
+      planOwnerType: 'veterinaria',
+      planOwnerId: 'vetclin_1',
+    });
+  });
+
+  it('admin_veterinaria no puede invitar admin_veterinaria ni usuarios de otra sede', async () => {
+    const { svc } = build(2);
+    const adminVet: AuthUser = {
+      uid: 'adminVet',
+      orgId: 'orgA',
+      rol: 'admin',
+      v: 2,
+      role: 'admin_veterinaria',
+      accountType: 'veterinaria',
+      accountId: 'vetclin_1',
+      veterinariaId: 'vetclin_1',
+      planOwnerType: 'veterinaria',
+      planOwnerId: 'vetclin_1',
+    };
+
+    await expect(
+      svc.crearV2({ email: 'otra@x.com', role: 'admin_veterinaria' }, adminVet),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

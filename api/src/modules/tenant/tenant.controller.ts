@@ -28,6 +28,9 @@ export class TenantController {
     @Body() dto: AsignarMiembroDto,
     @CurrentUser() user: AuthUser,
   ): Promise<{ orgId: string; rol: string }> {
+    if (user.role === 'admin_veterinaria') {
+      throw new ForbiddenException('Admin Veterinaria debe usar invitaciones V2 con scope de veterinaria.');
+    }
     // doble check: un admin solo gestiona miembros de su propia org.
     if (user.orgId !== orgId) {
       throw new ForbiddenException('Solo puedes gestionar miembros de tu propia organizacion.');
@@ -39,6 +42,9 @@ export class TenantController {
   @Roles('admin')
   @Get(':orgId/miembros')
   async miembros(@Param('orgId') orgId: string, @CurrentUser() user: AuthUser) {
+    if (user.role === 'admin_veterinaria') {
+      throw new ForbiddenException('Admin Veterinaria no puede listar miembros de toda la entidad.');
+    }
     if (user.rol !== 'superadmin' && user.orgId !== orgId) {
       throw new ForbiddenException('Solo miembros de tu propia organizacion.');
     }
@@ -54,6 +60,9 @@ export class TenantController {
     @Body() dto: BloqueoMiembroDto,
     @CurrentUser() user: AuthUser,
   ) {
+    if (user.role === 'admin_veterinaria') {
+      throw new ForbiddenException('Admin Veterinaria no puede bloquear miembros de toda la entidad.');
+    }
     if (user.rol !== 'superadmin' && user.orgId !== orgId) {
       throw new ForbiddenException('Solo miembros de tu propia organizacion.');
     }

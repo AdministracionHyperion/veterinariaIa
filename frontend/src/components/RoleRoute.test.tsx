@@ -12,19 +12,21 @@ vi.mock('../features/tenant/hooks', () => ({
 
 function renderGuard({
   rol,
+  role,
   path = '/entidad',
   min = 'admin_entidad',
   label = 'Panel Entidad',
   loading = false,
 }: {
   rol: Rol | null;
+  role?: Rol | null;
   path?: string;
   min?: Rol;
   label?: string;
   loading?: boolean;
 }) {
   mockUseMe.mockReturnValue({
-    data: rol ? { rol } : null,
+    data: rol || role ? { rol, role } : null,
     isLoading: loading,
   });
   return render(
@@ -69,6 +71,12 @@ describe('RoleRoute /entidad', () => {
 
   it('redirige superadmin fuera de rutas tenant normales', () => {
     renderGuard({ rol: 'superadmin' });
+    expect(screen.getByText('Inicio')).toBeInTheDocument();
+    expect(screen.queryByText('Panel Entidad')).not.toBeInTheDocument();
+  });
+
+  it('role V2 admin_veterinaria con rol legacy admin no entra a Vista Entidad', () => {
+    renderGuard({ rol: 'admin', role: 'admin_veterinaria' });
     expect(screen.getByText('Inicio')).toBeInTheDocument();
     expect(screen.queryByText('Panel Entidad')).not.toBeInTheDocument();
   });

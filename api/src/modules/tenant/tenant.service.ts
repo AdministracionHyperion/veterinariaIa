@@ -2,7 +2,14 @@ import { BadRequestException, ConflictException, Injectable, Logger } from '@nes
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
-import { Rol } from '../../common/auth/auth-user.interface';
+import {
+  AccountTypeV2,
+  AuthUser,
+  PlanOwnerTypeV2,
+  Rol,
+  RolV2,
+  VinculoTipoV2,
+} from '../../common/auth/auth-user.interface';
 import { NotificacionesService } from '../plataforma/notificaciones.service';
 
 export interface OrganizacionInput {
@@ -14,6 +21,70 @@ export interface OrganizacionInput {
 export interface MiembroDoc {
   orgId: string;
   rol: Rol;
+  uid?: string;
+  role?: RolV2;
+  accountType?: AccountTypeV2;
+  accountId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
+  membershipId?: string;
+  planOwnerType?: PlanOwnerTypeV2;
+  planOwnerId?: string;
+  vinculoTipo?: VinculoTipoV2;
+  estado?: 'activo' | 'inactivo' | 'bloqueado';
+}
+
+export interface EntidadDoc {
+  id: string;
+  nombre: string;
+  estado: 'activa' | 'inactiva';
+  legacyOrgId?: string | null;
+  planOwnerType: 'entidad';
+  planOwnerId: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface VeterinariaDoc {
+  id: string;
+  nombre: string;
+  orgId?: string | null;
+  legacyOrgId?: string | null;
+  entidadId?: string | null;
+  planOwnerType: Extract<PlanOwnerTypeV2, 'veterinaria' | 'entidad'>;
+  planOwnerId: string;
+  accountType: 'veterinaria';
+  accountId: string;
+  estado: 'activa' | 'inactiva';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface UpsertVeterinariaInput {
+  veterinariaId?: string;
+  nombre: string;
+  orgId?: string | null;
+  legacyOrgId?: string | null;
+  entidadId?: string | null;
+  planOwnerType: Extract<PlanOwnerTypeV2, 'veterinaria' | 'entidad'>;
+  planOwnerId?: string;
+  estado?: 'activa' | 'inactiva';
+}
+
+export interface AsignarMiembroV2Input {
+  uid: string;
+  email?: string | null;
+  orgId?: string | null;
+  rol: Extract<Rol, 'admin' | 'vet'>;
+  role: Exclude<RolV2, 'superadmin'>;
+  accountType: AccountTypeV2;
+  accountId: string;
+  entidadId?: string | null;
+  veterinariaId?: string | null;
+  membershipId?: string;
+  planOwnerType: PlanOwnerTypeV2;
+  planOwnerId: string;
+  vinculoTipo?: VinculoTipoV2;
 }
 
 export interface PerfilVeterinarioDoc {
@@ -100,6 +171,69 @@ export class TenantService {
     return { orgId, rol };
   }
 
+  async asignarMiembroV2(input: AsignarMiembroV2Input): Promise<MiembroDoc> {
+    this.assertMembershipV2Valida(input);
+    const membershipId = input.membershipId ?? `m_${input.uid}_${input.role}`;
+    const orgId = input.orgId ?? undefined;
+    const payload = stripUndefinedFields({
+      uid: input.uid,
+      email: input.email ?? undefined,
+      orgId,
+      rol: input.rol,
+      role: input.role,
+      accountType: input.accountType,
+      accountId: input.accountId,
+      entidadId: input.entidadId ?? undefined,
+      veterinariaId: input.veterinariaId ?? undefined,
+      membershipId,
+      planOwnerType: input.planOwnerType,
+      planOwnerId: input.planOwnerId,
+      vinculoTipo: input.vinculoTipo,
+      estado: 'activo',
+      actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
+      creadoEn: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    await this.firebase.firestore.collection(COLLECTIONS.miembros).doc(membershipId).set(payload, {
+      merge: true,
+    });
+
+    const userRecord = await this.firebase.auth.getUser(input.uid);
+    const prev = userRecord.customClaims ?? {};
+    await this.firebase.auth.setCustomUserClaims(input.uid, {
+      ...prev,
+      orgId: orgId ?? null,
+      rol: input.rol,
+      v: 2,
+      role: input.role,
+      accountType: input.accountType,
+      accountId: input.accountId,
+      entidadId: input.entidadId ?? null,
+      veterinariaId: input.veterinariaId ?? null,
+      membershipId,
+      planOwnerType: input.planOwnerType,
+      planOwnerId: input.planOwnerId,
+      vinculoTipo: input.vinculoTipo ?? null,
+    });
+
+    if (orgId) {
+      await this.notificaciones.crear({
+        destinatarioUid: input.uid,
+        orgId,
+        tipo: 'bienvenida',
+        titulo: 'Bienvenido a Vethos AI',
+        cuerpo: 'Tu cuenta quedo activa en la veterinaria. Ya puedes operar dentro del scope asignado.',
+      });
+    }
+
+    this.logger.log(`Membership V2 ${membershipId} -> ${input.role} ${input.accountId}`);
+    const mapped = this.mapMiembroDoc(payload, membershipId);
+    if (!mapped) {
+      throw new BadRequestException('Membership V2 invalido.');
+    }
+    return mapped;
+  }
+
   // Lista los miembros de una organizacion (para el panel del Admin Entidad).
   async listarMiembros(orgId: string): Promise<Array<{ uid: string; rol: Rol; bloqueado: boolean }>> {
     const snap = await this.firebase.firestore
@@ -126,11 +260,66 @@ export class TenantService {
   async obtenerMiembro(uid: string): Promise<MiembroDoc | null> {
     const snap = await this.firebase.firestore.collection(COLLECTIONS.miembros).doc(uid).get();
     if (!snap.exists) return null;
-    const d = (snap.data() ?? {}) as Record<string, unknown>;
-    const orgId = typeof d.orgId === 'string' ? d.orgId : undefined;
-    const rol = d.rol as Rol | undefined;
-    if (!orgId || !rol) return null;
-    return { orgId, rol };
+    return this.mapMiembroDoc(snap.data() ?? {}, snap.id);
+  }
+
+  async obtenerMembershipV2(uid: string, membershipId?: string): Promise<MiembroDoc | null> {
+    if (membershipId) {
+      const snap = await this.firebase.firestore.collection(COLLECTIONS.miembros).doc(membershipId).get();
+      if (snap.exists) {
+        const mapped = this.mapMiembroDoc(snap.data() ?? {}, snap.id);
+        if (mapped?.uid === uid && mapped.role) return mapped;
+      }
+    }
+
+    const snap = await this.firebase.firestore
+      .collection(COLLECTIONS.miembros)
+      .where('uid', '==', uid)
+      .where('estado', '==', 'activo')
+      .limit(1)
+      .get();
+    if (snap.empty) return null;
+    const doc = snap.docs[0];
+    const mapped = this.mapMiembroDoc(doc.data() ?? {}, doc.id);
+    return mapped?.role ? mapped : null;
+  }
+
+  async upsertVeterinaria(input: UpsertVeterinariaInput): Promise<VeterinariaDoc> {
+    const veterinariaId = input.veterinariaId ?? this.firebase.firestore.collection(COLLECTIONS.veterinarias).doc().id;
+    const planOwnerId =
+      input.planOwnerId ??
+      (input.planOwnerType === 'veterinaria' ? veterinariaId : input.entidadId ?? undefined);
+    if (!planOwnerId) {
+      throw new BadRequestException('planOwnerId requerido para veterinaria.');
+    }
+    if (input.planOwnerType === 'entidad' && !input.entidadId) {
+      throw new BadRequestException('entidadId requerido cuando la entidad paga el plan.');
+    }
+
+    const doc: Omit<VeterinariaDoc, 'id'> = stripUndefinedFields({
+      nombre: input.nombre,
+      orgId: input.orgId ?? input.legacyOrgId ?? undefined,
+      legacyOrgId: input.legacyOrgId ?? input.orgId ?? undefined,
+      entidadId: input.entidadId ?? undefined,
+      planOwnerType: input.planOwnerType,
+      planOwnerId,
+      accountType: 'veterinaria',
+      accountId: veterinariaId,
+      estado: input.estado ?? 'activa',
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    }) as Omit<VeterinariaDoc, 'id'>;
+
+    await this.firebase.firestore.collection(COLLECTIONS.veterinarias).doc(veterinariaId).set(doc, {
+      merge: true,
+    });
+    return { id: veterinariaId, ...doc };
+  }
+
+  async obtenerVeterinaria(veterinariaId: string): Promise<VeterinariaDoc | null> {
+    const snap = await this.firebase.firestore.collection(COLLECTIONS.veterinarias).doc(veterinariaId).get();
+    if (!snap.exists) return null;
+    return this.mapVeterinariaDoc(snap.id, snap.data() ?? {});
   }
 
   async obtenerPerfilVeterinario(uid: string): Promise<PerfilVeterinarioDoc | null> {
@@ -196,6 +385,13 @@ export class TenantService {
     return typeof nombre === 'string' ? nombre : null;
   }
 
+  async obtenerNombreVeterinaria(veterinariaId: string): Promise<string | null> {
+    const snap = await this.firebase.firestore.collection(COLLECTIONS.veterinarias).doc(veterinariaId).get();
+    if (!snap.exists) return null;
+    const nombre = snap.data()?.nombre;
+    return typeof nombre === 'string' ? nombre : null;
+  }
+
   private mapPerfilVeterinario(uid: string, data: Record<string, unknown>): PerfilVeterinarioDoc {
     return {
       uid,
@@ -211,10 +407,112 @@ export class TenantService {
         typeof data.matriculaProfesional === 'string' ? data.matriculaProfesional : null,
     };
   }
+
+  private mapMiembroDoc(data: Record<string, unknown>, id: string): MiembroDoc | null {
+    const orgId = typeof data.orgId === 'string' ? data.orgId : undefined;
+    const rol = parseRol(data.rol);
+    if (!rol) return null;
+    return stripUndefinedFields({
+      uid: typeof data.uid === 'string' ? data.uid : id,
+      orgId,
+      rol,
+      role: parseRolV2(data.role),
+      accountType: parseAccountType(data.accountType),
+      accountId: str(data.accountId),
+      entidadId: str(data.entidadId),
+      veterinariaId: str(data.veterinariaId),
+      membershipId: str(data.membershipId) ?? id,
+      planOwnerType: parsePlanOwnerType(data.planOwnerType),
+      planOwnerId: str(data.planOwnerId),
+      vinculoTipo: parseVinculoTipo(data.vinculoTipo),
+      estado: parseEstadoMembership(data.estado),
+    }) as MiembroDoc;
+  }
+
+  private mapVeterinariaDoc(id: string, data: Record<string, unknown>): VeterinariaDoc | null {
+    const nombre = str(data.nombre);
+    const planOwnerType =
+      data.planOwnerType === 'veterinaria' || data.planOwnerType === 'entidad'
+        ? data.planOwnerType
+        : undefined;
+    const planOwnerId = str(data.planOwnerId);
+    if (!nombre || !planOwnerType || !planOwnerId) return null;
+    return stripUndefinedFields({
+      id,
+      nombre,
+      orgId: str(data.orgId) ?? str(data.legacyOrgId) ?? null,
+      legacyOrgId: str(data.legacyOrgId) ?? str(data.orgId) ?? null,
+      entidadId: str(data.entidadId) ?? null,
+      planOwnerType,
+      planOwnerId,
+      accountType: 'veterinaria',
+      accountId: str(data.accountId) ?? id,
+      estado: data.estado === 'inactiva' ? 'inactiva' : 'activa',
+      createdAt: data.createdAt,
+      updatedAt: data.updatedAt,
+    }) as VeterinariaDoc;
+  }
+
+  private assertMembershipV2Valida(input: AsignarMiembroV2Input): void {
+    if (input.role === 'admin_veterinaria') {
+      if (input.accountType !== 'veterinaria' || !input.veterinariaId) {
+        throw new BadRequestException('admin_veterinaria requiere veterinariaId.');
+      }
+      if (input.accountId !== input.veterinariaId) {
+        throw new BadRequestException('accountId debe coincidir con veterinariaId.');
+      }
+      if (input.planOwnerType === 'veterinaria' && input.planOwnerId !== input.veterinariaId) {
+        throw new BadRequestException('planOwnerId debe coincidir con veterinariaId.');
+      }
+      if (input.planOwnerType === 'entidad' && !input.entidadId) {
+        throw new BadRequestException('entidadId requerido para plan heredado.');
+      }
+    }
+    if (input.role === 'veterinario' && input.accountType === 'veterinaria' && !input.veterinariaId) {
+      throw new BadRequestException('veterinario de veterinaria requiere veterinariaId.');
+    }
+  }
 }
 
 function stripUndefinedFields<T extends Record<string, unknown>>(value: T): Partial<T> {
   return Object.fromEntries(
     Object.entries(value).filter(([, v]) => v !== undefined),
   ) as Partial<T>;
+}
+
+function str(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim().length > 0 ? value : undefined;
+}
+
+function parseRol(value: unknown): Rol | undefined {
+  return value === 'superadmin' || value === 'admin' || value === 'vet' || value === 'asistente'
+    ? value
+    : undefined;
+}
+
+function parseRolV2(value: unknown): RolV2 | undefined {
+  return value === 'superadmin' ||
+    value === 'admin_entidad' ||
+    value === 'admin_veterinaria' ||
+    value === 'veterinario'
+    ? value
+    : undefined;
+}
+
+function parseAccountType(value: unknown): AccountTypeV2 | undefined {
+  return value === 'vet_individual' || value === 'veterinaria' || value === 'entidad'
+    ? value
+    : undefined;
+}
+
+function parsePlanOwnerType(value: unknown): PlanOwnerTypeV2 | undefined {
+  return value === 'vet' || value === 'veterinaria' || value === 'entidad' ? value : undefined;
+}
+
+function parseVinculoTipo(value: unknown): VinculoTipoV2 | undefined {
+  return value === 'staff' || value === 'freelance' || value === 'owner' ? value : undefined;
+}
+
+function parseEstadoMembership(value: unknown): MiembroDoc['estado'] | undefined {
+  return value === 'activo' || value === 'inactivo' || value === 'bloqueado' ? value : undefined;
 }

@@ -11,6 +11,7 @@ import { getErrorMessage } from '../lib/errors';
 // metricas/consumo de la entidad (PDF 03 ADMIN ENTIDAD).
 const AdminEntidad: React.FC = () => {
   const { data: me } = useMe();
+  const rol = me?.role ?? me?.rol ?? null;
   const orgId = me?.orgId ?? '';
   const qc = useQueryClient();
   const [email, setEmail] = useState('');
@@ -59,8 +60,8 @@ const AdminEntidad: React.FC = () => {
           Vision consolidada de consumo, metricas y equipo vinculado.
         </p>
       </div>
-      <BusinessOverview rol={me?.rol} />
-      <MetricsPanel rol={me?.rol} />
+      <BusinessOverview rol={rol} profile={me ?? null} />
+      <MetricsPanel rol={rol} />
 
       <Card className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
         <h2 style={{ fontWeight: 800, marginBottom: 4 }}>Invitar veterinario</h2>

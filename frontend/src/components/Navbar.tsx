@@ -69,7 +69,7 @@ function NavbarUserProfile({
   if (!me) return null;
 
   const label = displayUserLabel({ nombre: me.nombre, email: me.email });
-  const rol = me.rol;
+  const rol = me.role ?? me.rol;
   const orgLine = me.organizacionNombre?.trim() || null;
 
   return (

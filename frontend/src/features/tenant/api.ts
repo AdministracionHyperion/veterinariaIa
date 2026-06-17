@@ -8,6 +8,7 @@ export type PerfilRol =
   | 'vet'
   | 'veterinario'
   | 'asistente';
+export type PerfilRolV2 = 'superadmin' | 'admin_entidad' | 'admin_veterinaria' | 'veterinario';
 
 export type MiembroRol = 'admin' | 'vet';
 export type MiembroRolLegacy = MiembroRol | 'asistente';
@@ -23,6 +24,7 @@ export interface MeProfile {
   email: string | null;
   orgId: string | null;
   rol: PerfilRol | null;
+  role?: PerfilRolV2 | null;
   accountId?: string | null;
   accountType?: 'vet_individual' | 'veterinaria' | 'entidad' | null;
   entidadId?: string | null;
@@ -30,6 +32,7 @@ export interface MeProfile {
   membershipId?: string | null;
   planOwnerType?: 'vet' | 'veterinaria' | 'entidad' | null;
   planOwnerId?: string | null;
+  vinculoTipo?: 'staff' | 'freelance' | 'owner' | null;
   nombre: string | null;
   foto: string | null;
   telefono: string | null;
@@ -59,6 +62,33 @@ export const crearInvitacion = async (
     orgId,
     email,
     rol,
+  });
+  return res.data;
+};
+
+export interface CrearInvitacionVeterinariaInput {
+  email: string;
+  veterinariaId: string;
+  orgId?: string | null;
+  entidadId?: string | null;
+  planOwnerType?: 'veterinaria' | 'entidad' | null;
+  planOwnerId?: string | null;
+}
+
+export const crearInvitacionVeterinaria = async (
+  input: CrearInvitacionVeterinariaInput,
+): Promise<{ token: string; expiraEn: string }> => {
+  const res = await apiClient.post<{ token: string; expiraEn: string }>('/v1/invitaciones/v2', {
+    email: input.email,
+    role: 'veterinario',
+    accountType: 'veterinaria',
+    accountId: input.veterinariaId,
+    veterinariaId: input.veterinariaId,
+    orgId: input.orgId ?? undefined,
+    entidadId: input.entidadId ?? undefined,
+    planOwnerType: input.planOwnerType ?? 'veterinaria',
+    planOwnerId: input.planOwnerId ?? input.veterinariaId,
+    vinculoTipo: 'staff',
   });
   return res.data;
 };
