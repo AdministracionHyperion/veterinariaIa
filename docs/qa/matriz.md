@@ -95,6 +95,11 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R103 | Suscripcion/plan visible y checkout cliente envia solo `planId`/`ciclo` sin monto ni referencia. | Negocio F1 | `saas/api.test.ts` + `Suscripcion.test.tsx` + `BusinessOverview.test.tsx` | OK (unit) |
 | R104 | Consumo visible por rol sin activar runtime V2: entidad, veterinaria y veterinario muestran scopes separados. | Negocio F1 | `business.test.ts` + `BusinessOverview.test.tsx` + `Dashboard.test.tsx` | OK (unit) |
 | R105 | Cobros livianos visuales muestran pagos recientes o estado vacio sin DIAN, dunning ni webhooks nuevos. | Negocio F1 | `BillingSummary.test.tsx` + `Suscripcion.test.tsx` | OK (unit) |
+| R106 | Runtime resuelve contexto V2 con fallback legacy `orgId`/`rol`. | Runtime V2 | `access.spec.ts` | OK (unit) |
+| R107 | Nuevos documentos clinicos escriben scope V2 server-side. | Runtime V2 | `pacientes.service.spec.ts` + `consultas.service.spec.ts` | OK (unit) |
+| R108 | Lecturas prefieren V2 y conservan fallback `orgId`. | Runtime V2 | `access.spec.ts` | OK (unit) |
+| R109 | Backfill dry-run reporta cobertura sin escribir ni mutar datos reales. | Runtime V2 | `backfill-v2.spec.ts` | OK (unit) |
+| R110 | Aislamiento runtime V2 evita accesos cruzados entre entidad/sede y bloquea superadmin en rutas tenant normales. | Runtime V2 | `access.spec.ts` + `consultas.service.spec.ts` | OK (unit) |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

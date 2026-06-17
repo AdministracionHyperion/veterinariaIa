@@ -1,3 +1,5 @@
+import type { AccountTypeV2, PlanOwnerTypeV2 } from '../../common/auth/auth-user.interface';
+
 export type EstadoBrigada = 'planificada' | 'en_curso' | 'finalizada';
 
 export interface UbicacionBrigada {
@@ -14,7 +16,14 @@ export interface BrigadaDoc {
   ubicacion: UbicacionBrigada;
   veterinarioIds: string[];
   orgId?: string;
+  accountType?: AccountTypeV2;
+  accountId?: string;
   entidadId?: string;
+  veterinariaId?: string;
+  planOwnerType?: PlanOwnerTypeV2;
+  planOwnerId?: string;
+  membershipId?: string;
+  legacyOrgId?: string;
   estado: EstadoBrigada;
   totalConsultas?: number;
   creadoEn?: string;

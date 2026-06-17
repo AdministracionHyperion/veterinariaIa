@@ -1,4 +1,5 @@
-// Modelo de paciente (mascota + propietario). Campos del PDF §3.4.
+import type { AccountTypeV2, PlanOwnerTypeV2 } from '../../common/auth/auth-user.interface';
+
 export type Sexo = 'macho' | 'hembra' | 'desconocido';
 export type EstadoReproductivo = 'entero' | 'castrado' | 'desconocido';
 
@@ -12,10 +13,17 @@ export interface Propietario {
 
 export interface PacienteDoc {
   id: string;
-  // id legible tipo PAC-000256 (por entidad).
   codigo?: string;
   orgId?: string;
   veterinarioId?: string;
+  accountType?: AccountTypeV2;
+  accountId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
+  planOwnerType?: PlanOwnerTypeV2;
+  planOwnerId?: string;
+  membershipId?: string;
+  legacyOrgId?: string;
   nombre: string;
   especie?: string;
   raza?: string;
@@ -31,10 +39,25 @@ export interface PacienteDoc {
   notas?: string;
   ultimoPeso?: number;
   ultimaTalla?: number;
-  // soft delete: si esta seteado, el paciente esta "eliminado" pero persiste en BD.
   deletedAt?: string | null;
   creadoEn?: unknown;
 }
 
 export type PacienteCreate = Omit<PacienteDoc, 'id' | 'codigo' | 'creadoEn' | 'deletedAt'>;
-export type PacienteUpdate = Partial<Omit<PacienteDoc, 'id' | 'orgId' | 'veterinarioId' | 'codigo'>>;
+export type PacienteUpdate = Partial<
+  Omit<
+    PacienteDoc,
+    | 'id'
+    | 'orgId'
+    | 'veterinarioId'
+    | 'accountType'
+    | 'accountId'
+    | 'entidadId'
+    | 'veterinariaId'
+    | 'planOwnerType'
+    | 'planOwnerId'
+    | 'membershipId'
+    | 'legacyOrgId'
+    | 'codigo'
+  >
+>;

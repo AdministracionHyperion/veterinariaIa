@@ -1,5 +1,12 @@
 import { ForbiddenException } from '@nestjs/common';
 import { AuthUser } from './auth-user.interface';
+import {
+  canAccessRuntimeResource,
+  clinicalScopeForCreate,
+  resolveMembershipContext,
+  runtimeTenantFilter,
+  type RuntimeResourceScope,
+} from './runtime-v2';
 
 // El dueño de VetIA (superadmin) tiene supervision cross-tenant.
 export function esSuperadmin(user: AuthUser): boolean {
@@ -12,8 +19,10 @@ export function esSuperadmin(user: AuthUser): boolean {
 // cae a veterinarioId == uid.
 export function puedeAccederDoc(
   user: AuthUser,
-  doc: { orgId?: string; veterinarioId?: string },
+  doc: { orgId?: string; veterinarioId?: string } & Partial<RuntimeResourceScope>,
 ): boolean {
+  const ctx = resolveMembershipContext(user);
+  if (ctx.mode === 'v2') return canAccessRuntimeResource(user, doc);
   if (esSuperadmin(user)) return true;
   if (user.orgId && doc.orgId) {
     return user.orgId === doc.orgId;
@@ -24,7 +33,7 @@ export function puedeAccederDoc(
 
 export function assertAcceso(
   user: AuthUser,
-  doc: { orgId?: string; veterinarioId?: string },
+  doc: { orgId?: string; veterinarioId?: string } & Partial<RuntimeResourceScope>,
 ): void {
   if (!puedeAccederDoc(user, doc)) {
     throw new ForbiddenException('No tienes acceso a este recurso (otro tenant/dueño).');
@@ -34,8 +43,10 @@ export function assertAcceso(
 // Brigadas: tenant por orgId; legacy por veterinarioIds[].
 export function puedeAccederBrigada(
   user: AuthUser,
-  doc: { orgId?: string; veterinarioIds?: string[] },
+  doc: { orgId?: string; veterinarioIds?: string[] } & Partial<RuntimeResourceScope>,
 ): boolean {
+  const ctx = resolveMembershipContext(user);
+  if (ctx.mode === 'v2') return canAccessRuntimeResource(user, doc);
   if (esSuperadmin(user)) return true;
   if (user.orgId && doc.orgId) {
     return user.orgId === doc.orgId;
@@ -46,16 +57,44 @@ export function puedeAccederBrigada(
 
 export function assertAccesoBrigada(
   user: AuthUser,
-  doc: { orgId?: string; veterinarioIds?: string[] },
+  doc: { orgId?: string; veterinarioIds?: string[] } & Partial<RuntimeResourceScope>,
 ): void {
   if (!puedeAccederBrigada(user, doc)) {
     throw new ForbiddenException('No tienes acceso a este recurso (otro tenant/dueño).');
   }
 }
 
+export function assertTenantRuntime(user: AuthUser): void {
+  const ctx = resolveMembershipContext(user);
+  if (ctx.mode === 'v2' && (ctx.role === 'superadmin' || ctx.role === 'sistema')) {
+    throw new ForbiddenException('Este endpoint tenant requiere un contexto clinico explicito.');
+  }
+}
+
+export function scopeClinicoParaCrearV2(
+  user: AuthUser,
+  parentScope?: Partial<RuntimeResourceScope>,
+): Partial<RuntimeResourceScope> {
+  assertTenantRuntime(user);
+  try {
+    return clinicalScopeForCreate(user, parentScope);
+  } catch {
+    throw new ForbiddenException('Contexto V2 invalido para escribir este recurso.');
+  }
+}
+
+export function filtroTenantRuntime(user: AuthUser) {
+  assertTenantRuntime(user);
+  return runtimeTenantFilter(user);
+}
+
 // Clave de particion para contadores/recursos: preferimos orgId; si no hay, usamos
 // el vet como tenant implicito para no caer todos en el mismo doc global.
 export function particionTenant(user: AuthUser, doc?: { orgId?: string; veterinarioId?: string }): string {
+  const ctx = resolveMembershipContext(user);
+  if (ctx.mode === 'v2' && ctx.accountId && ctx.role !== 'superadmin' && ctx.role !== 'sistema') {
+    return ctx.accountId;
+  }
   const orgId = user.orgId ?? doc?.orgId;
   if (orgId) return orgId;
   const vet = doc?.veterinarioId ?? user.uid;

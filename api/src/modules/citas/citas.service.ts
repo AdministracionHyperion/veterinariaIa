@@ -2,7 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { CitasRepository } from './citas.repository';
 import { CitaDoc, EstadoCita, puedeTransicionar } from './cita.types';
 import { AuthUser } from '../../common/auth/auth-user.interface';
-import { assertAcceso } from '../../common/auth/access';
+import { assertAcceso, filtroTenantRuntime, scopeClinicoParaCrearV2 } from '../../common/auth/access';
+import { runtimeScopeFromRecord } from '../../common/auth/runtime-v2';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
 import { stripUndefinedFields } from '../../common/utils/strip-undefined-fields';
@@ -19,6 +20,14 @@ interface PacienteSnapshot {
   id: string;
   orgId?: string;
   veterinarioId?: string;
+  accountType?: CitaDoc['accountType'];
+  accountId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
+  planOwnerType?: CitaDoc['planOwnerType'];
+  planOwnerId?: string;
+  membershipId?: string;
+  legacyOrgId?: string;
   nombre: string;
   propietarioNombre?: string;
   propietarioTelefono?: string;
@@ -42,6 +51,7 @@ export class CitasService {
       stripUndefinedFields({
         orgId: user.orgId,
         veterinarioId: user.uid,
+        ...scopeClinicoParaCrearV2(user, paciente),
         estado: 'programada',
         pacienteId: paciente.id,
         pacienteNombre,
@@ -56,7 +66,7 @@ export class CitasService {
   }
 
   async listar(user: AuthUser): Promise<CitaDoc[]> {
-    return this.repo.listar(user.orgId ? { orgId: user.orgId } : { uid: user.uid });
+    return this.repo.listar(filtroTenantRuntime(user));
   }
 
   async obtener(id: string, user: AuthUser): Promise<CitaDoc> {
@@ -80,6 +90,7 @@ export class CitasService {
       patch.pacienteNombre = paciente.nombre;
       patch.propietarioNombre = paciente.propietarioNombre;
       patch.propietarioTelefono = paciente.propietarioTelefono;
+      Object.assign(patch, scopeClinicoParaCrearV2(user, paciente));
     }
 
     const motivo = campos.motivo ?? cita.motivo ?? cita.titulo;
@@ -106,6 +117,7 @@ export class CitasService {
       pacienteNombre: paciente.nombre,
       propietarioNombre: paciente.propietarioNombre,
       propietarioTelefono: paciente.propietarioTelefono,
+      ...scopeClinicoParaCrearV2(user, paciente),
       motivo,
       titulo: `${paciente.nombre} · ${motivo}`,
     });
@@ -137,6 +149,7 @@ export class CitasService {
       patch.pacienteNombre = paciente.nombre;
       patch.propietarioNombre = paciente.propietarioNombre;
       patch.propietarioTelefono = paciente.propietarioTelefono;
+      Object.assign(patch, scopeClinicoParaCrearV2(user, paciente));
     }
     await this.repo.actualizar(citaId, patch);
   }
@@ -176,6 +189,7 @@ export class CitasService {
     const snap = await this.firebase.firestore.collection(COLLECTIONS.pacientes).doc(pacienteId).get();
     if (!snap.exists) throw new NotFoundException(`Paciente ${pacienteId} no existe.`);
     const d = snap.data() ?? {};
+    const scope = runtimeScopeFromRecord(d);
     const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
     const nombre = str(d.nombre);
     if (!nombre) throw new BadRequestException('Paciente sin nombre.');
@@ -184,6 +198,14 @@ export class CitasService {
       id: snap.id,
       orgId: str(d.orgId),
       veterinarioId: str(d.veterinarioId),
+      accountType: scope.accountType,
+      accountId: scope.accountId,
+      entidadId: scope.entidadId,
+      veterinariaId: scope.veterinariaId,
+      planOwnerType: scope.planOwnerType,
+      planOwnerId: scope.planOwnerId,
+      membershipId: scope.membershipId,
+      legacyOrgId: scope.legacyOrgId,
       nombre,
       propietarioNombre: prop && typeof prop.nombre === 'string' ? prop.nombre : undefined,
       propietarioTelefono:
@@ -196,9 +218,6 @@ export class CitasService {
   }
 
   private assertPacienteTenant(user: AuthUser, paciente: PacienteSnapshot): void {
-    assertAcceso(user, {
-      orgId: paciente.orgId,
-      veterinarioId: paciente.veterinarioId,
-    });
+    assertAcceso(user, paciente);
   }
 }

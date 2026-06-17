@@ -2,8 +2,9 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { VacunasRepository } from './vacunas.repository';
 import { VacunaDoc, calcularEstadoVacuna } from './vacuna.types';
 import { AuthUser } from '../../common/auth/auth-user.interface';
-import { assertAcceso } from '../../common/auth/access';
+import { assertAcceso, filtroTenantRuntime, scopeClinicoParaCrearV2 } from '../../common/auth/access';
 import { PacientesService } from '../pacientes/pacientes.service';
+import { PacienteDoc } from '../pacientes/paciente.types';
 import { stripUndefinedFields } from '../../common/utils/strip-undefined-fields';
 
 export interface CrearVacunaInput {
@@ -27,11 +28,12 @@ export class VacunasService {
   }
 
   async crear(input: CrearVacunaInput, user: AuthUser): Promise<VacunaDoc> {
-    await this.assertPacienteDelTenant(input.pacienteId, user);
+    const paciente = await this.assertPacienteDelTenant(input.pacienteId, user);
     const payload = stripUndefinedFields({
       ...input,
       orgId: user.orgId,
       veterinarioId: user.uid,
+      ...scopeClinicoParaCrearV2(user, paciente),
     }) as Omit<VacunaDoc, 'id' | 'estado'>;
     const v = await this.repo.crear(payload);
     return this.conEstado(v);
@@ -97,13 +99,13 @@ export class VacunasService {
   // Lo usa el trigger de notificacion "vacunas pendientes".
   async contarProximas(user: AuthUser, hoy = new Date()): Promise<number> {
     const vacunas = await this.repo.listarPorTenant(
-      user.orgId ? { orgId: user.orgId } : { uid: user.uid },
+      filtroTenantRuntime(user),
     );
     return vacunas.filter((v) => calcularEstadoVacuna(v.proximaDosis, hoy) === 'proxima').length;
   }
 
-  private async assertPacienteDelTenant(pacienteId: string, user: AuthUser): Promise<void> {
-    await this.pacientes.obtener(pacienteId, user);
+  private async assertPacienteDelTenant(pacienteId: string, user: AuthUser): Promise<PacienteDoc> {
+    return this.pacientes.obtener(pacienteId, user);
   }
 
   private accesible(user: AuthUser, v: VacunaDoc): boolean {

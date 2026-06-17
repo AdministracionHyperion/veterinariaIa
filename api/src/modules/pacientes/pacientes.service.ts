@@ -2,7 +2,12 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PacientesRepository } from './pacientes.repository';
 import { PacienteDoc } from './paciente.types';
 import { AuthUser } from '../../common/auth/auth-user.interface';
-import { assertAcceso, particionTenant } from '../../common/auth/access';
+import {
+  assertAcceso,
+  filtroTenantRuntime,
+  particionTenant,
+  scopeClinicoParaCrearV2,
+} from '../../common/auth/access';
 import { CrearPacienteDto, ActualizarPacienteDto } from './dto/paciente.dto';
 import { AuditoriaService } from '../plataforma/auditoria.service';
 
@@ -24,6 +29,7 @@ export class PacientesService {
       propietario: dto.propietario ? { ...dto.propietario } : undefined,
       orgId: user.orgId,
       veterinarioId: user.uid,
+      ...scopeClinicoParaCrearV2(user),
     };
     const creado = await this.repo.crear(doc, tenant);
     await this.auditoria.registrar({
@@ -45,7 +51,7 @@ export class PacientesService {
   }
 
   async listar(user: AuthUser): Promise<PacienteDoc[]> {
-    return this.repo.listar(user.orgId ? { orgId: user.orgId } : { uid: user.uid });
+    return this.repo.listar(filtroTenantRuntime(user));
   }
 
   async actualizar(id: string, dto: ActualizarPacienteDto, user: AuthUser): Promise<PacienteDoc> {

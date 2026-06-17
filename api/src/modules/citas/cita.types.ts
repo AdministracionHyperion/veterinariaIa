@@ -1,3 +1,5 @@
+import type { AccountTypeV2, PlanOwnerTypeV2 } from '../../common/auth/auth-user.interface';
+
 // Modelo de cita (agenda) + maquina de estados.
 // programada -> en_atencion / realizada (con consulta) / cancelada / no_asistio
 export type EstadoCita =
@@ -35,6 +37,14 @@ export interface CitaDoc {
   id: string;
   orgId?: string;
   veterinarioId?: string;
+  accountType?: AccountTypeV2;
+  accountId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
+  planOwnerType?: PlanOwnerTypeV2;
+  planOwnerId?: string;
+  membershipId?: string;
+  legacyOrgId?: string;
   pacienteId?: string;
   /** Denormalizado del paciente al crear/vincular. */
   pacienteNombre?: string;

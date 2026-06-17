@@ -5,7 +5,7 @@ import { ConsumoService } from '../../src/modules/saas/consumo.service';
 import { CitasService } from '../../src/modules/citas/citas.service';
 import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
 import { ConsultaDoc } from '../../src/modules/consultas/consulta.types';
-import { AuthUser } from '../../src/common/auth/auth-user.interface';
+import { AuthUser, AuthUserV2 } from '../../src/common/auth/auth-user.interface';
 import { fakeFirebase } from './saas.fakes';
 
 const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
@@ -51,9 +51,9 @@ function build(consulta: ConsultaDoc) {
   return { svc, repo, consumo, subs, fs, repoState, auditoria, notificaciones, citas };
 }
 
-function buildCrud() {
+function buildCrud(pacienteData: Record<string, unknown> = {}) {
   const { fb, fs } = fakeFirebase();
-  fs.store.set('pacientes/p1', { orgId: 'orgA', veterinarioId: 'u1', nombre: 'Rex' });
+  fs.store.set('pacientes/p1', { orgId: 'orgA', veterinarioId: 'u1', nombre: 'Rex', ...pacienteData });
   const repoState: ConsultaDoc = { id: 'c-new', orgId: 'orgA', veterinarioId: 'u1', pacienteId: 'p1', estado: 'borrador' };
   const repo = {
     crear: jest.fn(async (data: Omit<ConsultaDoc, 'id'>) => {
@@ -106,6 +106,35 @@ function buildCrud() {
   return { svc, repo, fs, repoState };
 }
 
+const adminEntidadV2: AuthUserV2 = {
+  uid: 'admin-ent-a',
+  orgId: 'orgA',
+  rol: 'admin',
+  v: 2,
+  role: 'admin_entidad',
+  accountType: 'entidad',
+  accountId: 'entA',
+  entidadId: 'entA',
+  membershipId: 'm-ent-a',
+  planOwnerType: 'entidad',
+  planOwnerId: 'entA',
+};
+
+const adminVeterinariaV2: AuthUserV2 = {
+  uid: 'admin-vet-a',
+  orgId: 'orgA',
+  rol: 'admin',
+  v: 2,
+  role: 'admin_veterinaria',
+  accountType: 'veterinaria',
+  accountId: 'vetA',
+  entidadId: 'entA',
+  veterinariaId: 'vetA',
+  membershipId: 'm-vet-a',
+  planOwnerType: 'entidad',
+  planOwnerId: 'entA',
+};
+
 describe('ConsultasService.crear', () => {
   it('persiste orgId, veterinarioId y estado borrador', async () => {
     const { svc, repo } = buildCrud();
@@ -120,6 +149,51 @@ describe('ConsultasService.crear', () => {
     );
     expect(res.id).toBe('c-new');
     expect(res.orgId).toBe('orgA');
+  });
+
+  it('persiste scope V2 desde el paciente al crear consulta', async () => {
+    const { svc, repo } = buildCrud({
+      accountType: 'veterinaria',
+      accountId: 'vetA',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entA',
+    });
+    const res = await svc.crear({ pacienteId: 'p1' }, adminVeterinariaV2);
+    expect(repo.crear).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pacienteId: 'p1',
+        orgId: 'orgA',
+        veterinarioId: 'admin-vet-a',
+        accountType: 'veterinaria',
+        accountId: 'vetA',
+        entidadId: 'entA',
+        veterinariaId: 'vetA',
+        planOwnerType: 'entidad',
+        planOwnerId: 'entA',
+        membershipId: 'm-vet-a',
+      }),
+    );
+    expect(res.accountId).toBe('vetA');
+  });
+
+  it('admin_entidad V2 rechaza paciente de otra entidad aunque orgId legacy coincida', async () => {
+    const { svc, fs } = buildCrud();
+    fs.store.set('pacientes/p-ent-b', {
+      orgId: 'orgA',
+      veterinarioId: 'u2',
+      nombre: 'B',
+      accountType: 'veterinaria',
+      accountId: 'vetB',
+      entidadId: 'entB',
+      veterinariaId: 'vetB',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entB',
+    });
+    await expect(svc.crear({ pacienteId: 'p-ent-b' }, adminEntidadV2)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 
   it('rechaza paciente inexistente', async () => {

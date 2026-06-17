@@ -30,12 +30,14 @@ describe('backfill V2 dry-run', () => {
   ];
 
   it('mapea documentos legacy revisados sin escribir datos reales', () => {
+    const documents: BackfillDocumentV2[] = [
+      { collection: 'pacientes', id: 'p1', orgId: 'orgEnt', veterinarioId: 'vet1' },
+      { collection: 'pacientes', id: 'p2', veterinarioId: 'legacyVet' },
+    ];
+    const snapshot = JSON.stringify(documents);
     const result = planBackfillDryRunV2({
       mappings,
-      documents: [
-        { collection: 'pacientes', id: 'p1', orgId: 'orgEnt', veterinarioId: 'vet1' },
-        { collection: 'pacientes', id: 'p2', veterinarioId: 'legacyVet' },
-      ],
+      documents,
     });
 
     expect(result.documentUpdates).toHaveLength(2);
@@ -55,6 +57,7 @@ describe('backfill V2 dry-run', () => {
       planOwnerType: 'vet',
       planOwnerId: 'vet_legacyVet',
     });
+    expect(JSON.stringify(documents)).toBe(snapshot);
   });
 
   it('casos ambiguos quedan como needs_review', () => {

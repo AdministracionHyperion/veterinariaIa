@@ -7,6 +7,7 @@ import {
   formatoPacId,
 } from '../../common/firebase/collections';
 import { PacienteDoc } from './paciente.types';
+import { runtimeScopeFromRecord, type RuntimeTenantFilter } from '../../common/auth/runtime-v2';
 
 // Acceso a Firestore para pacientes. Sin 'any': mapeo defensivo del snapshot.
 @Injectable()
@@ -63,14 +64,38 @@ export class PacientesRepository {
   }
 
   // Lista por tenant excluyendo eliminados (deletedAt == null).
-  async listar(tenant: { orgId?: string; uid?: string }): Promise<PacienteDoc[]> {
-    let q: admin.firestore.Query = this.col;
-    if (tenant.orgId) q = q.where('orgId', '==', tenant.orgId);
-    else if (tenant.uid) q = q.where('veterinarioId', '==', tenant.uid);
-    const snap = await q.get();
-    return snap.docs
-      .map((d) => this.fromSnap(d))
+  async listar(tenant: RuntimeTenantFilter): Promise<PacienteDoc[]> {
+    const docs = await this.listarPorTenantRuntime(tenant);
+    return docs
       .filter((p) => p.deletedAt == null);
+  }
+
+  private async listarPorTenantRuntime(tenant: RuntimeTenantFilter): Promise<PacienteDoc[]> {
+    const byId = new Map<string, PacienteDoc>();
+    const queries = this.queriesTenant(tenant);
+    for (const q of queries) {
+      const snap = await q.get();
+      for (const d of snap.docs) {
+        if (!byId.has(d.id)) byId.set(d.id, this.fromSnap(d));
+      }
+    }
+    return [...byId.values()];
+  }
+
+  private queriesTenant(tenant: RuntimeTenantFilter): admin.firestore.Query[] {
+    const queries: admin.firestore.Query[] = [];
+    const v2 = this.queryV2(tenant);
+    if (v2) queries.push(v2);
+    if (tenant.orgId) queries.push(this.col.where('orgId', '==', tenant.orgId));
+    else if (tenant.uid) queries.push(this.col.where('veterinarioId', '==', tenant.uid));
+    return queries;
+  }
+
+  private queryV2(tenant: RuntimeTenantFilter): admin.firestore.Query | null {
+    if (tenant.entidadId) return this.col.where('entidadId', '==', tenant.entidadId);
+    if (tenant.veterinariaId) return this.col.where('veterinariaId', '==', tenant.veterinariaId);
+    if (tenant.accountId) return this.col.where('accountId', '==', tenant.accountId);
+    return null;
   }
 
   private leerUltimo(snap: admin.firestore.DocumentSnapshot): number {
@@ -82,6 +107,7 @@ export class PacientesRepository {
     snap: admin.firestore.DocumentSnapshot | admin.firestore.QueryDocumentSnapshot,
   ): PacienteDoc {
     const d = (snap.data() ?? {}) as Record<string, unknown>;
+    const scope = runtimeScopeFromRecord(d);
     const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
     const numv = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
     const deletedRaw = d.deletedAt;
@@ -90,6 +116,14 @@ export class PacientesRepository {
       codigo: str(d.codigo),
       orgId: str(d.orgId),
       veterinarioId: str(d.veterinarioId),
+      accountType: scope.accountType,
+      accountId: scope.accountId,
+      entidadId: scope.entidadId,
+      veterinariaId: scope.veterinariaId,
+      planOwnerType: scope.planOwnerType,
+      planOwnerId: scope.planOwnerId,
+      membershipId: scope.membershipId,
+      legacyOrgId: scope.legacyOrgId,
       nombre: str(d.nombre) ?? '',
       especie: str(d.especie),
       raza: str(d.raza),

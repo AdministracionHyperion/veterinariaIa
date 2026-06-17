@@ -7,7 +7,8 @@ import { ConsultaDoc } from './consulta.types';
 import { CrearConsultaDto } from './dto/crear-consulta.dto';
 import { ActualizarConsultaDto } from './dto/actualizar-consulta.dto';
 import { AuthUser } from '../../common/auth/auth-user.interface';
-import { assertAcceso } from '../../common/auth/access';
+import { assertAcceso, filtroTenantRuntime, scopeClinicoParaCrearV2 } from '../../common/auth/access';
+import { runtimeScopeFromRecord } from '../../common/auth/runtime-v2';
 import { ConsumoService, EstadoConsumo } from '../saas/consumo.service';
 import { SuscripcionesService } from '../saas/suscripciones.service';
 import { AuditoriaService } from '../plataforma/auditoria.service';
@@ -45,15 +46,14 @@ export class ConsultasService {
       throw new NotFoundException(`Paciente ${dto.pacienteId} no existe.`);
     }
     const pacData = pacSnap.data() ?? {};
-    assertAcceso(user, {
-      orgId: typeof pacData.orgId === 'string' ? pacData.orgId : undefined,
-      veterinarioId: typeof pacData.veterinarioId === 'string' ? pacData.veterinarioId : undefined,
-    });
+    const pacienteScope = runtimeScopeFromRecord(pacData);
+    assertAcceso(user, pacienteScope);
 
     const doc: Omit<ConsultaDoc, 'id'> = {
       pacienteId: dto.pacienteId,
       veterinarioId: user.uid,
       orgId: user.orgId,
+      ...scopeClinicoParaCrearV2(user, pacienteScope),
       estado: 'borrador',
       ...(dto.numeroHC ? { numeroHC: dto.numeroHC } : {}),
       ...(dto.citaId ? { citaId: dto.citaId } : {}),
@@ -66,7 +66,7 @@ export class ConsultasService {
   }
 
   async listar(user: AuthUser, pacienteId?: string): Promise<ConsultaDoc[]> {
-    const tenant = user.orgId ? { orgId: user.orgId } : { uid: user.uid };
+    const tenant = filtroTenantRuntime(user);
     return this.consultas.listar(tenant, pacienteId);
   }
 
@@ -217,6 +217,7 @@ export class ConsultasService {
       consultaIdOrigen: consultaId,
       orgId: consulta.orgId ?? null,
       veterinarioId: consulta.veterinarioId ?? null,
+      ...scopeClinicoParaCrearV2(user, consulta),
       autorUid: user.uid,
       contenido,
       creadoEn: admin.firestore.FieldValue.serverTimestamp(),

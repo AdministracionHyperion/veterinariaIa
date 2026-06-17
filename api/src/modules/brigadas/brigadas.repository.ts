@@ -3,6 +3,7 @@ import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
 import { BrigadaDoc, EstadoBrigada, UbicacionBrigada } from './brigada.types';
+import { runtimeScopeFromRecord, type RuntimeTenantFilter } from '../../common/auth/runtime-v2';
 
 @Injectable()
 export class BrigadasRepository {
@@ -44,23 +45,40 @@ export class BrigadasRepository {
     );
   }
 
-  async listar(tenant: { orgId?: string; uid?: string }): Promise<BrigadaDoc[]> {
-    let q: admin.firestore.Query = this.col;
-    if (tenant.orgId) {
-      q = q.where('orgId', '==', tenant.orgId);
-    } else if (tenant.uid) {
-      q = q.where('veterinarioIds', 'array-contains', tenant.uid);
+  async listar(tenant: RuntimeTenantFilter): Promise<BrigadaDoc[]> {
+    const byId = new Map<string, BrigadaDoc>();
+    for (const q of this.queriesTenant(tenant)) {
+      const snap = await q.get();
+      for (const d of snap.docs) {
+        if (!byId.has(d.id)) byId.set(d.id, this.fromSnap(d));
+      }
     }
-    const snap = await q.get();
-    const list = snap.docs.map((d) => this.fromSnap(d));
+    const list = [...byId.values()];
     list.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
     return list;
+  }
+
+  private queriesTenant(tenant: RuntimeTenantFilter): admin.firestore.Query[] {
+    const queries: admin.firestore.Query[] = [];
+    const v2 = this.queryV2(tenant);
+    if (v2) queries.push(v2);
+    if (tenant.orgId) queries.push(this.col.where('orgId', '==', tenant.orgId));
+    else if (tenant.uid) queries.push(this.col.where('veterinarioIds', 'array-contains', tenant.uid));
+    return queries;
+  }
+
+  private queryV2(tenant: RuntimeTenantFilter): admin.firestore.Query | null {
+    if (tenant.entidadId) return this.col.where('entidadId', '==', tenant.entidadId);
+    if (tenant.veterinariaId) return this.col.where('veterinariaId', '==', tenant.veterinariaId);
+    if (tenant.accountId) return this.col.where('accountId', '==', tenant.accountId);
+    return null;
   }
 
   fromSnap(
     snap: admin.firestore.DocumentSnapshot | admin.firestore.QueryDocumentSnapshot,
   ): BrigadaDoc {
     const d = (snap.data() ?? {}) as Record<string, unknown>;
+    const scope = runtimeScopeFromRecord(d);
     const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
     const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
     const ubicRaw = (d.ubicacion ?? {}) as Record<string, unknown>;
@@ -81,7 +99,14 @@ export class BrigadasRepository {
       ubicacion,
       veterinarioIds: vIds,
       orgId: str(d.orgId),
-      entidadId: str(d.entidadId),
+      accountType: scope.accountType,
+      accountId: scope.accountId,
+      entidadId: scope.entidadId,
+      veterinariaId: scope.veterinariaId,
+      planOwnerType: scope.planOwnerType,
+      planOwnerId: scope.planOwnerId,
+      membershipId: scope.membershipId,
+      legacyOrgId: scope.legacyOrgId,
       estado: estado ?? 'planificada',
       totalConsultas: num(d.totalConsultas),
       creadoEn: this.tsToIso(d.creadoEn),

@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { BrigadasRepository } from './brigadas.repository';
 import { BrigadaDoc } from './brigada.types';
 import { AuthUser } from '../../common/auth/auth-user.interface';
-import { assertAccesoBrigada } from '../../common/auth/access';
+import {
+  assertAccesoBrigada,
+  filtroTenantRuntime,
+  scopeClinicoParaCrearV2,
+} from '../../common/auth/access';
 import { CrearBrigadaDto, ActualizarBrigadaDto } from './dto/brigada.dto';
 
 @Injectable()
@@ -10,7 +14,7 @@ export class BrigadasService {
   constructor(private readonly repo: BrigadasRepository) {}
 
   async listar(user: AuthUser): Promise<BrigadaDoc[]> {
-    return this.repo.listar(user.orgId ? { orgId: user.orgId } : { uid: user.uid });
+    return this.repo.listar(filtroTenantRuntime(user));
   }
 
   async obtener(id: string, user: AuthUser): Promise<BrigadaDoc> {
@@ -28,6 +32,7 @@ export class BrigadasService {
       ubicacion: { ...dto.ubicacion },
       veterinarioIds: vIds,
       orgId: user.orgId,
+      ...scopeClinicoParaCrearV2(user),
       estado: dto.estado ?? 'planificada',
     });
   }

@@ -32,6 +32,18 @@ export interface AuthUser {
   // pueden faltar en usuarios legacy que todavia no migraron a una org.
   orgId?: string;
   rol?: Rol;
+  // Claims V2 opcionales. Se agregan al mismo objeto de runtime para que los
+  // endpoints existentes puedan seguir recibiendo AuthUser sin romper legacy.
+  v?: 2;
+  role?: RolV2;
+  accountType?: AccountTypeV2;
+  accountId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
+  membershipId?: string;
+  planOwnerType?: PlanOwnerTypeV2;
+  planOwnerId?: string;
+  vinculoTipo?: VinculoTipoV2;
 }
 
 // Representa un contexto V2 ya resuelto. No reemplaza `AuthUser` todavia: Fase 0

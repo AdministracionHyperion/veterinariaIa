@@ -3,6 +3,7 @@ import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
 import { VacunaDoc } from './vacuna.types';
+import { runtimeScopeFromRecord, type RuntimeTenantFilter } from '../../common/auth/runtime-v2';
 
 @Injectable()
 export class VacunasRepository {
@@ -41,23 +42,51 @@ export class VacunasRepository {
     return snap.docs.map((d) => this.fromSnap(d));
   }
 
-  async listarPorTenant(tenant: { orgId?: string; uid?: string }): Promise<VacunaDoc[]> {
-    let q: admin.firestore.Query = this.col;
-    if (tenant.orgId) q = q.where('orgId', '==', tenant.orgId);
-    else if (tenant.uid) q = q.where('veterinarioId', '==', tenant.uid);
-    const snap = await q.get();
-    return snap.docs.map((d) => this.fromSnap(d));
+  async listarPorTenant(tenant: RuntimeTenantFilter): Promise<VacunaDoc[]> {
+    const byId = new Map<string, VacunaDoc>();
+    for (const q of this.queriesTenant(tenant)) {
+      const snap = await q.get();
+      for (const d of snap.docs) {
+        if (!byId.has(d.id)) byId.set(d.id, this.fromSnap(d));
+      }
+    }
+    return [...byId.values()];
+  }
+
+  private queriesTenant(tenant: RuntimeTenantFilter): admin.firestore.Query[] {
+    const queries: admin.firestore.Query[] = [];
+    const v2 = this.queryV2(tenant);
+    if (v2) queries.push(v2);
+    if (tenant.orgId) queries.push(this.col.where('orgId', '==', tenant.orgId));
+    else if (tenant.uid) queries.push(this.col.where('veterinarioId', '==', tenant.uid));
+    return queries;
+  }
+
+  private queryV2(tenant: RuntimeTenantFilter): admin.firestore.Query | null {
+    if (tenant.entidadId) return this.col.where('entidadId', '==', tenant.entidadId);
+    if (tenant.veterinariaId) return this.col.where('veterinariaId', '==', tenant.veterinariaId);
+    if (tenant.accountId) return this.col.where('accountId', '==', tenant.accountId);
+    return null;
   }
 
   fromSnap(
     snap: admin.firestore.DocumentSnapshot | admin.firestore.QueryDocumentSnapshot,
   ): VacunaDoc {
     const d = (snap.data() ?? {}) as Record<string, unknown>;
+    const scope = runtimeScopeFromRecord(d);
     const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
     return {
       id: snap.id,
       orgId: str(d.orgId),
       veterinarioId: str(d.veterinarioId),
+      accountType: scope.accountType,
+      accountId: scope.accountId,
+      entidadId: scope.entidadId,
+      veterinariaId: scope.veterinariaId,
+      planOwnerType: scope.planOwnerType,
+      planOwnerId: scope.planOwnerId,
+      membershipId: scope.membershipId,
+      legacyOrgId: scope.legacyOrgId,
       pacienteId: str(d.pacienteId) ?? '',
       nombre: str(d.nombre) ?? '',
       aplicada: str(d.aplicada),

@@ -3,7 +3,7 @@ import { PacientesService } from '../../src/modules/pacientes/pacientes.service'
 import { PacientesRepository } from '../../src/modules/pacientes/pacientes.repository';
 import { PacienteDoc } from '../../src/modules/pacientes/paciente.types';
 import { ActualizarPacienteDto } from '../../src/modules/pacientes/dto/paciente.dto';
-import { AuthUser } from '../../src/common/auth/auth-user.interface';
+import { AuthUser, AuthUserV2 } from '../../src/common/auth/auth-user.interface';
 import { formatoPacId } from '../../src/common/firebase/collections';
 
 // Repo en memoria: simula Firestore para probar la logica del service sin emulador.
@@ -31,15 +31,31 @@ class FakeRepo {
   async softDelete(id: string): Promise<void> {
     this.store.set(id, { ...(this.store.get(id) as PacienteDoc), deletedAt: '2026-01-01' });
   }
-  async listar(tenant: { orgId?: string; uid?: string }): Promise<PacienteDoc[]> {
+  async listar(tenant: { orgId?: string; uid?: string; accountId?: string; entidadId?: string; veterinariaId?: string }): Promise<PacienteDoc[]> {
     return [...this.store.values()]
-      .filter((p) => (tenant.orgId ? p.orgId === tenant.orgId : p.veterinarioId === tenant.uid))
+      .filter((p) => {
+        if (tenant.entidadId && p.entidadId === tenant.entidadId) return true;
+        if (tenant.veterinariaId && p.veterinariaId === tenant.veterinariaId) return true;
+        if (tenant.accountId && p.accountId === tenant.accountId) return true;
+        return tenant.orgId ? p.orgId === tenant.orgId : p.veterinarioId === tenant.uid;
+      })
       .filter((p) => p.deletedAt == null);
   }
 }
 
 const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
 const otro: AuthUser = { uid: 'u2', orgId: 'orgB', rol: 'vet' };
+const vetIndependienteV2: AuthUserV2 = {
+  uid: 'vet-ind',
+  rol: 'vet',
+  v: 2,
+  role: 'veterinario',
+  accountType: 'vet_individual',
+  accountId: 'vet_vet-ind',
+  membershipId: 'm-vet-ind',
+  planOwnerType: 'vet',
+  planOwnerId: 'vet_vet-ind',
+};
 
 function svcWith(): { svc: PacientesService; repo: FakeRepo } {
   const repo = new FakeRepo();
@@ -60,6 +76,20 @@ describe('PacientesService', () => {
     expect(p2.codigo).toBe('PAC-000002');
     expect(p1.orgId).toBe('orgA');
     expect(p1.veterinarioId).toBe('u1');
+  });
+
+  it('crea paciente V2 con scope canonico server-side', async () => {
+    const { svc, repo } = svcWith();
+    const p = await svc.crear({ nombre: 'Solo' }, vetIndependienteV2);
+    expect(p).toMatchObject({
+      accountType: 'vet_individual',
+      accountId: 'vet_vet-ind',
+      planOwnerType: 'vet',
+      planOwnerId: 'vet_vet-ind',
+      membershipId: 'm-vet-ind',
+      veterinarioId: 'vet-ind',
+    });
+    expect(repo.contador.get('vet_vet-ind')).toBe(1);
   });
 
   it('contador de codigo es independiente por tenant', async () => {
@@ -88,6 +118,14 @@ describe('PacientesService', () => {
     const { svc } = svcWith();
     const p = await svc.crear({ nombre: 'Rex' }, user);
     await expect(svc.obtener(p.id, otro)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('superadmin V2 no crea pacientes por endpoint tenant normal', async () => {
+    const { svc } = svcWith();
+    const superadminV2: AuthUserV2 = { uid: 'root', rol: 'superadmin', v: 2, role: 'superadmin' };
+    await expect(svc.crear({ nombre: 'Global' }, superadminV2)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 
   it('actualizar respeta acceso y persiste cambios', async () => {

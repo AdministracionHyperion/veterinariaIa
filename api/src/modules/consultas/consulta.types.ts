@@ -1,6 +1,5 @@
-// Tipos de dominio de consulta. No es el tipo completo del frontend; solo lo que el
-// backend necesita leer/escribir. Mantenemos veterinarioId por compatibilidad y
-// agregamos orgId (multi-tenant).
+import type { AccountTypeV2, PlanOwnerTypeV2 } from '../../common/auth/auth-user.interface';
+
 export interface ConsultaSoap {
   subjetivo?: string;
   objetivo?: string;
@@ -25,7 +24,15 @@ export interface ConsultaDoc {
   pacienteId?: string;
   veterinarioId?: string;
   orgId?: string;
-  /** Cita de agenda que originó esta consulta. */
+  accountType?: AccountTypeV2;
+  accountId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
+  planOwnerType?: PlanOwnerTypeV2;
+  planOwnerId?: string;
+  membershipId?: string;
+  legacyOrgId?: string;
+  /** Cita de agenda que origino esta consulta. */
   citaId?: string;
   estado?: 'procesando' | 'borrador' | 'aprobada' | 'error';
   audioUrl?: string;

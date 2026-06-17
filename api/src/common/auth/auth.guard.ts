@@ -6,7 +6,15 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { FirebaseService } from '../firebase/firebase.service';
-import { AuthUser, Rol, RequestWithUser } from './auth-user.interface';
+import {
+  AccountTypeV2,
+  AuthUser,
+  PlanOwnerTypeV2,
+  Rol,
+  RolV2,
+  RequestWithUser,
+  VinculoTipoV2,
+} from './auth-user.interface';
 import { IS_PUBLIC_KEY } from './public.decorator';
 
 // Verifica el header Authorization: Bearer <Firebase ID token>, valida el token con
@@ -40,6 +48,16 @@ export class AuthGuard implements CanActivate {
         // los claims pueden no existir todavia (usuario legacy sin org).
         orgId: typeof decoded.orgId === 'string' ? decoded.orgId : undefined,
         rol: this.parseRol(decoded.rol),
+        v: decoded.v === 2 ? 2 : undefined,
+        role: this.parseRolV2(decoded.role),
+        accountType: this.parseAccountType(decoded.accountType),
+        accountId: typeof decoded.accountId === 'string' ? decoded.accountId : undefined,
+        entidadId: typeof decoded.entidadId === 'string' ? decoded.entidadId : undefined,
+        veterinariaId: typeof decoded.veterinariaId === 'string' ? decoded.veterinariaId : undefined,
+        membershipId: typeof decoded.membershipId === 'string' ? decoded.membershipId : undefined,
+        planOwnerType: this.parsePlanOwnerType(decoded.planOwnerType),
+        planOwnerId: typeof decoded.planOwnerId === 'string' ? decoded.planOwnerId : undefined,
+        vinculoTipo: this.parseVinculoTipo(decoded.vinculoTipo),
       };
       req.user = user;
       return true;
@@ -58,6 +76,33 @@ export class AuthGuard implements CanActivate {
   private parseRol(rol: unknown): Rol | undefined {
     return rol === 'superadmin' || rol === 'admin' || rol === 'vet' || rol === 'asistente'
       ? rol
+      : undefined;
+  }
+
+  private parseRolV2(role: unknown): RolV2 | undefined {
+    return role === 'superadmin' ||
+      role === 'admin_entidad' ||
+      role === 'admin_veterinaria' ||
+      role === 'veterinario' ||
+      role === 'asistente' ||
+      role === 'sistema'
+      ? role
+      : undefined;
+  }
+
+  private parseAccountType(value: unknown): AccountTypeV2 | undefined {
+    return value === 'vet_individual' || value === 'veterinaria' || value === 'entidad'
+      ? value
+      : undefined;
+  }
+
+  private parsePlanOwnerType(value: unknown): PlanOwnerTypeV2 | undefined {
+    return value === 'vet' || value === 'veterinaria' || value === 'entidad' ? value : undefined;
+  }
+
+  private parseVinculoTipo(value: unknown): VinculoTipoV2 | undefined {
+    return value === 'staff' || value === 'freelance' || value === 'owner' || value === 'sistema'
+      ? value
       : undefined;
   }
 }
