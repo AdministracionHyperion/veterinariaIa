@@ -1,8 +1,19 @@
 import { apiClient } from '../../lib/apiClient';
 
+export type PerfilRol =
+  | 'superadmin'
+  | 'admin'
+  | 'admin_entidad'
+  | 'admin_veterinaria'
+  | 'vet'
+  | 'veterinario'
+  | 'asistente';
+
+export type MiembroRol = Exclude<PerfilRol, 'superadmin'>;
+
 export interface Miembro {
   uid: string;
-  rol: 'admin' | 'vet' | 'asistente';
+  rol: MiembroRol;
   bloqueado: boolean;
 }
 
@@ -10,7 +21,7 @@ export interface MeProfile {
   uid: string;
   email: string | null;
   orgId: string | null;
-  rol: 'superadmin' | 'admin' | 'vet' | 'asistente' | null;
+  rol: PerfilRol | null;
   nombre: string | null;
   foto: string | null;
   telefono: string | null;
@@ -34,7 +45,7 @@ export interface ActualizarPerfilInput {
 export const crearInvitacion = async (
   orgId: string,
   email: string,
-  rol: 'admin' | 'vet' | 'asistente',
+  rol: MiembroRol,
 ): Promise<{ token: string; expiraEn: string }> => {
   const res = await apiClient.post<{ token: string; expiraEn: string }>('/v1/invitaciones', {
     orgId,
