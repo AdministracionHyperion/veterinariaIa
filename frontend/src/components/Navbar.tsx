@@ -123,7 +123,7 @@ const Navbar: React.FC = () => {
   const showSession = !!firebaseUser;
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-slate-100 bg-white/80 backdrop-blur-md">
+    <nav className="sticky top-0 z-50 border-b border-slate-100 bg-white/90 backdrop-blur-md">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 justify-between items-center">
           <div className="flex items-center gap-8">
@@ -145,7 +145,7 @@ const Navbar: React.FC = () => {
                     <Link
                       key={item.id}
                       to={item.path}
-                      className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                      className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
                         isNavActive(item.path)
                           ? 'bg-[#0F6E56]/10 text-[#0F6E56]'
                           : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'

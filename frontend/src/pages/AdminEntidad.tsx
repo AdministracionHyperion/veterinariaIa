@@ -40,12 +40,25 @@ const AdminEntidad: React.FC = () => {
 
   return (
     <div style={{ display: 'grid', gap: 20, maxWidth: 900, margin: '0 auto' }}>
-      <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text)' }}>Panel de la entidad</h1>
+      <div>
+        <p style={{ color: '#0F6E56', fontSize: 12, fontWeight: 800, textTransform: 'uppercase' }}>
+          Administracion
+        </p>
+        <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text)', marginTop: 4 }}>
+          Panel de la entidad
+        </h1>
+        <p style={{ color: 'var(--muted)', fontSize: 14, marginTop: 4 }}>
+          Vision consolidada de consumo, metricas y equipo vinculado.
+        </p>
+      </div>
       <BusinessOverview rol={me?.rol} />
       <MetricsPanel rol={me?.rol} />
 
       <Card>
-        <h2 style={{ fontWeight: 700, marginBottom: 12 }}>Invitar veterinario</h2>
+        <h2 style={{ fontWeight: 800, marginBottom: 4 }}>Invitar veterinario</h2>
+        <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 12 }}>
+          Genera un enlace temporal para sumar usuarios al contexto de la entidad.
+        </p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <input
             type="email"
@@ -69,7 +82,10 @@ const AdminEntidad: React.FC = () => {
       </Card>
 
       <Card>
-        <h2 style={{ fontWeight: 700, marginBottom: 12 }}>Miembros</h2>
+        <h2 style={{ fontWeight: 800, marginBottom: 4 }}>Miembros</h2>
+        <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 12 }}>
+          Equipo actual y bloqueos operativos.
+        </p>
         {miembros.isLoading && <p style={{ color: 'var(--muted)' }}>Cargando...</p>}
         {(miembros.data ?? []).length === 0 && !miembros.isLoading && (
           <p style={{ color: 'var(--muted)' }}>Aun no hay miembros.</p>

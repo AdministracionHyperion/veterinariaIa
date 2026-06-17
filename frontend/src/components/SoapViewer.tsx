@@ -24,8 +24,12 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
 
   if (!soap && !isEditing) {
     return (
-      <div className="text-center py-8 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-        <p className="text-slate-500 text-sm">No hay notas SOAP generadas para esta consulta.</p>
+      <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
+        <FileSearch className="mx-auto mb-2 h-8 w-8 text-slate-300" />
+        <p className="text-sm font-semibold text-slate-600">No hay notas SOAP generadas para esta consulta.</p>
+        <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
+          Cuando exista una nota clinica, se mostrara aqui en formato Subjetivo, Objetivo, Analisis y Plan.
+        </p>
       </div>
     );
   }
@@ -92,14 +96,14 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
   ];
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-      <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/40 px-6 py-4">
+    <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+      <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
-          <h3 className="font-bold text-slate-800">Nota Médica SOAP</h3>
-          <p className="text-xs text-slate-500">Estructura clínica generada automáticamente por IA</p>
+          <h3 className="font-bold text-slate-800">Nota Medica SOAP</h3>
+          <p className="text-xs text-slate-500">Estructura clinica editable, compatible con texto existente.</p>
         </div>
         {onSave && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {isEditing ? (
               <>
                 <button
@@ -135,7 +139,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
         )}
       </div>
 
-      <div className="p-6 space-y-6">
+      <div className="space-y-6 p-5 sm:p-6">
         <DiagnosticoEstructuradoPanel
           value={visibleSoap.diagnosticoEstructurado}
           analisisTexto={visibleSoap.analisis}
@@ -150,7 +154,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
           }
         />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {soapSections.map((sec) => (
           <div
             key={sec.key}

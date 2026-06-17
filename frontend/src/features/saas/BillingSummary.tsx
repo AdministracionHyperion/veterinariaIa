@@ -58,12 +58,14 @@ const BillingSummary: React.FC<BillingSummaryProps> = ({
       <section aria-label="Estado de cuenta y pagos" className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 ring-1 ring-slate-200">
               <ReceiptText className="h-5 w-5" />
             </div>
             <div>
               <h2 className="text-base font-black text-slate-900">Estado de cuenta y pagos</h2>
-              <p className="mt-1 text-sm text-slate-500">{estadoCuenta.detalle}</p>
+              <p className="mt-1 text-sm text-slate-500">
+                {estadoCuenta.detalle} Los pagos se muestran solo cuando existen registros disponibles.
+              </p>
             </div>
           </div>
           <Badge estado={estadoCuenta.badgeEstado}>{estadoCuenta.label}</Badge>
@@ -73,7 +75,7 @@ const BillingSummary: React.FC<BillingSummaryProps> = ({
         {!isLoading && pagos.length === 0 && (
           <EmptyState
             titulo="Sin pagos recientes"
-            mensaje="No hay pagos recientes para mostrar en este contexto."
+            mensaje="No hay pagos recientes para mostrar. Cuando haya pagos confirmados o pendientes, apareceran aqui con su estado y referencia."
           />
         )}
         {!isLoading && pagos.length > 0 && (
@@ -83,11 +85,11 @@ const BillingSummary: React.FC<BillingSummaryProps> = ({
               const id = pago.reference ?? pago.transactionId ?? pago.id ?? `pago-${index + 1}`;
               return (
                 <li key={id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-sm font-bold text-slate-800">{id}</p>
+                  <div className="min-w-0">
+                    <p className="break-all text-sm font-bold text-slate-800">{id}</p>
                     <p className="text-xs text-slate-500">{fecha ?? 'Fecha no disponible'}</p>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <span className="text-sm font-semibold text-slate-700">
                       {formatCOPFromCents(pago.amountInCents)}
                     </span>

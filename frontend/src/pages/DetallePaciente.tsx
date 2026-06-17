@@ -202,7 +202,7 @@ const DetallePaciente: React.FC = () => {
 
         <Link
           to={`/pacientes/${paciente.id}/consultas/nueva`}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#0F6E56] hover:bg-[#0c5945] px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-[#0F6E56]/15 transition-all"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F6E56] px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-[#0F6E56]/15 transition-all hover:bg-[#0c5945] sm:w-auto"
         >
           <Plus className="h-4 w-4" />
           Nueva Consulta

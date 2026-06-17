@@ -54,7 +54,7 @@ const DiagnosticoEstructuradoPanel: React.FC<Props> = ({
       <div className="flex flex-col gap-1 border-b border-emerald-100/70 pb-3">
         <h3 className="text-sm font-bold text-slate-800">Diagnostico estructurado</h3>
         <p className="text-xs text-slate-500">
-          Catalogo base opcional; conserva el analisis clinico textual existente.
+          Catalogo base opcional. El analisis clinico textual se conserva sin cambios.
         </p>
       </div>
 
@@ -115,13 +115,13 @@ const DiagnosticoEstructuradoPanel: React.FC<Props> = ({
       ) : (
         <div className="mt-4 space-y-3">
           <div>
-            <span className="inline-flex rounded-full bg-white px-3 py-1 text-xs font-bold text-[#0F6E56] ring-1 ring-emerald-100">
+            <span className="inline-flex max-w-full rounded-full bg-white px-3 py-1 text-xs font-bold text-[#0F6E56] ring-1 ring-emerald-100">
               {descripcionDiagnostico(value, analisisTexto)}
             </span>
           </div>
           {!value && analisisTexto.trim() && (
-            <p className="text-xs leading-5 text-slate-600">
-              Texto libre del analisis: {analisisTexto}
+            <p className="rounded-xl border border-white/80 bg-white/70 p-3 text-xs leading-5 text-slate-600">
+              <span className="font-bold text-slate-700">Texto libre del analisis:</span> {analisisTexto}
             </p>
           )}
         </div>

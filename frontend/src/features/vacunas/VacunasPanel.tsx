@@ -106,14 +106,19 @@ const VacunasPanel: React.FC<{
 
   return (
     <Card>
-      <h2 style={{ fontWeight: 700, marginBottom: 12 }}>Vacunas</h2>
+      <div style={{ marginBottom: 12 }}>
+        <h2 style={{ fontWeight: 800, color: 'var(--text)' }}>Vacunas</h2>
+        <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: 4 }}>
+          Registro de inmunizaciones y proximas dosis del paciente. No se muestran recordatorios automaticos.
+        </p>
+      </div>
 
       {catalogo.length > 0 && (
         <div
           aria-label="Catalogo base de vacunas"
           style={{
             border: '1px solid var(--border)',
-            borderRadius: 8,
+            borderRadius: 12,
             padding: 12,
             marginBottom: 12,
             background: 'rgba(15, 110, 86, 0.04)',
@@ -123,7 +128,7 @@ const VacunasPanel: React.FC<{
             <div style={{ flex: 1, minWidth: 180 }}>
               <strong style={{ display: 'block', fontSize: 14 }}>Catalogo base por especie</strong>
               <span style={{ color: 'var(--muted)', fontSize: 13 }}>
-                Solo lectura. Puedes usarlo como referencia o escribir una vacuna propia.
+                Solo lectura. Usa una referencia del catalogo o registra una vacuna propia.
               </span>
             </div>
             <select
@@ -159,7 +164,7 @@ const VacunasPanel: React.FC<{
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12, alignItems: 'end' }}>
         <input
           aria-label="Nombre de la vacuna"
           placeholder="Vacuna (ej. Rabia)"
@@ -191,7 +196,23 @@ const VacunasPanel: React.FC<{
           <Skeleton height={36} />
         </div>
       ) : (vacunas.data ?? []).length === 0 ? (
-        <p style={{ color: 'var(--muted)' }}>Sin vacunas registradas.</p>
+        <div
+          style={{
+            border: '1px dashed var(--border)',
+            borderRadius: 12,
+            padding: 20,
+            textAlign: 'center',
+            color: 'var(--muted)',
+            background: 'rgba(148, 163, 184, 0.08)',
+          }}
+        >
+          <strong style={{ display: 'block', color: 'var(--text)', marginBottom: 4 }}>
+            Sin vacunas registradas.
+          </strong>
+          <span style={{ fontSize: 13 }}>
+            Agrega una vacuna aplicada o una proxima dosis para iniciar el seguimiento.
+          </span>
+        </div>
       ) : (
         <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
           {(vacunas.data ?? []).map((v) => {

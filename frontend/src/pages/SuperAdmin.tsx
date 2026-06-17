@@ -35,7 +35,15 @@ const SuperAdmin: React.FC = () => {
 
   return (
     <div style={{ display: 'grid', gap: 20, maxWidth: 980, margin: '0 auto' }}>
-      <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text)' }}>Super Admin</h1>
+      <div>
+        <p style={{ color: '#0F6E56', fontSize: 12, fontWeight: 800, textTransform: 'uppercase' }}>
+          Soporte plataforma
+        </p>
+        <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text)', marginTop: 4 }}>Super Admin</h1>
+        <p style={{ color: 'var(--muted)', fontSize: 14, marginTop: 4 }}>
+          Planes, pagos recientes y metricas globales para soporte operativo.
+        </p>
+      </div>
       <MetricsPanel rol={me?.rol} />
       <BillingSummary pagos={pagos.data ?? []} isLoading={pagos.isLoading} />
 

@@ -48,8 +48,9 @@ const Suscripcion: React.FC = () => {
   return (
     <div className="mx-auto grid max-w-5xl gap-5">
       <div>
-        <h1 className="text-2xl font-black text-slate-900">Suscripcion</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="text-xs font-bold uppercase tracking-wider text-[#0F6E56]">Cuenta y plan</p>
+        <h1 className="mt-1 text-2xl font-black text-slate-900">Suscripcion</h1>
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">
           Plan, consumo, estado de cuenta y checkout seguro para la cuenta activa.
         </p>
       </div>
@@ -62,7 +63,7 @@ const Suscripcion: React.FC = () => {
           <div>
             <h2 className="text-base font-black text-slate-900">Pagar o cambiar plan</h2>
             <p className="mt-1 text-sm text-slate-500">
-              El monto final y la referencia se calculan en el servidor antes de abrir Wompi.
+              El monto final, la referencia y la firma se calculan en el servidor antes de abrir Wompi.
             </p>
           </div>
 

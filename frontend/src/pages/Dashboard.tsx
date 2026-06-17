@@ -148,13 +148,13 @@ const Dashboard: React.FC = () => {
   return (
     <div className="space-y-8 animate-fade-in">
       {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F6E56] to-[#0a5240] text-white p-6 sm:p-8 shadow-xl shadow-[#0F6E56]/15">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F6E56] to-[#0a5240] p-6 text-white shadow-xl shadow-[#0F6E56]/15 sm:p-8">
         <div className="absolute top-[-20%] right-[-10%] w-[40%] h-[150%] rounded-full bg-white/5 blur-3xl"></div>
         <div className="absolute bottom-[-30%] left-[-5%] w-[25%] h-[120%] rounded-full bg-white/5 blur-3xl"></div>
         <div className="relative z-10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <span className="text-xs font-semibold text-emerald-200 uppercase tracking-wider bg-white/10 px-3 py-1 rounded-full">
-              Panel de control - {rolLabel(rol)}
+              Centro operativo - {rolLabel(rol)}
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mt-2 mb-1">
               Hola, Dr. {user?.nombre || 'Veterinario'}
@@ -168,7 +168,7 @@ const Dashboard: React.FC = () => {
             <div className="flex gap-3 shrink-0">
               <Link
                 to="/pacientes/nuevo"
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#0F6E56] hover:bg-emerald-50 transition-colors shadow-md shadow-black/5"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#0F6E56] shadow-md shadow-black/5 transition-colors hover:bg-emerald-50 sm:w-auto"
               >
                 <Plus className="h-4 w-4" />
                 Nuevo Paciente
@@ -183,7 +183,7 @@ const Dashboard: React.FC = () => {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-black text-slate-900">Modulos disponibles</h2>
-              <p className="text-sm text-slate-500">Accesos seguros segun tu rol y contexto actual.</p>
+              <p className="text-sm text-slate-500">Accesos seguros para el rol activo y su contexto de cuenta.</p>
             </div>
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

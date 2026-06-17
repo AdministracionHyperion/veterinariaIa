@@ -19,9 +19,9 @@ interface BusinessOverviewProps {
 }
 
 const dato = (label: string, value: React.ReactNode) => (
-  <div>
+  <div className="rounded-xl border border-slate-100 bg-white/70 p-3">
     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
-    <div className="mt-1 text-sm font-semibold text-slate-800">{value}</div>
+    <div className="mt-1 break-words text-sm font-semibold text-slate-800">{value}</div>
   </div>
 );
 
@@ -52,12 +52,15 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, compact = fals
       <section aria-label="Resumen de negocio" className="space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F6E56]/10 text-[#0F6E56]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F6E56]/10 text-[#0F6E56] ring-1 ring-[#0F6E56]/10">
               <CreditCard className="h-5 w-5" />
             </div>
             <div>
               <h2 className="text-base font-black text-slate-900">Plan, consumo y estado</h2>
-              <p className="mt-1 text-sm text-slate-500">{consumoScopeLabel(rol)}</p>
+              <p className="mt-1 text-sm text-slate-500">
+                <span>{consumoScopeLabel(rol)}</span>
+                <span> con datos reales de la cuenta activa.</span>
+              </p>
             </div>
           </div>
           <Badge estado={estado.badgeEstado}>{estado.label}</Badge>
@@ -71,7 +74,7 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, compact = fals
         )}
 
         {!suscripcion.isLoading && !suscripcion.isError && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {dato('Plan actual', planLabel)}
             {dato('Ciclo', sub?.ciclo ?? 'No definido')}
             {dato('Vigencia', vigenteHasta ?? trialHasta ?? 'Sin vencimiento registrado')}
@@ -79,8 +82,8 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, compact = fals
           </div>
         )}
 
-        <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
-          <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-4">
+          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <Gauge className="h-4 w-4 text-[#0F6E56]" />
               <h3 className="text-sm font-bold text-slate-900">Consumo del periodo</h3>
@@ -104,10 +107,10 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, compact = fals
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={porcentaje}
-                className="h-3 overflow-hidden rounded-full bg-white"
+                className="h-3 overflow-hidden rounded-full bg-white ring-1 ring-slate-100"
               >
                 <div
-                  className="h-full rounded-full bg-[#0F6E56]"
+                  className={`h-full rounded-full ${consumo.data.bloqueado ? 'bg-red-500' : consumo.data.alcanzo80 ? 'bg-amber-500' : 'bg-[#0F6E56]'}`}
                   style={{ width: `${porcentaje}%` }}
                 />
               </div>
@@ -116,10 +119,14 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, compact = fals
                   {consumo.data.usados} usados
                   {typeof limite === 'number' ? ` de ${limite}` : ''}
                 </span>
-                <span>{porcentaje}%</span>
+                <span className="font-bold text-slate-800">{porcentaje}%</span>
               </div>
               {(consumo.data.alcanzo80 || consumo.data.bloqueado) && (
-                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                <div className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${
+                  consumo.data.bloqueado
+                    ? 'border-red-200 bg-red-50 text-red-800'
+                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                }`}>
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
                     {consumo.data.bloqueado
@@ -140,7 +147,7 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, compact = fals
           {puedeGestionarPlan && (
             <Link
               to="/suscripcion"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-[#0F6E56] transition-colors hover:border-[#0F6E56]/40 hover:bg-[#0F6E56]/5"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-[#0F6E56] transition-colors hover:border-[#0F6E56]/40 hover:bg-[#0F6E56]/5 sm:w-auto"
             >
               Gestionar suscripcion
               <ArrowRight className="h-4 w-4" />

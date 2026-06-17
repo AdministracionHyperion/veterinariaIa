@@ -44,7 +44,7 @@ const AdminVeterinaria: React.FC = () => {
           {rolLabel(me?.rol)}
         </p>
         <h1 className="mt-1 text-2xl font-black text-slate-900">Mi veterinaria</h1>
-        <p className="mt-2 max-w-3xl text-sm text-slate-500">
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
           Gestiona la operacion diaria de la sede: equipo, pacientes, agenda, consumo y flujo clinico.
         </p>
       </div>
