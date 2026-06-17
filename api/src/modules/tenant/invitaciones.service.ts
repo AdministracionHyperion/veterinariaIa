@@ -7,7 +7,16 @@ import { TenantService } from './tenant.service';
 import { SuscripcionesService } from '../saas/suscripciones.service';
 import { NotificacionesService } from '../plataforma/notificaciones.service';
 import { AuditoriaService } from '../plataforma/auditoria.service';
-import { AuthUser, Rol } from '../../common/auth/auth-user.interface';
+import {
+  AccountTypeV2,
+  AuthUser,
+  PlanOwnerTypeV2,
+  Rol,
+  RolV2,
+  VinculoTipoV2,
+} from '../../common/auth/auth-user.interface';
+
+type RolInvitacionV2 = Exclude<RolV2, 'superadmin' | 'sistema'>;
 
 interface PayloadInvitacion {
   id: string;
@@ -21,12 +30,42 @@ interface InvitacionDoc {
   orgId: string;
   email: string;
   rol: Rol;
+  role?: RolInvitacionV2;
+  accountType?: AccountTypeV2;
+  accountId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
+  planOwnerType?: PlanOwnerTypeV2;
+  planOwnerId?: string;
+  vinculoTipo?: VinculoTipoV2;
   exp: number;
   creadoPor: string;
   usadaEn?: admin.firestore.Timestamp;
   usadaPor?: string;
   revocadaEn?: admin.firestore.Timestamp;
   revocadaPor?: string;
+}
+
+interface AceptarInvitacionClienteNoConfiable {
+  role?: unknown;
+  rol?: unknown;
+  accountId?: unknown;
+  entidadId?: unknown;
+  veterinariaId?: unknown;
+  planOwnerId?: unknown;
+}
+
+interface InvitacionAceptada {
+  orgId: string;
+  rol: Rol;
+  role?: RolInvitacionV2;
+  accountType?: AccountTypeV2;
+  accountId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
+  planOwnerType?: PlanOwnerTypeV2;
+  planOwnerId?: string;
+  vinculoTipo?: VinculoTipoV2;
 }
 
 // Invitaciones persistidas, one-time-use, expirables y revocables. El token es opaco
@@ -150,7 +189,11 @@ export class InvitacionesService {
     return payload;
   }
 
-  async aceptar(token: string, user: AuthUser): Promise<{ orgId: string; rol: Rol }> {
+  async aceptar(
+    token: string,
+    user: AuthUser,
+    _cliente?: AceptarInvitacionClienteNoConfiable,
+  ): Promise<InvitacionAceptada> {
     const payload = this.verificar(token);
     const emailUsuario = user.email ? this.normalizarEmail(user.email) : null;
     if (!emailUsuario || emailUsuario !== payload.email) {
@@ -174,6 +217,18 @@ export class InvitacionesService {
       if (Date.now() > data.exp) {
         throw new ForbiddenException('La invitacion expiro.');
       }
+      const trusted: InvitacionAceptada = {
+        orgId: data.orgId,
+        rol: data.rol,
+        role: data.role,
+        accountType: data.accountType,
+        accountId: data.accountId,
+        entidadId: data.entidadId,
+        veterinariaId: data.veterinariaId,
+        planOwnerType: data.planOwnerType,
+        planOwnerId: data.planOwnerId,
+        vinculoTipo: data.vinculoTipo,
+      };
       tx.set(
         ref,
         {
@@ -182,7 +237,7 @@ export class InvitacionesService {
         },
         { merge: true },
       );
-      return { orgId: data.orgId, rol: data.rol };
+      return trusted;
     });
 
     const miembro = await this.tenant.asignarMiembro(invitacion.orgId, user.uid, invitacion.rol);
@@ -198,6 +253,10 @@ export class InvitacionesService {
       'Nuevo veterinario activo',
       `${user.email ?? user.uid} acepto la invitacion y se unio a la entidad.`,
     );
-    return { orgId: miembro.orgId, rol: miembro.rol };
+    return {
+      ...invitacion,
+      orgId: miembro.orgId,
+      rol: miembro.rol,
+    };
   }
 }

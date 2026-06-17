@@ -23,6 +23,25 @@ function build(libres = 3) {
   return { svc, tenant, notis, auditoria, fs };
 }
 
+async function crearInvitacionConScopeV2() {
+  const ctx = build();
+  const { token, invitacionId } = await ctx.svc.crear('orgA', 'vet@x.com', 'vet', admin);
+  const path = `invitaciones/${invitacionId}`;
+  const actual = ctx.fs.store.get(path) ?? {};
+  ctx.fs.store.set(path, {
+    ...actual,
+    role: 'veterinario',
+    accountType: 'veterinaria',
+    accountId: 'account-server',
+    entidadId: 'entidad-server',
+    veterinariaId: 'veterinaria-server',
+    planOwnerType: 'entidad',
+    planOwnerId: 'plan-owner-server',
+    vinculoTipo: 'staff',
+  });
+  return { ...ctx, token };
+}
+
 describe('InvitacionesService', () => {
   const OLD = process.env;
   beforeEach(() => {
@@ -78,6 +97,43 @@ describe('InvitacionesService', () => {
     expect(notis.notificarAdminsEntidad).toHaveBeenCalled();
   });
 
+  it('aceptar ignora role=superadmin enviado por cliente y conserva el rol de la invitacion', async () => {
+    const { svc, tenant, token } = await crearInvitacionConScopeV2();
+    const res = await svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' }, { role: 'superadmin' });
+
+    expect(res.rol).toBe('vet');
+    expect(res.role).toBe('veterinario');
+    expect(tenant.asignarMiembro).toHaveBeenCalledWith('orgA', 'nuevoVet', 'vet');
+  });
+
+  it('aceptar ignora accountId enviado por cliente y conserva el de la invitacion', async () => {
+    const { svc, token } = await crearInvitacionConScopeV2();
+    const res = await svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' }, { accountId: 'account-evil' });
+
+    expect(res.accountId).toBe('account-server');
+  });
+
+  it('aceptar ignora entidadId enviado por cliente y conserva el de la invitacion', async () => {
+    const { svc, token } = await crearInvitacionConScopeV2();
+    const res = await svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' }, { entidadId: 'entidad-evil' });
+
+    expect(res.entidadId).toBe('entidad-server');
+  });
+
+  it('aceptar ignora veterinariaId enviado por cliente y conserva el de la invitacion', async () => {
+    const { svc, token } = await crearInvitacionConScopeV2();
+    const res = await svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' }, { veterinariaId: 'veterinaria-evil' });
+
+    expect(res.veterinariaId).toBe('veterinaria-server');
+  });
+
+  it('aceptar ignora planOwnerId enviado por cliente y conserva el de la invitacion', async () => {
+    const { svc, token } = await crearInvitacionConScopeV2();
+    const res = await svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' }, { planOwnerId: 'plan-owner-evil' });
+
+    expect(res.planOwnerId).toBe('plan-owner-server');
+  });
+
   it('rechaza aceptar con email distinto al de la invitacion', async () => {
     const { svc } = build();
     const { token } = await svc.crear('orgA', 'vet@x.com', 'vet', admin);
@@ -93,6 +149,15 @@ describe('InvitacionesService', () => {
     await expect(
       svc.aceptar(token, { uid: 'otroVet', email: 'vet@x.com' }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rechaza aceptar una invitacion expirada', async () => {
+    process.env.INVITE_TTL_HORAS = '-1';
+    const { svc } = build();
+    const { token } = await svc.crear('orgA', 'vet@x.com', 'vet', admin);
+    await expect(
+      svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' }),
+    ).rejects.toThrow(/expiro/i);
   });
 
   it('revocar impide aceptar despues', async () => {

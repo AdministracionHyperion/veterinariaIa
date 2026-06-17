@@ -80,7 +80,7 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R88 | Consumo de veterinaria bajo entidad incrementa `consumos/{entidadId}_{periodo}` y conserva dimension `veterinariaId`. | SaaS V2 | `consumo-v2.spec.ts` | OK (unit) |
 | R89 | Claims V2 sin mapping de `admin` legacy no conceden permisos V2. | Auth V2 | `access-v2.spec.ts` | OK (unit) |
 | R90 | Cambio de membresia revoca/actualiza claims y exige refresh de token. | Auth V2 | Backend integration auth | TODO |
-| R91 | Invitacion manipulada por cliente no puede cambiar `role`, `accountId`, `entidadId` ni `veterinariaId`. | Tenant V2 | Backend unit invitaciones | TODO |
+| R91 | Invitacion manipulada por cliente no puede cambiar `role`, `accountId`, `entidadId`, `veterinariaId` ni `planOwnerId`. | Tenant V2 | `invitaciones.service.spec.ts` | OK (unit) |
 | R92 | Storage niega lectura/escritura de historiales o fotos por path de otra cuenta. | Storage V2 | Storage emulator | TODO |
 | R93 | Contador HC V2 se particiona por `accountId`; callable legacy no genera numeros V2. | Legacy/V2 | Backend unit + legacy characterization | TODO |
 | R94 | Backfill V2 es idempotente: segunda corrida no duplica consumo ni cambia mappings revisados. | Migracion V2 | Script dry-run/unit | TODO |
