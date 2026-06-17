@@ -3,6 +3,20 @@
 // vet = veterinario; asistente = staff sin permisos de borrado.
 export type Rol = 'superadmin' | 'admin' | 'vet' | 'asistente';
 
+// Roles canonicos V2. `sistema` es un actor tecnico server-side, no un rol
+// humano que deba salir de Firebase Auth hacia endpoints tenant normales.
+export type RolV2 =
+  | 'superadmin'
+  | 'admin_entidad'
+  | 'admin_veterinaria'
+  | 'veterinario'
+  | 'asistente'
+  | 'sistema';
+
+export type AccountTypeV2 = 'vet_individual' | 'veterinaria' | 'entidad';
+export type PlanOwnerTypeV2 = 'vet' | 'veterinaria' | 'entidad';
+export type VinculoTipoV2 = 'staff' | 'freelance' | 'owner' | 'sistema';
+
 // Orden jerarquico: un rol "incluye" los permisos de los de menor nivel.
 export const JERARQUIA_ROL: Record<Rol, number> = {
   superadmin: 3,
@@ -18,6 +32,21 @@ export interface AuthUser {
   // pueden faltar en usuarios legacy que todavia no migraron a una org.
   orgId?: string;
   rol?: Rol;
+}
+
+// Representa un contexto V2 ya resuelto. No reemplaza `AuthUser` todavia: Fase 0
+// solo lo usa en helpers puros y tests, sin activar parseo de claims V2.
+export interface AuthUserV2 extends AuthUser {
+  v: 2;
+  role: RolV2;
+  accountType?: AccountTypeV2;
+  accountId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
+  membershipId?: string;
+  planOwnerType?: PlanOwnerTypeV2;
+  planOwnerId?: string;
+  vinculoTipo?: VinculoTipoV2;
 }
 
 import type { Request } from 'express';
