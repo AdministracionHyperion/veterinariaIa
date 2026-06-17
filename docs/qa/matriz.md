@@ -81,9 +81,9 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R89 | Claims V2 sin mapping de `admin` legacy no conceden permisos V2. | Auth V2 | `access-v2.spec.ts` | OK (unit) |
 | R90 | Cambio de membresia revoca/actualiza claims y exige refresh de token. | Auth V2 | `claims-v2.spec.ts` | OK (unit) |
 | R91 | Invitacion manipulada por cliente no puede cambiar `role`, `accountId`, `entidadId`, `veterinariaId` ni `planOwnerId`. | Tenant V2 | `invitaciones.service.spec.ts` | OK (unit) |
-| R92 | Storage niega lectura/escritura de historiales o fotos por path de otra cuenta. | Storage V2 | Storage emulator | TODO |
-| R93 | Contador HC V2 se particiona por `accountId`; callable legacy no genera numeros V2. | Legacy/V2 | Backend unit + legacy characterization | TODO |
-| R94 | Backfill V2 es idempotente: segunda corrida no duplica consumo ni cambia mappings revisados. | Migracion V2 | Script dry-run/unit | TODO |
+| R92 | Storage niega lectura/escritura de historiales o fotos por path de otra cuenta. | Storage V2 | `storage.rules.spec.ts` | OK (rules) |
+| R93 | Contador HC V2 se particiona por `accountId`; callable legacy no genera numeros V2. | Legacy/V2 | `hc-v2.spec.ts` | OK (unit/characterization) |
+| R94 | Backfill V2 es idempotente: segunda corrida no duplica consumo ni cambia mappings revisados. | Migracion V2 | `backfill-v2.spec.ts` | OK (unit) |
 | R95 | Rollback de claims restaura `orgId`/`rol` sin borrar campos V2. | Rollback V2 | `claims-v2.spec.ts` | OK (unit) |
 | R96 | `superadmin` solo accede por rutas auditadas de soporte, no por accidente en endpoints tenant normales. | Auth V2 | `access-v2.spec.ts` | OK (unit) |
 
