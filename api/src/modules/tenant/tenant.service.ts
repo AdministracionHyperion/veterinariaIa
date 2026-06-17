@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
@@ -69,6 +69,9 @@ export class TenantService {
   // actualiza el rol/org. OJO: los claims solo aplican cuando el cliente refresca el ID token
   // (getIdToken(true)); avisarle al front que fuerce el refresh tras un cambio de rol.
   async asignarMiembro(orgId: string, uid: string, rol: Rol): Promise<MiembroDoc> {
+    if (rol !== 'admin' && rol !== 'vet') {
+      throw new BadRequestException('Rol de miembro no permitido.');
+    }
     const db = this.firebase.firestore;
     await db.collection(COLLECTIONS.miembros).doc(uid).set(
       {

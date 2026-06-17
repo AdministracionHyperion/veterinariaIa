@@ -187,7 +187,10 @@ export interface ContadorHC {
 // Modelo organizaciones/{orgId} + miembros/{uid}. Por ahora dejamos los tipos y
 // un helper de contexto (ver lib/orgContext.ts); NO forzamos multi-tenant en la UI
 // para no romper la app de un vet individual.
+// Legacy Firestore model. `asistente` can exist in old data, but new
+// memberships/invitations must use RolMiembroAsignable.
 export type RolMiembro = 'admin' | 'vet' | 'asistente';
+export type RolMiembroAsignable = 'admin' | 'vet';
 
 export interface Organizacion {
   id?: string;

@@ -82,8 +82,8 @@ export function resolveMembershipContext(user: AuthUser): MembershipRuntimeConte
 
 export function isTenantRuntimeV2Context(
   ctx: MembershipRuntimeContextV2,
-): ctx is MembershipRuntimeContextV2 & { mode: 'v2'; role: Exclude<RolV2, 'superadmin' | 'sistema'> } {
-  return ctx.mode === 'v2' && ctx.role !== 'superadmin' && ctx.role !== 'sistema';
+): ctx is MembershipRuntimeContextV2 & { mode: 'v2'; role: Exclude<RolV2, 'superadmin'> } {
+  return ctx.mode === 'v2' && ctx.role !== 'superadmin';
 }
 
 export function hasAnyScopeV2(scope: Partial<RuntimeResourceScope>): boolean {
@@ -165,7 +165,7 @@ export function canAccessRuntimeResource(
   resource: Partial<RuntimeResourceScope>,
 ): boolean {
   const ctx = resolveMembershipContext(user);
-  if (ctx.mode === 'v2' && (ctx.role === 'superadmin' || ctx.role === 'sistema')) return false;
+  if (ctx.mode === 'v2' && ctx.role === 'superadmin') return false;
   if (ctx.mode === 'v2' && hasAnyScopeV2(resource)) {
     return canAccessResourceV2(user, {
       accountType: resource.accountType,

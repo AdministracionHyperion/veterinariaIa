@@ -66,7 +66,7 @@ export function assertAccesoBrigada(
 
 export function assertTenantRuntime(user: AuthUser): void {
   const ctx = resolveMembershipContext(user);
-  if (ctx.mode === 'v2' && (ctx.role === 'superadmin' || ctx.role === 'sistema')) {
+  if (ctx.mode === 'v2' && ctx.role === 'superadmin') {
     throw new ForbiddenException('Este endpoint tenant requiere un contexto clinico explicito.');
   }
 }
@@ -92,7 +92,7 @@ export function filtroTenantRuntime(user: AuthUser) {
 // el vet como tenant implicito para no caer todos en el mismo doc global.
 export function particionTenant(user: AuthUser, doc?: { orgId?: string; veterinarioId?: string }): string {
   const ctx = resolveMembershipContext(user);
-  if (ctx.mode === 'v2' && ctx.accountId && ctx.role !== 'superadmin' && ctx.role !== 'sistema') {
+  if (ctx.mode === 'v2' && ctx.accountId && ctx.role !== 'superadmin') {
     return ctx.accountId;
   }
   const orgId = user.orgId ?? doc?.orgId;

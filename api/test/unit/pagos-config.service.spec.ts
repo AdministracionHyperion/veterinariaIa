@@ -64,15 +64,10 @@ const vetIndependiente: AuthUserV2 = {
   planOwnerId: 'vet_vet-ind',
 };
 
-const asistente: AuthUserV2 = {
+const asistente: AuthUser = {
   uid: 'asist-1',
-  v: 2,
-  role: 'asistente',
-  accountType: 'entidad',
-  accountId: 'orgA',
-  entidadId: 'orgA',
-  planOwnerType: 'entidad',
-  planOwnerId: 'orgA',
+  orgId: 'orgA',
+  rol: 'asistente',
 };
 
 const vetVinculado: AuthUserV2 = {

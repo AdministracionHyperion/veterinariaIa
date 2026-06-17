@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { TenantService } from '../../src/modules/tenant/tenant.service';
 import { FirebaseService } from '../../src/common/firebase/firebase.service';
 
@@ -45,6 +45,12 @@ describe('TenantService.crearOrganizacion (anti-pisado de claims)', () => {
     await expect(svc.crearOrganizacion({ nombre: 'Otra' }, 'u1')).rejects.toBeInstanceOf(
       ConflictException,
     );
+    expect(auth.setCustomUserClaims).not.toHaveBeenCalled();
+  });
+
+  it('R123: no permite crear nuevos miembros con rol legacy asistente', async () => {
+    const { svc, auth } = build(null);
+    await expect(svc.asignarMiembro('orgA', 'u2', 'asistente')).rejects.toBeInstanceOf(BadRequestException);
     expect(auth.setCustomUserClaims).not.toHaveBeenCalled();
   });
 });

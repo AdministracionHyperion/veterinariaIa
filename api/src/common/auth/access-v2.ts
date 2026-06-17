@@ -1,3 +1,4 @@
+import { ROLES_HUMANOS_V2 } from './auth-user.interface';
 import type {
   AccountTypeV2,
   AuthUser,
@@ -6,14 +7,7 @@ import type {
   RolV2,
 } from './auth-user.interface';
 
-const ROLES_V2: ReadonlySet<RolV2> = new Set([
-  'superadmin',
-  'admin_entidad',
-  'admin_veterinaria',
-  'veterinario',
-  'asistente',
-  'sistema',
-]);
+const ROLES_V2: ReadonlySet<RolV2> = new Set(ROLES_HUMANOS_V2);
 
 export interface ResourceScopeV2 {
   accountType?: AccountTypeV2;
@@ -34,7 +28,6 @@ export interface PlanScopeV2 {
 
 export interface AccessV2Options {
   allowSuperadmin?: boolean;
-  allowSystem?: boolean;
 }
 
 export interface ClinicalScopeValidation {
@@ -56,7 +49,6 @@ export function canAccessResourceV2(
 ): boolean {
   if (!isAuthUserV2(user)) return false;
 
-  if (user.role === 'sistema') return options.allowSystem === true;
   if (user.role === 'superadmin') return options.allowSuperadmin === true;
 
   if (!hasClinicalAccount(resource)) return false;
@@ -72,7 +64,7 @@ export function canAccessResourceV2(
     );
   }
 
-  if (user.role === 'veterinario' || user.role === 'asistente') {
+  if (user.role === 'veterinario') {
     if (sameNonEmpty(user.accountId, resource.accountId)) return true;
     return hasExplicitAssignment(user, resource) && sharesHierarchy(user, resource);
   }
@@ -87,7 +79,6 @@ export function canOperatePlanV2(
 ): boolean {
   if (!isAuthUserV2(user)) return false;
 
-  if (user.role === 'sistema') return options.allowSystem === true;
   if (user.role === 'superadmin') return options.allowSuperadmin === true;
 
   if (!isNonEmpty(plan.planOwnerId) || !plan.planOwnerType) return false;

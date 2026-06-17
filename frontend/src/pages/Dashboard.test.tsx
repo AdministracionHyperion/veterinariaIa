@@ -150,7 +150,7 @@ describe('Dashboard Pacientes Recientes', () => {
     expect(screen.queryByText(/^Nuevo paciente$/i)).not.toBeInTheDocument();
   });
 
-  it('asistente no ve nueva consulta ni suscripcion', async () => {
+  it('R123: asistente legacy no ve modulos ni acciones V2 nuevas', async () => {
     mockUseMe.mockReturnValue({
       data: { uid: 'u1', rol: 'asistente' },
       isLoading: false,
@@ -159,11 +159,12 @@ describe('Dashboard Pacientes Recientes', () => {
 
     renderDashboard();
 
-    expect(await screen.findByText('Modulos disponibles')).toBeInTheDocument();
+    expect(await screen.findByText(/Centro operativo - Rol legacy/i)).toBeInTheDocument();
+    expect(screen.queryByText('Modulos disponibles')).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Resumen de negocio' })).not.toBeInTheDocument();
-    expect(screen.getByText(/^Pacientes$/i)).toBeInTheDocument();
-    expect(screen.getByText(/^Agenda$/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/^Nuevo paciente$/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^Pacientes$/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Agenda$/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Nuevo paciente$/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/^Nueva consulta$/i)).not.toBeInTheDocument();
     expect(screen.queryByTitle(/nueva consulta/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/^Suscripcion$/i)).not.toBeInTheDocument();

@@ -16,7 +16,8 @@ import {
   VinculoTipoV2,
 } from '../../common/auth/auth-user.interface';
 
-type RolInvitacionV2 = Exclude<RolV2, 'superadmin' | 'sistema'>;
+type RolLegacyInvitable = Exclude<Rol, 'superadmin' | 'asistente'>;
+type RolInvitacionV2 = Exclude<RolV2, 'superadmin'>;
 
 interface PayloadInvitacion {
   id: string;
@@ -119,6 +120,7 @@ export class InvitacionesService {
     rol: Rol,
     invitador: AuthUser,
   ): Promise<{ token: string; expiraEn: string; invitacionId: string }> {
+    this.assertRolLegacyInvitable(rol);
     if (invitador.orgId !== orgId && invitador.rol !== 'superadmin') {
       throw new ForbiddenException('Solo puedes invitar a tu propia organizacion.');
     }
@@ -205,7 +207,9 @@ export class InvitacionesService {
       const snap = await tx.get(ref);
       if (!snap.exists) throw new ForbiddenException('Invitacion no encontrada.');
       const data = snap.data() as InvitacionDoc;
-      if (data.orgId !== payload.orgId || data.email !== payload.email) {
+      const rol = this.validarRolLegacyPersistido(data.rol);
+      const role = this.validarRoleV2Persistido((data as { role?: unknown }).role);
+      if (data.orgId !== payload.orgId || data.email !== payload.email || rol !== payload.rol) {
         throw new ForbiddenException('Invitacion manipulada.');
       }
       if (data.revocadaEn) {
@@ -219,8 +223,8 @@ export class InvitacionesService {
       }
       const trusted: InvitacionAceptada = {
         orgId: data.orgId,
-        rol: data.rol,
-        role: data.role,
+        rol,
+        role,
         accountType: data.accountType,
         accountId: data.accountId,
         entidadId: data.entidadId,
@@ -258,5 +262,24 @@ export class InvitacionesService {
       orgId: miembro.orgId,
       rol: miembro.rol,
     };
+  }
+
+  private assertRolLegacyInvitable(rol: Rol): asserts rol is RolLegacyInvitable {
+    if (rol !== 'admin' && rol !== 'vet') {
+      throw new BadRequestException('Rol de invitacion no permitido.');
+    }
+  }
+
+  private validarRolLegacyPersistido(rol: unknown): RolLegacyInvitable {
+    if (rol === 'admin' || rol === 'vet') return rol;
+    throw new ForbiddenException('Invitacion con rol no permitido.');
+  }
+
+  private validarRoleV2Persistido(role: unknown): RolInvitacionV2 | undefined {
+    if (role === undefined) return undefined;
+    if (role === 'admin_entidad' || role === 'admin_veterinaria' || role === 'veterinario') {
+      return role;
+    }
+    throw new ForbiddenException('Invitacion con rol V2 no permitido.');
   }
 }

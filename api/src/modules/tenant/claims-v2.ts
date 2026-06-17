@@ -1,3 +1,4 @@
+import { ROLES_HUMANOS_V2 } from '../../common/auth/auth-user.interface';
 import type {
   AccountTypeV2,
   PlanOwnerTypeV2,
@@ -6,7 +7,7 @@ import type {
   VinculoTipoV2,
 } from '../../common/auth/auth-user.interface';
 
-export type MembershipRoleV2 = Exclude<RolV2, 'sistema'>;
+export type MembershipRoleV2 = RolV2;
 
 export interface MembershipClaimsV2Input {
   role: MembershipRoleV2;
@@ -38,13 +39,7 @@ export interface ClaimsUpdateResult {
   requiresTokenRefresh: true;
 }
 
-const HUMAN_ROLES_V2: ReadonlySet<MembershipRoleV2> = new Set([
-  'superadmin',
-  'admin_entidad',
-  'admin_veterinaria',
-  'veterinario',
-  'asistente',
-]);
+const HUMAN_ROLES_V2: ReadonlySet<MembershipRoleV2> = new Set(ROLES_HUMANOS_V2);
 
 export function buildMembershipClaimsV2(input: MembershipClaimsV2Input): Record<string, unknown> {
   if (!HUMAN_ROLES_V2.has(input.role)) {

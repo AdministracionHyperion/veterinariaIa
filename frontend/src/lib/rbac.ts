@@ -1,5 +1,6 @@
 // Matriz de modulos por rol. V2 usa roles explicitos; legacy se conserva:
-// `admin` => Admin Entidad, `vet` => Veterinario.
+// `admin` => Admin Entidad, `vet` => Veterinario. `asistente` queda legacy
+// deprecated y no se normaliza a ningun rol canonico V2.
 export type Rol =
   | 'superadmin'
   | 'admin'
@@ -9,12 +10,14 @@ export type Rol =
   | 'veterinario'
   | 'asistente';
 
-export type RolCanonico =
-  | 'superadmin'
-  | 'admin_entidad'
-  | 'admin_veterinaria'
-  | 'veterinario'
-  | 'asistente';
+export const ROLES_CANONICOS = [
+  'superadmin',
+  'admin_entidad',
+  'admin_veterinaria',
+  'veterinario',
+] as const;
+
+export type RolCanonico = (typeof ROLES_CANONICOS)[number];
 
 export type Modulo =
   | 'entidades'
@@ -69,8 +72,6 @@ export function normalizarRol(rol: Rol | null | undefined): RolCanonico | null {
     case 'vet':
     case 'veterinario':
       return 'veterinario';
-    case 'asistente':
-      return 'asistente';
     default:
       return null;
   }
@@ -82,112 +83,96 @@ export const MATRIZ: Record<Modulo, Record<RolCanonico, Nivel>> = {
     admin_entidad: 'total',
     admin_veterinaria: 'restringido',
     veterinario: 'restringido',
-    asistente: 'restringido',
   },
   veterinarias: {
     superadmin: 'total',
     admin_entidad: 'total',
     admin_veterinaria: 'parcial',
     veterinario: 'restringido',
-    asistente: 'restringido',
   },
   veterinarios: {
     superadmin: 'total',
     admin_entidad: 'total',
     admin_veterinaria: 'total',
     veterinario: 'restringido',
-    asistente: 'restringido',
   },
   equipo: {
     superadmin: 'total',
     admin_entidad: 'total',
     admin_veterinaria: 'total',
     veterinario: 'restringido',
-    asistente: 'restringido',
   },
   planes: {
     superadmin: 'total',
     admin_entidad: 'total',
     admin_veterinaria: 'parcial',
     veterinario: 'restringido',
-    asistente: 'restringido',
   },
   consumo: {
     superadmin: 'total',
     admin_entidad: 'total',
     admin_veterinaria: 'total',
     veterinario: 'parcial',
-    asistente: 'limitado',
   },
   pacientes: {
     superadmin: 'parcial',
     admin_entidad: 'parcial',
     admin_veterinaria: 'total',
     veterinario: 'total',
-    asistente: 'total',
   },
   consultaIA: {
     superadmin: 'parcial',
     admin_entidad: 'restringido',
     admin_veterinaria: 'parcial',
     veterinario: 'total',
-    asistente: 'restringido',
   },
   pdf: {
     superadmin: 'parcial',
     admin_entidad: 'parcial',
     admin_veterinaria: 'total',
     veterinario: 'total',
-    asistente: 'limitado',
   },
   agenda: {
     superadmin: 'parcial',
     admin_entidad: 'parcial',
     admin_veterinaria: 'total',
     veterinario: 'total',
-    asistente: 'total',
   },
   vacunas: {
     superadmin: 'parcial',
     admin_entidad: 'parcial',
     admin_veterinaria: 'total',
     veterinario: 'total',
-    asistente: 'total',
   },
   metricas: {
     superadmin: 'total',
     admin_entidad: 'total',
     admin_veterinaria: 'parcial',
     veterinario: 'parcial',
-    asistente: 'limitado',
   },
   notificaciones: {
     superadmin: 'total',
     admin_entidad: 'total',
     admin_veterinaria: 'total',
     veterinario: 'total',
-    asistente: 'total',
   },
   auditoria: {
     superadmin: 'total',
     admin_entidad: 'parcial',
     admin_veterinaria: 'limitado',
     veterinario: 'limitado',
-    asistente: 'limitado',
   },
   configuracion: {
     superadmin: 'total',
     admin_entidad: 'parcial',
     admin_veterinaria: 'parcial',
     veterinario: 'restringido',
-    asistente: 'restringido',
   },
   soporte: {
     superadmin: 'total',
     admin_entidad: 'restringido',
     admin_veterinaria: 'restringido',
     veterinario: 'restringido',
-    asistente: 'restringido',
   },
 };
 
@@ -206,8 +191,7 @@ export const MENSAJE_SIN_PERMISO_APROBAR =
   'Solo veterinarios o administradores pueden aprobar historias clinicas.';
 
 export function puedeEliminar(rol: Rol | null | undefined): boolean {
-  if (!rol) return false;
-  return normalizarRol(rol) !== 'asistente';
+  return normalizarRol(rol) !== null;
 }
 
 export function puedeAprobar(rol: Rol | null | undefined): boolean {
@@ -226,10 +210,8 @@ export function rolLabel(rol: Rol | null | undefined): string {
       return 'Admin Veterinaria';
     case 'veterinario':
       return 'Veterinario';
-    case 'asistente':
-      return 'Asistente';
     default:
-      return 'Invitado';
+      return rol === 'asistente' ? 'Rol legacy' : 'Invitado';
   }
 }
 
@@ -271,7 +253,7 @@ const ROLE_MODULES: RoleModule[] = [
     path: '/pacientes',
     modulo: 'pacientes',
     icon: 'pacientes',
-    roles: ['admin_veterinaria', 'veterinario', 'asistente'],
+    roles: ['admin_veterinaria', 'veterinario'],
   },
   {
     id: 'agenda',
@@ -280,7 +262,7 @@ const ROLE_MODULES: RoleModule[] = [
     path: '/agenda',
     modulo: 'agenda',
     icon: 'agenda',
-    roles: ['admin_entidad', 'admin_veterinaria', 'veterinario', 'asistente'],
+    roles: ['admin_entidad', 'admin_veterinaria', 'veterinario'],
   },
   {
     id: 'brigadas',
@@ -308,7 +290,7 @@ const ROLE_MODULES: RoleModule[] = [
     path: '/pacientes/nuevo',
     modulo: 'pacientes',
     icon: 'nuevo',
-    roles: ['admin_veterinaria', 'veterinario', 'asistente'],
+    roles: ['admin_veterinaria', 'veterinario'],
   },
   {
     id: 'suscripcion',
@@ -338,7 +320,7 @@ export function navItemsForRole(rol: Rol | null | undefined): RoleModule[] {
     path: '/',
     modulo: 'notificaciones',
     icon: 'dashboard',
-    roles: ['superadmin', 'admin_entidad', 'admin_veterinaria', 'veterinario', 'asistente'],
+    roles: ['superadmin', 'admin_entidad', 'admin_veterinaria', 'veterinario'],
   };
   const visible = modulosInicioPorRol(canonico).filter((m) =>
     ['soporte', 'entidad', 'veterinarias', 'pacientes', 'agenda', 'brigadas', 'nuevo-paciente', 'suscripcion'].includes(m.id),

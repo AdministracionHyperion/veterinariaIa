@@ -130,6 +130,25 @@ describe('claims-v2 membership updates and rollback', () => {
     ).toThrow(/membershipId/);
   });
 
+  it('R121/R122: no construye claims humanos con asistente ni sistema', () => {
+    expect(() =>
+      buildMembershipClaimsV2({
+        role: 'asistente' as never,
+        accountType: 'veterinaria',
+        accountId: 'vetclin_1',
+        membershipId: 'm_legacy',
+      }),
+    ).toThrow('Rol V2 invalido');
+    expect(() =>
+      buildMembershipClaimsV2({
+        role: 'sistema' as never,
+        accountType: 'entidad',
+        accountId: 'ent_1',
+        membershipId: 'm_system',
+      }),
+    ).toThrow('Rol V2 invalido');
+  });
+
   it('R95: rollback restaura orgId/rol legacy sin borrar campos V2', () => {
     const current = {
       v: 2,

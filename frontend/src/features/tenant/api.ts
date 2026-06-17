@@ -9,11 +9,12 @@ export type PerfilRol =
   | 'veterinario'
   | 'asistente';
 
-export type MiembroRol = Exclude<PerfilRol, 'superadmin'>;
+export type MiembroRol = 'admin' | 'vet';
+export type MiembroRolLegacy = MiembroRol | 'asistente';
 
 export interface Miembro {
   uid: string;
-  rol: MiembroRol;
+  rol: MiembroRolLegacy;
   bloqueado: boolean;
 }
 

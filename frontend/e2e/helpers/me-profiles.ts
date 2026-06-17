@@ -17,7 +17,7 @@ const base: Omit<MeProfile, 'rol' | 'uid'> & { uid: string } = {
 };
 
 export const ME_VETERINARIO: MeProfile = { ...base, rol: 'vet' };
-export const ME_ASISTENTE: MeProfile = { ...base, rol: 'asistente' };
+export const ME_ASISTENTE_LEGACY: MeProfile = { ...base, rol: 'asistente' };
 export const ME_ADMIN_ENTIDAD: MeProfile = { ...base, rol: 'admin_entidad' };
 export const ME_ADMIN_VETERINARIA: MeProfile = { ...base, rol: 'admin_veterinaria' };
 export const ME_SUPERADMIN: MeProfile = { ...base, rol: 'superadmin', orgId: null };

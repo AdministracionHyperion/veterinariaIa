@@ -148,16 +148,17 @@ describe('Navbar (roles y entidad)', () => {
     expect(screen.queryByRole('link', { name: /vista entidad/i })).not.toBeInTheDocument();
   });
 
-  it('asistente solo ve operacion limitada', () => {
+  it('R123: asistente legacy no ve opciones de navegacion V2', () => {
     mockUseMe.mockReturnValue({
       data: { ...meAdmin, rol: 'asistente' },
       isLoading: false,
       isFetching: false,
     });
     renderNavbar();
-    expect(screen.getByRole('link', { name: /pacientes/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /agenda/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /nuevo paciente/i })).toBeInTheDocument();
+    expect(screen.getByText('Rol legacy')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /pacientes/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /agenda/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /nuevo paciente/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /entidad/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /veterinarias/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /suscripcion/i })).not.toBeInTheDocument();

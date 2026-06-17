@@ -10,9 +10,11 @@ import {
   AccountTypeV2,
   AuthUser,
   PlanOwnerTypeV2,
+  ROLES_HUMANOS_V2,
   Rol,
   RolV2,
   RequestWithUser,
+  VINCULOS_HUMANOS_V2,
   VinculoTipoV2,
 } from './auth-user.interface';
 import { IS_PUBLIC_KEY } from './public.decorator';
@@ -80,13 +82,8 @@ export class AuthGuard implements CanActivate {
   }
 
   private parseRolV2(role: unknown): RolV2 | undefined {
-    return role === 'superadmin' ||
-      role === 'admin_entidad' ||
-      role === 'admin_veterinaria' ||
-      role === 'veterinario' ||
-      role === 'asistente' ||
-      role === 'sistema'
-      ? role
+    return typeof role === 'string' && ROLES_HUMANOS_V2.includes(role as RolV2)
+      ? (role as RolV2)
       : undefined;
   }
 
@@ -101,8 +98,8 @@ export class AuthGuard implements CanActivate {
   }
 
   private parseVinculoTipo(value: unknown): VinculoTipoV2 | undefined {
-    return value === 'staff' || value === 'freelance' || value === 'owner' || value === 'sistema'
-      ? value
+    return typeof value === 'string' && VINCULOS_HUMANOS_V2.includes(value as VinculoTipoV2)
+      ? (value as VinculoTipoV2)
       : undefined;
   }
 }

@@ -68,6 +68,13 @@ describe('InvitacionesService', () => {
     await expect(svc.crear('orgA', 'vet@x.com', 'vet', admin)).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('R123: rechaza crear invitacion legacy con rol asistente', async () => {
+    const { svc } = build(3);
+    await expect(svc.crear('orgA', 'asistente@x.com', 'asistente' as never, admin)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
   it('rechaza invitar a otra organizacion', async () => {
     const { svc } = build(3);
     await expect(svc.crear('orgB', 'vet@x.com', 'vet', admin)).rejects.toBeInstanceOf(ForbiddenException);
@@ -104,6 +111,34 @@ describe('InvitacionesService', () => {
     expect(res.rol).toBe('vet');
     expect(res.role).toBe('veterinario');
     expect(tenant.asignarMiembro).toHaveBeenCalledWith('orgA', 'nuevoVet', 'vet');
+  });
+
+  it('R123: rechaza invitacion persistida con role=asistente', async () => {
+    const { svc, fs, token } = await crearInvitacionConScopeV2();
+    const [payloadB64] = token.split('.');
+    const { id } = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as { id: string };
+    fs.store.set(`invitaciones/${id}`, {
+      ...(fs.store.get(`invitaciones/${id}`) ?? {}),
+      role: 'asistente',
+    });
+
+    await expect(svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' })).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it('R122: rechaza invitacion persistida con role=sistema', async () => {
+    const { svc, fs, token } = await crearInvitacionConScopeV2();
+    const [payloadB64] = token.split('.');
+    const { id } = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as { id: string };
+    fs.store.set(`invitaciones/${id}`, {
+      ...(fs.store.get(`invitaciones/${id}`) ?? {}),
+      role: 'sistema',
+    });
+
+    await expect(svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' })).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 
   it('aceptar ignora accountId enviado por cliente y conserva el de la invitacion', async () => {

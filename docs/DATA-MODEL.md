@@ -43,6 +43,8 @@ La clínica. Campos: `{ nombre, plan?: 'free'|'pro'|'enterprise', ciudad?, cread
 Vincula un usuario a una organización con un rol. Campos:
 `{ orgId, rol: 'admin'|'vet'|'asistente', creadoEn }`. El doc se identifica por el `uid` del usuario.
 
+`asistente` se conserva solo como valor legacy/deprecated para datos existentes. Las altas e invitaciones nuevas deben usar `admin` o `vet` en el camino legacy compatible, y roles V2 canonicos en `role` cuando aplique.
+
 ### `veterinarios/{uid}`
 
 Perfil del veterinario (legacy, sigue existiendo). Campos típicos: `{ uid, nombre, email, ... }`.
@@ -174,6 +176,8 @@ Regla de ownership: el paciente pertenece a `accountId`; `veterinarioId` no es p
 ```
 
 `role`, `accountId` y `planOwnerId` son canonicos V2. `orgId` y `rol` se conservan solo por compatibilidad hasta completar la migracion.
+
+Roles humanos validos para `role` V2: `superadmin`, `admin_entidad`, `admin_veterinaria`, `veterinario`. `sistema` no es `role` de Auth; solo puede aparecer como actor interno en jobs/auditoria. `asistente` no es `role` V2 valido.
 
 ### Backfill legacy
 

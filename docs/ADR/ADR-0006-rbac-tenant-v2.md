@@ -39,8 +39,8 @@ Migrar a roles explicitos para los administradores de scope:
 - `admin_entidad`
 - `admin_veterinaria`
 - `veterinario`
-- `asistente`
-- `sistema` como actor tecnico server-side, no como rol humano de Auth
+
+`sistema` no es rol humano ni claim asignable; es actor tecnico server-side para jobs, auditoria, backfills, triggers y tareas programadas. `asistente` queda fuera del modelo canonico V2: puede existir solo como `rol` legacy/deprecated durante la transicion, sin permisos V2 nuevos y sin poder crearse por invitaciones o altas nuevas.
 
 No se debe mantener `admin` como rol canonico V2 con `scopeType` solamente. Durante la transicion, `admin` puede seguir existiendo como rol legacy y debe mapearse de forma conservadora mediante una tabla de backfill. El runtime V2 debe tomar decisiones con `role` explicito y con campos de scope canonicos.
 
@@ -167,7 +167,7 @@ El modelo actual `miembros/{uid}` solo soporta una membresia por usuario. V2 deb
 | `accountId` | string | Cuenta clinica activa |
 | `planOwnerType` | enum | `vet`, `veterinaria`, `entidad` |
 | `planOwnerId` | string | Owner de suscripcion/consumo |
-| `vinculoTipo` | enum opcional | `staff`, `freelance`, `owner`, `sistema` |
+| `vinculoTipo` | enum opcional | `staff`, `freelance`, `owner` |
 | `estado` | enum | `invitado`, `activo`, `bloqueado`, `revocado` |
 | `createdAt` / `updatedAt` | timestamp | Auditoria |
 
@@ -242,6 +242,7 @@ Notas:
 - `rol` y `orgId` se conservan temporalmente para codigo/rules legacy.
 - `superadmin` no requiere `accountId`, pero los endpoints deben exigir intencion explicita para operar sobre un scope.
 - `sistema` no debe asignarse a usuarios humanos. Debe usarse en auditoria server-side para jobs, backfills, triggers y tareas programadas.
+- `asistente` no es `role` V2 valido. Si aparece como `rol` legacy, debe quedar restringido y sin permisos V2 nuevos.
 - Si un usuario cambia de contexto activo, se actualiza `membershipId` y scopes asociados en claims, y el cliente debe refrescar token.
 
 ## Matriz de permisos por rol
@@ -252,8 +253,8 @@ Notas:
 | `admin_entidad` | `entidadId` | Si, dentro de entidad | Si, en veterinarias/freelance de la entidad | Si, si `planOwnerId=entidadId` | No puede ver otra entidad |
 | `admin_veterinaria` | `veterinariaId` o veterinaria independiente | Si, dentro de veterinaria | Si, en su `accountId` | Si, si la veterinaria es owner del plan | No puede ver sedes hermanas |
 | `veterinario` | Membresia activa | No, salvo funciones delegadas futuras | Si, segun cuenta/asignacion | No, salvo plan individual propio | Es actor clinico, no dueno automatico del paciente |
-| `asistente` | Cuenta activa | No | Lectura/escritura limitada segun modulo | No | No debe aprobar actos clinicos restringidos |
-| `sistema` | Server-side | N/A | N/A | N/A | Usar solo en auditoria y procesos internos |
+
+Fuera de la tabla de roles humanos, `sistema` opera solo como actor interno server-side. El rol legacy `asistente` no debe mapearse a `veterinario`, no debe recibir `role` V2 y no debe poder ser invitado/creado en altas nuevas.
 
 ## Reglas de visibilidad por scope
 
@@ -284,7 +285,7 @@ Las reglas V2 deben evaluar primero campos canonicos. El fallback legacy solo ex
 - `accountId = veterinariaId`
 - `planOwnerType = veterinaria`
 - `planOwnerId = veterinariaId`
-- Los vets/asistentes imputan consumo al plan de la veterinaria.
+- Los veterinarios vinculados imputan consumo al plan de la veterinaria.
 - Los reportes por veterinario usan `veterinarioId` como dimension, no como owner.
 
 ### Entidad con veterinarias

@@ -4,7 +4,7 @@ import { Rol } from '../../../common/auth/auth-user.interface';
 export class CrearInvitacionDto {
   @IsString() @MinLength(1) orgId!: string;
   @IsEmail() email!: string;
-  @IsIn(['admin', 'vet', 'asistente']) rol!: Exclude<Rol, 'superadmin'>;
+  @IsIn(['admin', 'vet']) rol!: Exclude<Rol, 'superadmin' | 'asistente'>;
 }
 
 export class AceptarInvitacionDto {

@@ -2,11 +2,28 @@ import {
   assertScopeAccessV2,
   canAccessResourceV2,
   canOperatePlanV2,
+  isAuthUserV2,
   validateClinicalScopeV2,
 } from '../../src/common/auth/access-v2';
-import type { AuthUser, AuthUserV2 } from '../../src/common/auth/auth-user.interface';
+import { ROLES_HUMANOS_V2, type AuthUser, type AuthUserV2 } from '../../src/common/auth/auth-user.interface';
 
 describe('access-v2 (RBAC/tenant jerarquico Fase 0)', () => {
+  it('R121: RolV2 humano canonico solo contiene los roles del PDF', () => {
+    expect(ROLES_HUMANOS_V2).toEqual([
+      'superadmin',
+      'admin_entidad',
+      'admin_veterinaria',
+      'veterinario',
+    ]);
+    expect(ROLES_HUMANOS_V2).not.toContain('asistente');
+    expect(ROLES_HUMANOS_V2).not.toContain('sistema');
+  });
+
+  it('R121/R122: asistente y sistema no pasan como usuario V2', () => {
+    expect(isAuthUserV2({ uid: 'legacy-asistente', v: 2, role: 'asistente' } as unknown as AuthUser)).toBe(false);
+    expect(isAuthUserV2({ uid: 'job', v: 2, role: 'sistema' } as unknown as AuthUser)).toBe(false);
+  });
+
   const adminEntidadA: AuthUserV2 = {
     uid: 'admin-ent-a',
     v: 2,

@@ -6,6 +6,6 @@ export class AsignarMiembroDto {
   @IsString()
   uid!: string;
 
-  @IsIn(['admin', 'vet', 'asistente'])
-  rol!: Rol;
+  @IsIn(['admin', 'vet'])
+  rol!: Exclude<Rol, 'superadmin' | 'asistente'>;
 }

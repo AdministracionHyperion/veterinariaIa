@@ -15,8 +15,11 @@ El PDF define que el paciente pertenece a la **cuenta**, no al veterinario indiv
 | `admin_entidad` | hoy se usa `admin` | Administra una entidad/gobierno/cadena/ONG con veterinarias y vets freelance. | Parcial/fusionado |
 | `admin_veterinaria` | no existe | Administra una clinica/hospital y sus veterinarios. | Falta |
 | `veterinario` | `vet` | Usuario clinico que atiende pacientes, consultas, agenda, vacunas y PDF. | Parcial |
-| `asistente` | `asistente` | Staff con lectura/edicion limitada y sin borrado/aprobacion. | Existe como rol tecnico, no en PDF principal |
-| `sistema` | actor implicito | Jobs automaticos: consumo, suscripcion, recordatorios, pagos, auditoria. | Parcial |
+
+Fuera de los roles humanos canonicos:
+
+- `sistema` es actor interno para jobs automaticos, consumo, suscripcion, recordatorios, pagos y auditoria. No debe existir como usuario Auth ni como `role` asignable.
+- `asistente` existe solo como `rol` legacy/deprecated si hay datos antiguos. No se debe mapear a `veterinario`, no puede invitarse/crearse de nuevo y no recibe permisos V2 nuevos.
 
 Decision necesaria: si se mantienen claims cortos (`admin`, `vet`) debe agregarse un atributo de scope (`accountType`, `tenantLevel`, `parentId`) para distinguir Admin Entidad de Admin Veterinaria. La alternativa mas clara es migrar claims a roles explicitos V2.
 
@@ -49,7 +52,7 @@ Modelo actual: `organizaciones/{orgId}` + `miembros/{uid}` + docs de negocio con
 | Editar paciente | Si, si pertenece a su cuenta | Si, en su veterinaria | Solo lectura consolidada salvo regla definida | Soporte excepcional auditado | No |
 | Archivar paciente | Si, si permisos de cuenta lo permiten | Si | No por defecto | Si, auditado | No |
 | Crear consulta/SOAP | Si | No como flujo principal | No | No | Procesa IA |
-| Aprobar historia | Veterinario/admin clinico, no asistente | Si solo si es profesional autorizado o regla decidida | No por defecto | No por defecto | No |
+| Aprobar historia | Veterinario/admin clinico | Si solo si es profesional autorizado o regla decidida | No por defecto | No por defecto | No |
 | Exportar PDF | Si, solo aprobada | Si, sobre historias de su veterinaria | Lectura consolidada segun politica | Si auditado | Puede generar en job |
 | Invitar vets | No | Si a su veterinaria | Si a entidad o sede | Si | No |
 | Gestionar plan | Solo independiente | Solo veterinaria independiente | Si plan maestro | Si catalogo/soporte | Actualiza estados |

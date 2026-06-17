@@ -74,8 +74,6 @@ export function consumoScopeLabel(rol: Rol | null | undefined): string {
       return 'Consumo personal/cuenta';
     case 'superadmin':
       return 'Resumen soporte plataforma';
-    case 'asistente':
-      return 'Consumo limitado operativo';
     default:
       return 'Consumo';
   }

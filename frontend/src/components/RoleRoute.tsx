@@ -11,7 +11,6 @@ const NIVEL: Record<RolCanonico, number> = {
   admin_entidad: 3,
   admin_veterinaria: 2,
   veterinario: 1,
-  asistente: 0,
 };
 
 const RoleRoute: React.FC<{ min: Rol }> = ({ min }) => {

@@ -2,20 +2,23 @@
 // superadmin = dueño de VetIA (cross-tenant); admin = admin de una entidad/clinica;
 // vet = veterinario; asistente = staff sin permisos de borrado.
 export type Rol = 'superadmin' | 'admin' | 'vet' | 'asistente';
+// Nota: `asistente` es legacy/deprecated; no forma parte de `RolV2`.
 
 // Roles canonicos V2. `sistema` es un actor tecnico server-side, no un rol
 // humano que deba salir de Firebase Auth hacia endpoints tenant normales.
-export type RolV2 =
-  | 'superadmin'
-  | 'admin_entidad'
-  | 'admin_veterinaria'
-  | 'veterinario'
-  | 'asistente'
-  | 'sistema';
+export const ROLES_HUMANOS_V2 = [
+  'superadmin',
+  'admin_entidad',
+  'admin_veterinaria',
+  'veterinario',
+] as const;
+export type RolV2 = (typeof ROLES_HUMANOS_V2)[number];
+export type ActorSistemaV2 = 'sistema';
 
 export type AccountTypeV2 = 'vet_individual' | 'veterinaria' | 'entidad';
 export type PlanOwnerTypeV2 = 'vet' | 'veterinaria' | 'entidad';
-export type VinculoTipoV2 = 'staff' | 'freelance' | 'owner' | 'sistema';
+export const VINCULOS_HUMANOS_V2 = ['staff', 'freelance', 'owner'] as const;
+export type VinculoTipoV2 = (typeof VINCULOS_HUMANOS_V2)[number];
 
 // Orden jerarquico: un rol "incluye" los permisos de los de menor nivel.
 export const JERARQUIA_ROL: Record<Rol, number> = {

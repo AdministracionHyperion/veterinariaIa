@@ -110,6 +110,9 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R118 | E2E cubre roles principales y acciones criticas. | E2E | `frontend/e2e/roles-principales.spec.ts` | OK (e2e) |
 | R119 | Wompi se configura por planOwner con roles correctos; secretos persistidos en GCP Secret Manager y Firestore solo guarda nombres de recurso. | Pagos tenant | `tenant-secrets.service.ts` + `pagos-config.service.spec.ts` + `wompi.service.spec.ts` + `Suscripcion.test.tsx` | OK (unit) |
 | R120 | Deploy no bloquea por Wompi global; checkout queda deshabilitado hasta configuracion de cuenta. | Pagos tenant | `pagos-config.service.spec.ts` + `env.schema.ts` + `Suscripcion.test.tsx` | OK (unit) |
+| R121 | Roles humanos canonicos coinciden con el PDF: `superadmin`, `admin_entidad`, `admin_veterinaria`, `veterinario`. | RBAC V2 | `access-v2.spec.ts` + `claims-v2.spec.ts` + `rbac.test.ts` | OK (unit) |
+| R122 | `sistema` solo opera como actor interno de jobs/auditoria y no como usuario Auth ni rol asignable. | RBAC V2 | `access-v2.spec.ts` + `claims-v2.spec.ts` + `plataforma.service.spec.ts` | OK (unit) |
+| R123 | `asistente` queda legacy/deprecated: no es RolV2, no puede invitarse/crearse y no recibe permisos V2 nuevos. | RBAC V2 | `access-v2.spec.ts` + `invitaciones.service.spec.ts` + `tenant.service.spec.ts` + `rbac.test.ts` + `Navbar.test.tsx` + `Dashboard.test.tsx` | OK (unit) |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

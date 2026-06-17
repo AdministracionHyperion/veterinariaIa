@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   MENSAJE_SIN_PERMISO_APROBAR,
   MENSAJE_SIN_PERMISO_ELIMINAR,
+  ROLES_CANONICOS,
   modulosInicioPorRol,
   navItemsForRole,
   nivelAcceso,
@@ -13,6 +14,18 @@ import {
 } from './rbac';
 
 describe('rbac (matriz de modulos por rol)', () => {
+  it('R121: roles canonicos humanos coinciden con el PDF', () => {
+    expect(ROLES_CANONICOS).toEqual([
+      'superadmin',
+      'admin_entidad',
+      'admin_veterinaria',
+      'veterinario',
+    ]);
+    expect(ROLES_CANONICOS).not.toContain('asistente');
+    expect(ROLES_CANONICOS).not.toContain('sistema');
+    expect(normalizarRol('sistema' as never)).toBeNull();
+  });
+
   it('vet NO ve entidades/veterinarios/planes/configuracion (restringido)', () => {
     expect(puedeVerModulo('entidades', 'vet')).toBe(false);
     expect(puedeVerModulo('veterinarios', 'vet')).toBe(false);
@@ -55,7 +68,7 @@ describe('rbac (matriz de modulos por rol)', () => {
     expect(rolLabel('admin_veterinaria')).toBe('Admin Veterinaria');
     expect(rolLabel('vet')).toBe('Veterinario');
     expect(rolLabel('veterinario')).toBe('Veterinario');
-    expect(rolLabel('asistente')).toBe('Asistente');
+    expect(rolLabel('asistente')).toBe('Rol legacy');
     expect(rolLabel(null)).toBe('Invitado');
   });
 
@@ -63,6 +76,7 @@ describe('rbac (matriz de modulos por rol)', () => {
     expect(normalizarRol('admin')).toBe('admin_entidad');
     expect(normalizarRol('vet')).toBe('veterinario');
     expect(normalizarRol('admin_veterinaria')).toBe('admin_veterinaria');
+    expect(normalizarRol('asistente')).toBeNull();
   });
 
   it('admin_entidad y admin_veterinaria tienen modulos separados', () => {
@@ -72,8 +86,10 @@ describe('rbac (matriz de modulos por rol)', () => {
     expect(puedeVerModulo('veterinarias', 'admin_veterinaria')).toBe(true);
   });
 
-  it('asistente NO ve entidades', () => {
+  it('R123: asistente legacy no ve modulos V2', () => {
     expect(puedeVerModulo('entidades', 'asistente')).toBe(false);
+    expect(puedeVerModulo('pacientes', 'asistente')).toBe(false);
+    expect(navItemsForRole('asistente')).toEqual([]);
   });
 
   it('puedeEliminar: roles clinicos/admin si; asistente y sin rol no', () => {
@@ -113,6 +129,6 @@ describe('rbac (matriz de modulos por rol)', () => {
     expect(modulosInicioPorRol('admin_veterinaria').map((i) => i.id)).toEqual(
       expect.arrayContaining(['veterinarias', 'pacientes', 'nueva-consulta', 'suscripcion']),
     );
-    expect(modulosInicioPorRol('asistente').map((i) => i.id)).not.toContain('nueva-consulta');
+    expect(modulosInicioPorRol('asistente')).toEqual([]);
   });
 });

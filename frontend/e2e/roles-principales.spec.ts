@@ -3,7 +3,7 @@ import { loginE2E } from './helpers/auth';
 import {
   ME_ADMIN_ENTIDAD,
   ME_ADMIN_VETERINARIA,
-  ME_ASISTENTE,
+  ME_ASISTENTE_LEGACY,
   ME_SUPERADMIN,
   ME_VETERINARIO,
 } from './helpers/me-profiles';
@@ -39,8 +39,8 @@ function nav(page: import('@playwright/test').Page) {
   return page.locator('nav');
 }
 
-test.describe('E2E roles principales (R118)', () => {
-  test('veterinario ve flujo clínico operativo', async ({ page }) => {
+test.describe('E2E roles principales canonicos (R118/R121)', () => {
+  test('veterinario ve flujo clinico operativo', async ({ page }) => {
     await loginAndMockMe(page, ME_VETERINARIO);
     const navbar = nav(page);
     await expect(navbar.getByRole('link', { name: 'Pacientes', exact: true })).toBeVisible();
@@ -51,8 +51,8 @@ test.describe('E2E roles principales (R118)', () => {
     await expect(navbar.getByRole('link', { name: /Soporte plataforma/i })).toHaveCount(0);
   });
 
-  test('asistente no ve módulos administrativos ni acciones críticas en borrador', async ({ page }) => {
-    await loginAndMockMe(page, ME_ASISTENTE);
+  test('asistente legacy no aparece como rol principal ni ve acciones criticas', async ({ page }) => {
+    await loginAndMockMe(page, ME_ASISTENTE_LEGACY);
     await page.route('**/v1/consultas/cons-e2e-asistente', async (route) => {
       if (route.request().method() !== 'GET') {
         await route.continue();
@@ -65,8 +65,8 @@ test.describe('E2E roles principales (R118)', () => {
           id: 'cons-e2e-asistente',
           pacienteId: 'pac-e2e',
           estado: 'borrador',
-          soap: { subjetivo: 'Paciente con vómito', objetivo: 'Deshidratación leve' },
-          transcripcion: 'Paciente con vómito',
+          soap: { subjetivo: 'Paciente con vomito', objetivo: 'Deshidratacion leve' },
+          transcripcion: 'Paciente con vomito',
         }),
       });
     });
@@ -81,18 +81,21 @@ test.describe('E2E roles principales (R118)', () => {
         body: JSON.stringify({
           id: 'pac-e2e',
           nombre: 'Firulais E2E',
-          propietario: { nombre: 'Dueño', telefono: '3001234567' },
+          propietario: { nombre: 'Dueno', telefono: '3001234567' },
         }),
       });
     });
 
     const navbar = nav(page);
-    await expect(navbar.getByRole('link', { name: 'Pacientes', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: 'Pacientes', exact: true })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: 'Agenda', exact: true })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: 'Nuevo paciente', exact: true })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: /Veterinarias/i })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: /Suscripcion/i })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: /Soporte plataforma/i })).toHaveCount(0);
 
     await page.goto('/pacientes/pac-e2e/consultas/cons-e2e-asistente');
-    await expect(page.getByText(/Nota M[eé]dica SOAP/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page).not.toHaveURL(/\/pacientes\/pac-e2e\/consultas\/cons-e2e-asistente/, { timeout: 10_000 });
     await expect(page.getByRole('button', { name: /Aprobar Consulta/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Eliminar/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Descargar PDF/i })).toHaveCount(0);
@@ -111,7 +114,7 @@ test.describe('E2E roles principales (R118)', () => {
     await expect(page.getByText(/entidad|veterinarias|consumo/i).first()).toBeVisible();
   });
 
-  test('admin_veterinaria accede a módulos de veterinaria', async ({ page }) => {
+  test('admin_veterinaria accede a modulos de veterinaria', async ({ page }) => {
     await loginAndMockMe(page, ME_ADMIN_VETERINARIA);
     const navbar = nav(page);
     await expect(navbar.getByRole('link', { name: 'Veterinarias', exact: true })).toBeVisible();
