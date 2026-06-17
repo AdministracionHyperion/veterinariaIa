@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Calendar, CreditCard, Stethoscope, Users } from 'lucide-react';
 import { useMe } from '../features/tenant/hooks';
 import { MetricsPanel } from '../features/metricas/MetricsPanel';
+import { BusinessOverview } from '../features/saas/BusinessOverview';
 import { Card } from '../components/ui/Primitives';
 import { rolLabel } from '../lib/rbac';
 
@@ -49,6 +50,7 @@ const AdminVeterinaria: React.FC = () => {
       </div>
 
       <MetricsPanel rol={me?.rol} />
+      <BusinessOverview rol={me?.rol} />
 
       <section aria-label="Gestion de veterinaria" className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {acciones.map((accion) => {

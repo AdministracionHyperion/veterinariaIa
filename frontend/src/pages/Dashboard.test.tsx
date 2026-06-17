@@ -1,13 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Paciente } from '../types';
 
 vi.mock('../features/auth/hooks', () => ({
   useAuth: () => ({ user: { uid: 'u1', nombre: 'Vet Test' } }),
 }));
 
-const mockUseMe = vi.fn();
+const { mockUseMe, mockMiSuscripcion, mockObtenerConsumo } = vi.hoisted(() => ({
+  mockUseMe: vi.fn(),
+  mockMiSuscripcion: vi.fn(),
+  mockObtenerConsumo: vi.fn(),
+}));
 
 vi.mock('../features/tenant/hooks', () => ({
   useMe: () => mockUseMe(),
@@ -44,19 +49,43 @@ vi.mock('../features/citas/api', () => ({
   listarCitas: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock('../features/saas/api', () => ({
+  miSuscripcion: mockMiSuscripcion,
+}));
+
+vi.mock('../features/metricas/api', () => ({
+  obtenerConsumo: mockObtenerConsumo,
+}));
+
 import Dashboard from './Dashboard';
 
 function renderDashboard() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter>
-      <Dashboard />
-    </MemoryRouter>,
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
 describe('Dashboard Pacientes Recientes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockMiSuscripcion.mockResolvedValue({
+      suscripcion: { id: 'sub1', planId: 'plan-pro', estado: 'activa', ciclo: 'mensual' },
+      asientos: { usados: 1, max: 3 },
+    });
+    mockObtenerConsumo.mockResolvedValue({
+      periodo: '2026-06',
+      usados: 4,
+      limite: 10,
+      restante: 6,
+      porcentaje: 40,
+      alcanzo80: false,
+      bloqueado: false,
+    });
     mockUseMe.mockReturnValue({
       data: { uid: 'u1', rol: 'vet' },
       isLoading: false,
@@ -131,6 +160,7 @@ describe('Dashboard Pacientes Recientes', () => {
     renderDashboard();
 
     expect(await screen.findByText('Modulos disponibles')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Resumen de negocio' })).not.toBeInTheDocument();
     expect(screen.getByText(/^Pacientes$/i)).toBeInTheDocument();
     expect(screen.getByText(/^Agenda$/i)).toBeInTheDocument();
     expect(screen.getAllByText(/^Nuevo paciente$/i).length).toBeGreaterThan(0);

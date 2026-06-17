@@ -1,17 +1,22 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { CreditCard } from 'lucide-react';
 import {
   miSuscripcion,
   crearCheckout,
   listarPlanes,
   type CicloFacturacion,
 } from '../features/saas/api';
-import { Card, Button, Badge, Skeleton } from '../components/ui/Primitives';
+import { BusinessOverview } from '../features/saas/BusinessOverview';
+import { BillingSummary } from '../features/saas/BillingSummary';
+import { useMe } from '../features/tenant/hooks';
+import { Card, Button, Skeleton } from '../components/ui/Primitives';
 import { getErrorMessage } from '../lib/errors';
 
-// Gestion de suscripcion + checkout Wompi (PDF 06). El backend calcula monto, referencia
-// y firma de integridad; aqui solo enviamos planId + ciclo y abrimos el widget con la respuesta.
+// Gestion de suscripcion + checkout Wompi. El backend calcula monto, referencia
+// y firma de integridad; aqui solo enviamos planId + ciclo.
 const Suscripcion: React.FC = () => {
+  const { data: me } = useMe();
   const sub = useQuery({ queryKey: ['suscripcion-me'], queryFn: miSuscripcion });
   const planes = useQuery({ queryKey: ['planes-checkout'], queryFn: listarPlanes });
   const [error, setError] = useState('');
@@ -40,98 +45,105 @@ const Suscripcion: React.FC = () => {
     }
   };
 
-  const s = (sub.data ?? {}) as { suscripcion?: { estado?: string }; asientos?: { usados: number; max: number } };
-
   return (
-    <div style={{ display: 'grid', gap: 16, maxWidth: 640, margin: '0 auto' }}>
-      <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text)' }}>Suscripción</h1>
-      <Card>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span>Estado</span>
-          <Badge estado={s.suscripcion?.estado}>{s.suscripcion?.estado ?? 'sin suscripción'}</Badge>
-        </div>
-        {s.asientos && (
-          <div style={{ marginTop: 8, color: 'var(--muted)' }}>
-            Asientos: {s.asientos.usados}/{s.asientos.max}
-          </div>
-        )}
-      </Card>
-
-      <Card>
-        <h2 style={{ fontWeight: 700, marginBottom: 8 }}>Pagar / cambiar plan</h2>
-        <p style={{ color: 'var(--muted)', marginBottom: 12 }}>
-          Procesamos pagos con Wompi (Colombia). Al confirmar el pago, tu suscripción se activa
-          automáticamente (webhook con validación de firma).
+    <div className="mx-auto grid max-w-5xl gap-5">
+      <div>
+        <h1 className="text-2xl font-black text-slate-900">Suscripcion</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Plan, consumo, estado de cuenta y checkout seguro para la cuenta activa.
         </p>
+      </div>
 
-        {planes.isLoading && <Skeleton height={40} />}
-        {planes.isError && (
-          <p role="alert" style={{ color: 'var(--danger)' }}>
-            No se pudieron cargar los planes.
-          </p>
-        )}
-        {!planes.isLoading && !planes.isError && activos.length === 0 && (
-          <p style={{ color: 'var(--muted)' }}>No hay planes disponibles en este momento.</p>
-        )}
-        {activos.length > 0 && (
-          <div style={{ display: 'grid', gap: 12, marginBottom: 12 }}>
-            <label style={{ display: 'grid', gap: 6 }}>
-              <span style={{ fontWeight: 600 }}>Plan</span>
-              <select
-                aria-label="Plan"
-                value={planId}
-                onChange={(e) => {
-                  setPlanId(e.target.value);
-                  setCheckout(null);
-                }}
-                style={{ padding: 8, border: '1px solid var(--border)', borderRadius: 8 }}
-              >
-                <option value="">Seleccionar plan…</option>
-                {activos.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nombre} — ${p.precioMensualCOP.toLocaleString('es-CO')}/mes
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label style={{ display: 'grid', gap: 6 }}>
-              <span style={{ fontWeight: 600 }}>Ciclo de facturación</span>
-              <select
-                aria-label="Ciclo de facturación"
-                value={ciclo}
-                onChange={(e) => {
-                  setCiclo(e.target.value as CicloFacturacion);
-                  setCheckout(null);
-                }}
-                style={{ padding: 8, border: '1px solid var(--border)', borderRadius: 8 }}
-              >
-                <option value="mensual">Mensual</option>
-                <option value="anual">Anual</option>
-              </select>
-            </label>
-            {planSel && (
-              <p style={{ color: 'var(--muted)', fontSize: 13 }}>
-                Precio de referencia ({ciclo}): $
-                {(ciclo === 'anual' ? planSel.precioAnualCOP : planSel.precioMensualCOP).toLocaleString('es-CO')}{' '}
-                COP — el monto final lo confirma el servidor al iniciar el pago.
-              </p>
-            )}
-          </div>
-        )}
+      <BusinessOverview rol={me?.rol} />
+      <BillingSummary estadoSuscripcion={sub.data?.suscripcion?.estado} />
 
-        <Button onClick={pagar} disabled={pagando || !planId || activos.length === 0}>
-          {pagando ? 'Preparando pago…' : 'Iniciar pago con Wompi'}
-        </Button>
-        {error && <p role="alert" style={{ color: 'var(--danger)', marginTop: 8 }}>{error}</p>}
-        {checkout && (
-          <div style={{ marginTop: 12, fontSize: 13 }}>
-            <p>Checkout listo (referencia <code>{checkout.reference}</code>).</p>
-            <p style={{ color: 'var(--muted)' }}>
-              Firma de integridad generada server-side. En producción se abre el widget de Wompi
-              con esta referencia y firma.
+      <Card>
+        <section aria-label="Pagar o cambiar plan" className="space-y-4">
+          <div>
+            <h2 className="text-base font-black text-slate-900">Pagar o cambiar plan</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              El monto final y la referencia se calculan en el servidor antes de abrir Wompi.
             </p>
           </div>
-        )}
+
+          {planes.isLoading && <Skeleton height={40} />}
+          {planes.isError && (
+            <p role="alert" className="text-sm font-medium text-red-600">
+              No se pudieron cargar los planes.
+            </p>
+          )}
+          {!planes.isLoading && !planes.isError && activos.length === 0 && (
+            <p className="text-sm text-slate-500">No hay planes disponibles en este momento.</p>
+          )}
+          {activos.length > 0 && (
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="grid gap-2">
+                <span className="text-sm font-bold text-slate-800">Plan</span>
+                <select
+                  aria-label="Plan"
+                  value={planId}
+                  onChange={(e) => {
+                    setPlanId(e.target.value);
+                    setCheckout(null);
+                  }}
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <option value="">Seleccionar plan...</option>
+                  {activos.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nombre} - ${p.precioMensualCOP.toLocaleString('es-CO')}/mes
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-2">
+                <span className="text-sm font-bold text-slate-800">Ciclo de facturacion</span>
+                <select
+                  aria-label="Ciclo de facturacion"
+                  value={ciclo}
+                  onChange={(e) => {
+                    setCiclo(e.target.value as CicloFacturacion);
+                    setCheckout(null);
+                  }}
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <option value="mensual">Mensual</option>
+                  <option value="anual">Anual</option>
+                </select>
+              </label>
+              {planSel && (
+                <p className="md:col-span-2 text-sm text-slate-500">
+                  Precio de referencia ({ciclo}): $
+                  {(ciclo === 'anual' ? planSel.precioAnualCOP : planSel.precioMensualCOP).toLocaleString('es-CO')}{' '}
+                  COP. El monto real lo confirma el servidor.
+                </p>
+              )}
+            </div>
+          )}
+
+          <Button onClick={pagar} disabled={pagando || !planId || activos.length === 0}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <CreditCard size={16} />
+              {pagando ? 'Preparando pago...' : 'Iniciar pago con Wompi'}
+            </span>
+          </Button>
+          {error && (
+            <p role="alert" className="text-sm font-medium text-red-600">
+              {error}
+            </p>
+          )}
+          {checkout && (
+            <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-sm text-slate-600">
+              <p>
+                Checkout listo (referencia <code>{checkout.reference}</code>).
+              </p>
+              <p className="mt-1">
+                Firma de integridad generada server-side. En produccion se abre el widget de Wompi
+                con esta referencia y firma.
+              </p>
+            </div>
+          )}
+        </section>
       </Card>
     </div>
   );

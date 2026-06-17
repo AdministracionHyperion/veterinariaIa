@@ -92,6 +92,9 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R100 | Diagnostico estructurado visible y compatible con texto libre existente. | Clinica F1 | `diagnosticos.test.ts` + `DiagnosticoEstructuradoPanel.test.tsx` + `SoapViewerDiagnosis.test.tsx` | OK (unit) |
 | R101 | Evolucion del paciente muestra constantes reales sin inventar datos. | Clinica F1 | `evolucion.test.ts` + `EvolucionClinicaPanel.test.tsx` | OK (unit) |
 | R102 | Catalogo base de vacunas por especie visible, solo lectura y testeado. | Clinica F1 | `catalogo.test.ts` + `VacunasPanel.test.tsx` | OK (unit) |
+| R103 | Suscripcion/plan visible y checkout cliente envia solo `planId`/`ciclo` sin monto ni referencia. | Negocio F1 | `saas/api.test.ts` + `Suscripcion.test.tsx` + `BusinessOverview.test.tsx` | OK (unit) |
+| R104 | Consumo visible por rol sin activar runtime V2: entidad, veterinaria y veterinario muestran scopes separados. | Negocio F1 | `business.test.ts` + `BusinessOverview.test.tsx` + `Dashboard.test.tsx` | OK (unit) |
+| R105 | Cobros livianos visuales muestran pagos recientes o estado vacio sin DIAN, dunning ni webhooks nuevos. | Negocio F1 | `BillingSummary.test.tsx` + `Suscripcion.test.tsx` | OK (unit) |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.

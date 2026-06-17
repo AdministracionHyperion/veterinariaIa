@@ -5,6 +5,8 @@ import { useMe } from '../features/tenant/hooks';
 import { usePacientes } from '../hooks/usePacientes';
 import { useConsultas } from '../hooks/useConsultas';
 import { listarCitas, type Cita as CitaApi } from '../features/citas/api';
+import { BusinessOverview } from '../features/saas/BusinessOverview';
+import { puedeVerResumenNegocio } from '../features/saas/business';
 import { modulosInicioPorRol, rolLabel } from '../lib/rbac';
 import type { NavIcon } from '../lib/rbac';
 import { 
@@ -217,6 +219,8 @@ const Dashboard: React.FC = () => {
           </div>
         </section>
       )}
+
+      {puedeVerResumenNegocio(rol) && <BusinessOverview rol={rol} compact />}
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">

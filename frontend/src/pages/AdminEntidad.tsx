@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMe } from '../features/tenant/hooks';
 import { crearInvitacion, listarMiembros, setBloqueoMiembro } from '../features/tenant/api';
 import { MetricsPanel } from '../features/metricas/MetricsPanel';
+import { BusinessOverview } from '../features/saas/BusinessOverview';
 import { Card, Button } from '../components/ui/Primitives';
 import { getErrorMessage } from '../lib/errors';
 
@@ -40,6 +41,7 @@ const AdminEntidad: React.FC = () => {
   return (
     <div style={{ display: 'grid', gap: 20, maxWidth: 900, margin: '0 auto' }}>
       <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text)' }}>Panel de la entidad</h1>
+      <BusinessOverview rol={me?.rol} />
       <MetricsPanel rol={me?.rol} />
 
       <Card>

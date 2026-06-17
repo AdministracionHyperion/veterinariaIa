@@ -12,6 +12,46 @@ export interface Plan {
   activo: boolean;
 }
 
+export type CicloFacturacion = 'mensual' | 'anual';
+
+export interface SuscripcionActual {
+  id?: string;
+  orgId?: string;
+  veterinarioId?: string;
+  planId?: string | null;
+  estado?: string | null;
+  limiteHistoriasMes?: number | null;
+  asientosMax?: number | null;
+  trialHasta?: string | number | Date | { seconds?: number; _seconds?: number } | null;
+  vigenteHasta?: string | number | Date | { seconds?: number; _seconds?: number } | null;
+  creadoEn?: string | number | Date | { seconds?: number; _seconds?: number } | null;
+  ciclo?: CicloFacturacion | string | null;
+  planNombre?: string | null;
+}
+
+export interface AsientosSuscripcion {
+  usados: number;
+  max: number;
+}
+
+export interface MiSuscripcionResponse {
+  suscripcion?: SuscripcionActual | null;
+  asientos?: AsientosSuscripcion | null;
+}
+
+export interface PagoLigero {
+  id?: string;
+  transactionId?: string;
+  reference?: string;
+  status?: string;
+  amountInCents?: number;
+  currency?: string;
+  createdAt?: string | number | Date | { seconds?: number; _seconds?: number } | null;
+  creadoEn?: string | number | Date | { seconds?: number; _seconds?: number } | null;
+  planId?: string;
+  subscriptionId?: string;
+}
+
 export const listarPlanes = async (): Promise<Plan[]> => {
   const res = await apiClient.get<Plan[]>('/v1/planes');
   return res.data ?? [];
@@ -27,8 +67,8 @@ export const actualizarPlan = async (id: string, plan: Partial<Plan>): Promise<P
   return res.data;
 };
 
-export const miSuscripcion = async () => {
-  const res = await apiClient.get('/v1/suscripciones/me');
+export const miSuscripcion = async (): Promise<MiSuscripcionResponse> => {
+  const res = await apiClient.get<MiSuscripcionResponse>('/v1/suscripciones/me');
   return res.data;
 };
 
@@ -41,8 +81,6 @@ export const cambiarEstadoSuscripcion = async (id: string, estado: string) => {
   const res = await apiClient.patch(`/v1/suscripciones/${id}/estado`, { estado });
   return res.data;
 };
-
-export type CicloFacturacion = 'mensual' | 'anual';
 
 export interface CheckoutRequest {
   planId: string;
@@ -59,12 +97,18 @@ export interface CheckoutData {
   subscriptionId: string;
 }
 
+export const buildCheckoutPayload = (input: CheckoutRequest): CheckoutRequest => {
+  const payload: CheckoutRequest = { planId: input.planId };
+  if (input.ciclo) payload.ciclo = input.ciclo;
+  return payload;
+};
+
 export const crearCheckout = async (input: CheckoutRequest): Promise<CheckoutData> => {
-  const res = await apiClient.post<CheckoutData>('/v1/pagos/checkout', input);
+  const res = await apiClient.post<CheckoutData>('/v1/pagos/checkout', buildCheckoutPayload(input));
   return res.data;
 };
 
-export const listarPagos = async () => {
-  const res = await apiClient.get('/v1/pagos');
-  return res.data;
+export const listarPagos = async (): Promise<PagoLigero[]> => {
+  const res = await apiClient.get<PagoLigero[]>('/v1/pagos');
+  return res.data ?? [];
 };

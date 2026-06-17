@@ -53,4 +53,32 @@ describe('saas api — checkout', () => {
 
     expect(api.post).toHaveBeenCalledWith('/v1/pagos/checkout', { planId: 'plan-basic' });
   });
+
+  it('descarta campos manipulados antes de llamar checkout', async () => {
+    api.post.mockResolvedValue({
+      data: {
+        reference: 'sub1',
+        amountInCents: 49000,
+        currency: 'COP',
+        publicKey: 'pk',
+        signature: 'sig',
+        planId: 'plan-basic',
+        subscriptionId: 'sub1',
+      },
+    });
+
+    await crearCheckout({
+      planId: 'plan-basic',
+      ciclo: 'mensual',
+      amountInCents: 1,
+      reference: 'evil',
+    } as unknown as Parameters<typeof crearCheckout>[0]);
+
+    expect(api.post).toHaveBeenCalledWith('/v1/pagos/checkout', {
+      planId: 'plan-basic',
+      ciclo: 'mensual',
+    });
+    expect(api.post.mock.calls[0][1]).not.toHaveProperty('amountInCents');
+    expect(api.post.mock.calls[0][1]).not.toHaveProperty('reference');
+  });
 });
