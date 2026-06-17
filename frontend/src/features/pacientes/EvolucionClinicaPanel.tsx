@@ -18,7 +18,7 @@ const EvolucionClinicaPanel: React.FC<{ consultas: Consulta[] }> = ({ consultas 
 
   if (!ultimo) {
     return (
-      <section className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+      <section className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
         <div className="mb-4 flex flex-col gap-1 border-b border-slate-100 pb-3">
           <h3 className="flex items-center gap-2 text-sm font-bold text-slate-800">
             <Activity className="h-4 w-4 text-[#0F6E56]" />
@@ -26,7 +26,7 @@ const EvolucionClinicaPanel: React.FC<{ consultas: Consulta[] }> = ({ consultas 
           </h3>
           <p className="text-xs text-slate-500">Evolucion clinica basada solo en registros existentes.</p>
         </div>
-        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-slate-500">
+        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 px-4 py-8 text-center text-slate-500">
           <Activity className="h-8 w-8 text-slate-300 mx-auto mb-2" />
           <p className="text-sm font-medium">Sin constantes registradas</p>
           <p className="text-xs mt-1 max-w-sm mx-auto">
@@ -49,7 +49,7 @@ const EvolucionClinicaPanel: React.FC<{ consultas: Consulta[] }> = ({ consultas 
   const TrendIcon = evolucion.tendenciaPeso?.estado === 'baja' ? TrendingDown : TrendingUp;
 
   return (
-    <section className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+    <section className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
       <div className="flex flex-col gap-1 border-b border-slate-100 pb-3 mb-4">
         <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
           <Activity className="h-4 w-4 text-[#0F6E56]" />
@@ -65,7 +65,7 @@ const EvolucionClinicaPanel: React.FC<{ consultas: Consulta[] }> = ({ consultas 
         {cards.map((card) => {
           const Icon = card.icon;
           return (
-            <div key={card.label} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+            <div key={card.label} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5">
               <div className="flex items-center gap-2 text-[10px] font-bold uppercase text-slate-400">
                 <Icon className="h-3.5 w-3.5 text-[#0F6E56]" />
                 {card.label}
@@ -77,7 +77,7 @@ const EvolucionClinicaPanel: React.FC<{ consultas: Consulta[] }> = ({ consultas 
       </div>
 
       {evolucion.tendenciaPeso && (
-        <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/50 p-3 text-sm text-slate-700">
+        <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50/50 p-3.5 text-sm text-slate-700">
           <div className="flex items-center gap-2 font-bold">
             <TrendIcon className="h-4 w-4 text-[#0F6E56]" />
             Tendencia peso: {tendenciaLabel(evolucion.tendenciaPeso.estado)}

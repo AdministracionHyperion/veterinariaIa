@@ -318,7 +318,8 @@ const DetalleConsulta: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Navegacion + acciones */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_18px_45px_-32px_rgba(15,23,42,0.45)]">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
           <Link
             to={`/pacientes/${paciente.id}`}
@@ -329,7 +330,7 @@ const DetalleConsulta: React.FC = () => {
           </Link>
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-xl font-extrabold text-slate-800">
+              <h1 className="text-xl font-black tracking-tight text-slate-950">
                 Historia Clínica{' '}
                 {consulta.numeroHC && <span className="text-[#0F6E56]">#{consulta.numeroHC}</span>}
               </h1>
@@ -367,6 +368,7 @@ const DetalleConsulta: React.FC = () => {
           onDownloadPDF={handleDownloadPDF}
         />
       </div>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <ColumnaIzquierda
@@ -377,7 +379,7 @@ const DetalleConsulta: React.FC = () => {
 
         <div className="lg:col-span-2 space-y-6">
           {consulta.estado === 'procesando' ? (
-            <div className="bg-white rounded-2xl border border-slate-100 p-12 text-center shadow-sm space-y-4">
+            <div className="space-y-4 rounded-2xl border border-slate-200/70 bg-white p-12 text-center shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
               <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#0F6E56] border-t-transparent mx-auto"></div>
               <div>
                 <h3 className="font-bold text-slate-800 text-base">Procesando nota SOAP</h3>

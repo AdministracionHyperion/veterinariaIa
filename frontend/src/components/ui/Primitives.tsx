@@ -17,9 +17,9 @@ export const Card: React.FC<React.PropsWithChildren<{ className?: string }>> = (
     className={className}
     style={{
       background: 'var(--surface)',
-      border: '1px solid var(--border)',
-      borderRadius: 'var(--radius)',
-      boxShadow: 'var(--shadow)',
+      border: '1px solid color-mix(in srgb, var(--border) 86%, transparent)',
+      borderRadius: 16,
+      boxShadow: '0 18px 45px -32px rgba(15, 23, 42, 0.45)',
       padding: 'var(--space-6)',
     }}
   >
@@ -93,7 +93,16 @@ export const EmptyState: React.FC<{ titulo: string; mensaje?: string; accion?: R
   mensaje,
   accion,
 }) => (
-  <div style={{ textAlign: 'center', padding: 'var(--space-8)', color: 'var(--muted)' }}>
+  <div
+    style={{
+      textAlign: 'center',
+      padding: 'var(--space-8)',
+      color: 'var(--muted)',
+      border: '1px dashed color-mix(in srgb, var(--border) 92%, transparent)',
+      borderRadius: 16,
+      background: 'color-mix(in srgb, var(--muted) 6%, transparent)',
+    }}
+  >
     <div style={{ fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>{titulo}</div>
     {mensaje && <div style={{ fontSize: 14, marginBottom: 16 }}>{mensaje}</div>}
     {accion}

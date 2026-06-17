@@ -123,15 +123,15 @@ const Navbar: React.FC = () => {
   const showSession = !!firebaseUser;
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-slate-100 bg-white/90 backdrop-blur-md">
+    <nav className="sticky top-0 z-50 border-b border-slate-200/70 bg-white/85 shadow-[0_8px_30px_-26px_rgba(15,23,42,0.5)] backdrop-blur-xl">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 justify-between items-center">
           <div className="flex items-center gap-8">
             <Link to="/" className="flex items-center gap-2">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F6E56] text-xl font-bold text-white shadow-md shadow-[#0F6E56]/20">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F6E56] text-xl font-bold text-white shadow-sm shadow-[#0F6E56]/20 ring-1 ring-[#0F6E56]/20">
                 V
               </span>
-              <span className="text-xl font-extrabold tracking-tight text-slate-800">
+              <span className="text-xl font-black tracking-tight text-slate-900">
                 Vethos<span className="text-[#0F6E56]"> AI</span>
               </span>
             </Link>
@@ -145,10 +145,10 @@ const Navbar: React.FC = () => {
                     <Link
                       key={item.id}
                       to={item.path}
-                      className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                      className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-all ${
                         isNavActive(item.path)
-                          ? 'bg-[#0F6E56]/10 text-[#0F6E56]'
-                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                          ? 'bg-[#0F6E56]/10 text-[#0F6E56] ring-1 ring-[#0F6E56]/10'
+                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'
                       }`}
                     >
                       <Icon className="h-4 w-4" />
@@ -163,7 +163,7 @@ const Navbar: React.FC = () => {
           {/* User profile / actions */}
           <div className="hidden md:flex items-center gap-4">
             {showSession ? (
-              <div className="flex items-center gap-3 pl-4 border-l border-slate-200">
+              <div className="flex items-center gap-3 border-l border-slate-200/80 pl-4">
                 <NotificationBell />
                 <NavbarUserProfile
                   me={sessionMe}
@@ -173,7 +173,7 @@ const Navbar: React.FC = () => {
                 
                 <button
                   onClick={handleLogout}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"
                   title="Cerrar sesión"
                 >
                   <LogOut className="h-5 w-5" />
@@ -182,7 +182,7 @@ const Navbar: React.FC = () => {
             ) : (
               <Link
                 to="/login"
-                className="rounded-lg bg-[#0F6E56] px-4 py-2 text-sm font-medium text-white hover:bg-[#0c5945] transition-all shadow-md shadow-[#0F6E56]/10"
+                className="rounded-xl bg-[#0F6E56] px-4 py-2 text-sm font-bold text-white shadow-sm shadow-[#0F6E56]/15 transition-all hover:bg-[#0c5945]"
               >
                 Iniciar Sesión
               </Link>
@@ -193,7 +193,7 @@ const Navbar: React.FC = () => {
           <div className="flex md:hidden items-center">
             <button
               onClick={() => setIsOpen(!isOpen)}
-              className="inline-flex items-center justify-center rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+              className="inline-flex items-center justify-center rounded-xl p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
             >
               {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>

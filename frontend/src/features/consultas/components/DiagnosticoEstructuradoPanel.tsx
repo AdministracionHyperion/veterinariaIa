@@ -50,7 +50,7 @@ const DiagnosticoEstructuradoPanel: React.FC<Props> = ({
   };
 
   return (
-    <section className="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4">
+    <section className="rounded-2xl border border-emerald-100 bg-emerald-50/45 p-4">
       <div className="flex flex-col gap-1 border-b border-emerald-100/70 pb-3">
         <h3 className="text-sm font-bold text-slate-800">Diagnostico estructurado</h3>
         <p className="text-xs text-slate-500">
@@ -68,7 +68,7 @@ const DiagnosticoEstructuradoPanel: React.FC<Props> = ({
               aria-label="Diagnostico normalizado"
               value={value?.codigo ?? ''}
               onChange={(e) => onCodigoChange(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-[#0F6E56]"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-colors focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/10"
             >
               <option value="">Sin diagnostico estructurado</option>
               {DIAGNOSTICOS_BASE.map((item) => (
@@ -88,7 +88,7 @@ const DiagnosticoEstructuradoPanel: React.FC<Props> = ({
               value={value?.certeza ?? 'presuntivo'}
               disabled={!value}
               onChange={(e) => onCertezaChange(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-[#0F6E56] disabled:bg-slate-50 disabled:text-slate-400"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-colors focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/10 disabled:bg-slate-50 disabled:text-slate-400"
             >
               {CERTEZAS_DIAGNOSTICAS.map((c) => (
                 <option key={c.value} value={c.value}>
@@ -107,7 +107,7 @@ const DiagnosticoEstructuradoPanel: React.FC<Props> = ({
               value={value?.textoLibre ?? ''}
               disabled={!value}
               onChange={(e) => onTextoLibreChange(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-[#0F6E56] disabled:bg-slate-50 disabled:text-slate-400"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-colors focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/10 disabled:bg-slate-50 disabled:text-slate-400"
               placeholder="Usa este campo solo si el catalogo no alcanza."
             />
           </div>

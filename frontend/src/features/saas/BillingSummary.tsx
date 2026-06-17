@@ -65,7 +65,7 @@ const BillingSummary: React.FC<BillingSummaryProps> = ({
       <section aria-label="Estado de cuenta y pagos" className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 ring-1 ring-slate-200">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 ring-1 ring-slate-200/80">
               <ReceiptText className="h-5 w-5" />
             </div>
             <div>
@@ -93,7 +93,7 @@ const BillingSummary: React.FC<BillingSummaryProps> = ({
           />
         )}
         {!isLoading && items.length > 0 && (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100 bg-slate-50/40 px-3">
             {items.slice(0, 5).map((pago, index) => {
               const fecha = formatBusinessDate('fechaEmision' in pago ? pago.fechaEmision : pago.createdAt ?? pago.creadoEn);
               const id = pago.reference ?? pago.transactionId ?? pago.id ?? `pago-${index + 1}`;

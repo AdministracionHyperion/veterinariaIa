@@ -174,7 +174,8 @@ const DetallePaciente: React.FC = () => {
   return (
     <div className="space-y-8 animate-fade-in">
       {/* Navigation & Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_18px_45px_-32px_rgba(15,23,42,0.45)]">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
           <Link
             to="/pacientes"
@@ -192,7 +193,7 @@ const DetallePaciente: React.FC = () => {
               </div>
             )}
             <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-slate-800">{paciente.nombre}</h1>
+              <h1 className="text-2xl font-black tracking-tight text-slate-950">{paciente.nombre}</h1>
               <p className="text-sm text-slate-500 font-medium capitalize">
                 {paciente.especie} {paciente.raza ? `• ${paciente.raza}` : ''}
               </p>
@@ -208,6 +209,7 @@ const DetallePaciente: React.FC = () => {
           Nueva Consulta
         </Link>
       </div>
+      </div>
 
       {id && (
         <div className="mb-8">
@@ -219,7 +221,7 @@ const DetallePaciente: React.FC = () => {
         {/* Left Side: Medical card & Owner card */}
         <div className="space-y-6">
           {/* Pet Details Card */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+          <div className="space-y-4 rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
             <h3 className="font-bold text-slate-800 text-sm border-b border-slate-50 pb-2">Datos Fisiológicos</h3>
 
             <div className="space-y-3 text-sm">
@@ -269,7 +271,7 @@ const DetallePaciente: React.FC = () => {
           </div>
 
           {/* Owner details card */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+          <div className="space-y-4 rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
             <h3 className="font-bold text-slate-800 text-sm border-b border-slate-50 pb-2">Información del Propietario</h3>
 
             <div className="space-y-4">
@@ -316,7 +318,7 @@ const DetallePaciente: React.FC = () => {
 
           {/* General Notes Card */}
           {paciente.notasGenerales && (
-            <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-3">
+            <div className="space-y-3 rounded-2xl border border-amber-100 bg-white p-6 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
               <h3 className="font-bold text-slate-800 text-sm flex items-center gap-1.5 text-amber-700">
                 <Info className="h-4 w-4" />
                 Alertas / Notas Clínicas
@@ -333,7 +335,7 @@ const DetallePaciente: React.FC = () => {
           <EvolucionClinicaPanel consultas={consultasPaciente} />
 
           {/* Evolución Clínica Charts */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+          <div className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
             <h3 className="font-bold text-slate-800 text-sm border-b border-slate-100 pb-3 mb-6 flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-[#0F6E56]" />
               Evolución Clínica
@@ -394,7 +396,7 @@ const DetallePaciente: React.FC = () => {
             )}
           </div>
 
-          <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+          <div className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
             <h3 className="font-bold text-slate-800 text-sm border-b border-slate-100 pb-3 mb-6">Historial de Consultas Clínicas</h3>
 
             {consultasPaciente.length > 0 && (
@@ -522,7 +524,7 @@ const DetallePaciente: React.FC = () => {
 
           {/* Otros Pacientes Section */}
           {otrosPacientes.length > 0 && (
-            <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+            <div className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
               <h3 className="font-bold text-slate-800 text-sm border-b border-slate-100 pb-3 mb-4">Otros Pacientes</h3>
               <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
                 {otrosPacientes.slice(0, 10).map((p) => (

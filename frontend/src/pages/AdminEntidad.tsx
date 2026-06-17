@@ -39,8 +39,16 @@ const AdminEntidad: React.FC = () => {
   });
 
   return (
-    <div style={{ display: 'grid', gap: 20, maxWidth: 900, margin: '0 auto' }}>
-      <div>
+    <div style={{ display: 'grid', gap: 20, maxWidth: 1040, margin: '0 auto' }}>
+      <div
+        style={{
+          background: 'var(--surface)',
+          border: '1px solid var(--border)',
+          borderRadius: 16,
+          padding: 24,
+          boxShadow: '0 18px 45px -32px rgba(15, 23, 42, 0.45)',
+        }}
+      >
         <p style={{ color: '#0F6E56', fontSize: 12, fontWeight: 800, textTransform: 'uppercase' }}>
           Administracion
         </p>
@@ -54,7 +62,7 @@ const AdminEntidad: React.FC = () => {
       <BusinessOverview rol={me?.rol} />
       <MetricsPanel rol={me?.rol} />
 
-      <Card>
+      <Card className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
         <h2 style={{ fontWeight: 800, marginBottom: 4 }}>Invitar veterinario</h2>
         <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 12 }}>
           Genera un enlace temporal para sumar usuarios al contexto de la entidad.
@@ -81,7 +89,7 @@ const AdminEntidad: React.FC = () => {
         )}
       </Card>
 
-      <Card>
+      <Card className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
         <h2 style={{ fontWeight: 800, marginBottom: 4 }}>Miembros</h2>
         <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 12 }}>
           Equipo actual y bloqueos operativos.
@@ -92,7 +100,7 @@ const AdminEntidad: React.FC = () => {
         )}
         <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
           {(miembros.data ?? []).map((m) => (
-            <li key={m.uid} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <li key={m.uid} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 12, border: '1px solid var(--border)', borderRadius: 12 }}>
               <span>{m.uid} · <strong>{m.rol}</strong> {m.bloqueado && '(bloqueado)'}</span>
               <Button variant="ghost" onClick={() => bloqueo.mutate({ uid: m.uid, bloqueado: !m.bloqueado })}>
                 {m.bloqueado ? 'Desbloquear' : 'Bloquear'}

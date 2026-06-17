@@ -39,7 +39,7 @@ const AdminVeterinaria: React.FC = () => {
 
   return (
     <div className="mx-auto grid max-w-6xl gap-6">
-      <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+      <div className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_18px_45px_-32px_rgba(15,23,42,0.45)]">
         <p className="text-xs font-bold uppercase tracking-wider text-[#0F6E56]">
           {rolLabel(me?.rol)}
         </p>
@@ -57,7 +57,7 @@ const AdminVeterinaria: React.FC = () => {
           const Icon = accion.icon;
           return (
             <Link key={accion.titulo} to={accion.to} className="group">
-              <Card className="h-full transition-shadow group-hover:shadow-md">
+              <Card className="h-full shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)] transition-all group-hover:-translate-y-0.5 group-hover:shadow-[0_18px_45px_-32px_rgba(15,110,86,0.55)]">
                 <div className="flex items-start gap-4">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0F6E56]/10 text-[#0F6E56]">
                     <Icon className="h-5 w-5" />

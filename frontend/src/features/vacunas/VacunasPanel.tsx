@@ -105,7 +105,7 @@ const VacunasPanel: React.FC<{
     null;
 
   return (
-    <Card>
+    <Card className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
       <div style={{ marginBottom: 12 }}>
         <h2 style={{ fontWeight: 800, color: 'var(--text)' }}>Vacunas</h2>
         <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: 4 }}>
@@ -118,10 +118,10 @@ const VacunasPanel: React.FC<{
           aria-label="Catalogo base de vacunas"
           style={{
             border: '1px solid var(--border)',
-            borderRadius: 12,
+            borderRadius: 16,
             padding: 12,
             marginBottom: 12,
-            background: 'rgba(15, 110, 86, 0.04)',
+            background: 'rgba(15, 110, 86, 0.035)',
           }}
         >
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -199,8 +199,8 @@ const VacunasPanel: React.FC<{
         <div
           style={{
             border: '1px dashed var(--border)',
-            borderRadius: 12,
-            padding: 20,
+            borderRadius: 16,
+            padding: 24,
             textAlign: 'center',
             color: 'var(--muted)',
             background: 'rgba(148, 163, 184, 0.08)',

@@ -19,7 +19,7 @@ interface BusinessOverviewProps {
 }
 
 const dato = (label: string, value: React.ReactNode) => (
-  <div className="rounded-xl border border-slate-100 bg-white/70 p-3">
+  <div className="rounded-xl border border-slate-200/70 bg-white p-3.5 shadow-[0_10px_28px_-26px_rgba(15,23,42,0.5)]">
     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
     <div className="mt-1 break-words text-sm font-semibold text-slate-800">{value}</div>
   </div>
@@ -52,7 +52,7 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, compact = fals
       <section aria-label="Resumen de negocio" className="space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F6E56]/10 text-[#0F6E56] ring-1 ring-[#0F6E56]/10">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0F6E56]/10 text-[#0F6E56] ring-1 ring-[#0F6E56]/10">
               <CreditCard className="h-5 w-5" />
             </div>
             <div>
@@ -82,7 +82,7 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, compact = fals
           </div>
         )}
 
-        <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-4">
+        <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-4">
           <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <Gauge className="h-4 w-4 text-[#0F6E56]" />
@@ -107,7 +107,7 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, compact = fals
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={porcentaje}
-                className="h-3 overflow-hidden rounded-full bg-white ring-1 ring-slate-100"
+                className="h-3 overflow-hidden rounded-full bg-white ring-1 ring-slate-200/80"
               >
                 <div
                   className={`h-full rounded-full ${consumo.data.bloqueado ? 'bg-red-500' : consumo.data.alcanzo80 ? 'bg-amber-500' : 'bg-[#0F6E56]'}`}
@@ -147,7 +147,7 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, compact = fals
           {puedeGestionarPlan && (
             <Link
               to="/suscripcion"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-[#0F6E56] transition-colors hover:border-[#0F6E56]/40 hover:bg-[#0F6E56]/5 sm:w-auto"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#0F6E56]/20 bg-[#0F6E56]/5 px-3 py-2 text-sm font-bold text-[#0F6E56] transition-colors hover:border-[#0F6E56]/40 hover:bg-[#0F6E56]/10 sm:w-auto"
             >
               Gestionar suscripcion
               <ArrowRight className="h-4 w-4" />

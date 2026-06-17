@@ -24,7 +24,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
 
   if (!soap && !isEditing) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center">
+      <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10 text-center shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
         <FileSearch className="mx-auto mb-2 h-8 w-8 text-slate-300" />
         <p className="text-sm font-semibold text-slate-600">No hay notas SOAP generadas para esta consulta.</p>
         <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
@@ -96,8 +96,8 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
   ];
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-      <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_18px_45px_-32px_rgba(15,23,42,0.45)]">
+      <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <h3 className="font-bold text-slate-800">Nota Medica SOAP</h3>
           <p className="text-xs text-slate-500">Estructura clinica editable, compatible con texto existente.</p>
@@ -129,7 +129,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
                   setEditSoap(toEditableSoap(soap));
                   setIsEditing(true);
                 }}
-                className="flex items-center gap-1.5 rounded-lg border border-[#0F6E56]/20 bg-[#0F6E56]/5 px-3 py-1.5 text-xs font-semibold text-[#0F6E56] hover:bg-[#0F6E56]/10 transition-colors"
+                className="flex items-center gap-1.5 rounded-xl border border-[#0F6E56]/20 bg-[#0F6E56]/5 px-3 py-1.5 text-xs font-semibold text-[#0F6E56] transition-colors hover:bg-[#0F6E56]/10"
               >
                 <Edit2 className="h-3.5 w-3.5" />
                 Editar Nota
@@ -158,7 +158,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
         {soapSections.map((sec) => (
           <div
             key={sec.key}
-            className={`flex flex-col rounded-xl border p-4 transition-all ${sec.bgColor} ${sec.borderColor}`}
+            className={`flex flex-col rounded-2xl border p-4 transition-all ${sec.bgColor} ${sec.borderColor}`}
           >
             <div className="flex items-center gap-2 mb-2">
               <span className="p-1.5 rounded-lg bg-white shadow-sm border border-slate-100">
@@ -176,11 +176,11 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
                 value={editSoap[sec.key] as string}
                 onChange={handleChange}
                 rows={5}
-                className="w-full mt-2 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700 focus:border-[#0F6E56] focus:ring-1 focus:ring-[#0F6E56] outline-none transition-shadow resize-none"
+                className="mt-2 w-full resize-none rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700 outline-none transition-shadow focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/10"
                 placeholder={`Detalles para el apartado ${sec.title}...`}
               />
             ) : (
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed whitespace-pre-line bg-white/60 p-3 rounded-lg border border-white/80 flex-1">
+              <p className="mt-2 flex-1 whitespace-pre-line rounded-xl border border-white/80 bg-white/70 p-3 text-sm leading-relaxed text-slate-600">
                 {(visibleSoap[sec.key] as string) || <span className="italic text-slate-400">Sin registrar</span>}
               </p>
             )}
