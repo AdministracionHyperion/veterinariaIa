@@ -42,19 +42,25 @@ export const cambiarEstadoSuscripcion = async (id: string, estado: string) => {
   return res.data;
 };
 
+export type CicloFacturacion = 'mensual' | 'anual';
+
+export interface CheckoutRequest {
+  planId: string;
+  ciclo?: CicloFacturacion;
+}
+
 export interface CheckoutData {
   reference: string;
   amountInCents: number;
   currency: string;
   publicKey: string;
   signature: string;
+  planId: string;
+  subscriptionId: string;
 }
 
-export const crearCheckout = async (
-  reference: string,
-  amountInCents: number,
-): Promise<CheckoutData> => {
-  const res = await apiClient.post<CheckoutData>('/v1/pagos/checkout', { reference, amountInCents });
+export const crearCheckout = async (input: CheckoutRequest): Promise<CheckoutData> => {
+  const res = await apiClient.post<CheckoutData>('/v1/pagos/checkout', input);
   return res.data;
 };
 

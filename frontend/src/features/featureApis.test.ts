@@ -44,8 +44,19 @@ describe('feature API layers (/v1)', () => {
     api.post.mockResolvedValue({ data: { ok: true } });
     await extenderTrial('sub1', 10);
     expect(api.post).toHaveBeenCalledWith('/v1/suscripciones/sub1/extender-trial', { dias: 10 });
-    api.post.mockResolvedValueOnce({ data: { reference: 'r', signature: 's', amountInCents: 1000, currency: 'COP', publicKey: 'pk' } });
-    const chk = await crearCheckout('r', 1000);
+    api.post.mockResolvedValueOnce({
+      data: {
+        reference: 'sub1',
+        signature: 's',
+        amountInCents: 1000,
+        currency: 'COP',
+        publicKey: 'pk',
+        planId: 'plan1',
+        subscriptionId: 'sub1',
+      },
+    });
+    const chk = await crearCheckout({ planId: 'plan1', ciclo: 'mensual' });
+    expect(api.post).toHaveBeenCalledWith('/v1/pagos/checkout', { planId: 'plan1', ciclo: 'mensual' });
     expect(chk.signature).toBe('s');
   });
 
