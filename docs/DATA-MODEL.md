@@ -270,8 +270,8 @@ Fuente: `storage.rules`. Dos árboles + deny por defecto.
 
 ## Índices compuestos
 
-Fuente: `firestore.indexes.json`. 8 índices, todos `COLLECTION` scope. Notá el patrón: cada query
-tiene su variante **legacy** (`veterinarioId`) y su variante **multi-tenant** (`orgId`).
+Fuente: `firestore.indexes.json`. 16 índices, todos `COLLECTION` scope. El archivo conserva las
+variantes **legacy** (`veterinarioId`) y **multi-tenant** (`orgId`), y agrega compuestos Runtime V2.
 
 | # | Colección | Campos | Para qué |
 |---|---|---|---|
@@ -279,10 +279,27 @@ tiene su variante **legacy** (`veterinarioId`) y su variante **multi-tenant** (`
 | 2 | `consultas` | `veterinarioId` ASC, `fechaHora` DESC | todas las consultas de un vet |
 | 3 | `consultas` | `orgId` ASC, `pacienteId` ASC, `fechaHora` DESC | variante multi-tenant de #1 |
 | 4 | `consultas` | `orgId` ASC, `fechaHora` DESC | consultas por tenant |
-| 5 | `pacientes` | `veterinarioId` ASC, `creadoEn` DESC | pacientes de un vet |
-| 6 | `pacientes` | `orgId` ASC, `creadoEn` DESC | pacientes por tenant |
-| 7 | `citas` | `veterinarioId` ASC, `fecha` ASC | citas de un vet |
-| 8 | `citas` | `orgId` ASC, `fecha` ASC | citas por tenant |
+| 5 | `consultas` | `accountId` ASC, `fechaHora` DESC | Runtime V2: consultas por cuenta clínica |
+| 6 | `consultas` | `accountId` ASC, `pacienteId` ASC, `fechaHora` DESC | Runtime V2: consultas de paciente por cuenta clínica |
+| 7 | `consultas` | `entidadId` ASC, `fechaHora` DESC | Runtime V2: consultas agregadas por entidad |
+| 8 | `consultas` | `entidadId` ASC, `pacienteId` ASC, `fechaHora` DESC | Runtime V2: consultas de paciente por entidad |
+| 9 | `consultas` | `veterinariaId` ASC, `fechaHora` DESC | Runtime V2: consultas por veterinaria/sede |
+| 10 | `consultas` | `veterinariaId` ASC, `pacienteId` ASC, `fechaHora` DESC | Runtime V2: consultas de paciente por veterinaria/sede |
+| 11 | `pacientes` | `veterinarioId` ASC, `creadoEn` DESC | pacientes de un vet |
+| 12 | `pacientes` | `orgId` ASC, `creadoEn` DESC | pacientes por tenant |
+| 13 | `citas` | `veterinarioId` ASC, `fecha` ASC | citas de un vet |
+| 14 | `citas` | `orgId` ASC, `fecha` ASC | citas por tenant |
+| 15 | `citas` | `veterinarioId` ASC, `estado` ASC | citas por vet y estado |
+| 16 | `citas` | `orgId` ASC, `estado` ASC | citas por tenant y estado |
+
+Notas Runtime V2:
+
+- `pacientes`, `citas`, `vacunas` y `brigadas` usan filtros simples por `accountId`, `entidadId` o
+  `veterinariaId` sin `orderBy`; Firestore los cubre con índices de campo simples.
+- `consultas` combina scope V2 con `orderBy('fechaHora', 'desc')` y opcionalmente `pacienteId`;
+  por eso requiere los seis compuestos V2 listados arriba.
+- `planOwnerId` se escribe como dimensión o se usa para IDs de documentos de consumo; Runtime V2
+  inicial no lo consulta con un compuesto.
 
 ---
 

@@ -100,6 +100,7 @@ hasta que su(s) fila(s) estén verdes. `OK` = test implementado y verde. `TODO` 
 | R108 | Lecturas prefieren V2 y conservan fallback `orgId`. | Runtime V2 | `access.spec.ts` | OK (unit) |
 | R109 | Backfill dry-run reporta cobertura sin escribir ni mutar datos reales. | Runtime V2 | `backfill-v2.spec.ts` | OK (unit) |
 | R110 | Aislamiento runtime V2 evita accesos cruzados entre entidad/sede y bloquea superadmin en rutas tenant normales. | Runtime V2 | `access.spec.ts` + `consultas.service.spec.ts` | OK (unit) |
+| R111 | Indices Firestore cubren queries Runtime V2 sin retirar indices legacy. | Runtime V2 | `firestore-indexes.spec.ts` | OK (unit) |
 
 ## E2E obligatorios (Playwright)
 1. Onboarding → invitar vet → claims correctos.
