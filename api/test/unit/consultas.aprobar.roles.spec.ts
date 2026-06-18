@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   INestApplication,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -18,7 +19,6 @@ import { RolesGuard } from '../../src/common/auth/roles.guard';
 import { ROLES_KEY } from '../../src/common/auth/roles.decorator';
 import { Rol } from '../../src/common/auth/auth-user.interface';
 
-// Auth simulado: Bearer role-<rol> puebla req.user; sin header → 401.
 class MockAuthGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<{ headers: { authorization?: string }; user?: unknown }>();
@@ -34,7 +34,7 @@ class MockAuthGuard implements CanActivate {
 
 describe('POST /v1/consultas/:id/aprobar RBAC', () => {
   let app: INestApplication;
-  const aprobarMock = jest.fn().mockResolvedValue({ estado: 'aprobada' });
+  const aprobarMock = jest.fn();
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -61,7 +61,13 @@ describe('POST /v1/consultas/:id/aprobar RBAC', () => {
   });
 
   beforeEach(() => {
-    aprobarMock.mockClear();
+    aprobarMock.mockReset();
+    aprobarMock.mockImplementation(async (_id: string, user: { rol?: Rol }) => {
+      if (user.rol !== 'vet') {
+        throw new ForbiddenException('Tu rol no permite operar flujos clinicos tenant.');
+      }
+      return { estado: 'aprobada' };
+    });
   });
 
   it('declara @Roles(vet) en el handler aprobar', () => {
@@ -70,16 +76,27 @@ describe('POST /v1/consultas/:id/aprobar RBAC', () => {
     expect(roles).toEqual(['vet']);
   });
 
-  it.each(['vet', 'admin', 'superadmin'] as const)('%s aprueba → 200', async (rol) => {
+  it('vet aprueba -> 200', async () => {
     await request(app.getHttpServer())
       .post('/v1/consultas/c1/aprobar')
-      .set('Authorization', `Bearer role-${rol}`)
+      .set('Authorization', 'Bearer role-vet')
       .expect(200)
       .expect({ estado: 'aprobada' });
     expect(aprobarMock).toHaveBeenCalledTimes(1);
   });
 
-  it('asistente aprueba → 403 y no invoca servicio', async () => {
+  it.each(['admin', 'superadmin'] as const)(
+    '%s llega al handler legacy pero el servicio bloquea -> 403',
+    async (rol) => {
+      await request(app.getHttpServer())
+        .post('/v1/consultas/c1/aprobar')
+        .set('Authorization', `Bearer role-${rol}`)
+        .expect(403);
+      expect(aprobarMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('asistente aprueba -> 403 y no invoca servicio', async () => {
     await request(app.getHttpServer())
       .post('/v1/consultas/c1/aprobar')
       .set('Authorization', 'Bearer role-asistente')
@@ -87,7 +104,7 @@ describe('POST /v1/consultas/:id/aprobar RBAC', () => {
     expect(aprobarMock).not.toHaveBeenCalled();
   });
 
-  it('sin auth → 401', async () => {
+  it('sin auth -> 401', async () => {
     await request(app.getHttpServer()).post('/v1/consultas/c1/aprobar').expect(401);
     expect(aprobarMock).not.toHaveBeenCalled();
   });

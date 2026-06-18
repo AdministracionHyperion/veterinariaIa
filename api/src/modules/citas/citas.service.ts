@@ -2,7 +2,12 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { CitasRepository } from './citas.repository';
 import { CitaDoc, EstadoCita, puedeTransicionar } from './cita.types';
 import { AuthUser } from '../../common/auth/auth-user.interface';
-import { assertAcceso, filtroTenantRuntime, scopeClinicoParaCrearV2 } from '../../common/auth/access';
+import {
+  assertAcceso,
+  assertOperacionClinica,
+  filtroTenantRuntime,
+  scopeClinicoParaCrearV2,
+} from '../../common/auth/access';
 import { runtimeScopeFromRecord } from '../../common/auth/runtime-v2';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
@@ -43,6 +48,7 @@ export class CitasService {
   async crear(input: CrearCitaInput, user: AuthUser): Promise<CitaDoc> {
     const paciente = await this.cargarPaciente(input.pacienteId);
     this.assertPacienteTenant(user, paciente);
+    assertOperacionClinica(user, paciente);
 
     const pacienteNombre = paciente.nombre;
     const titulo = `${pacienteNombre} · ${input.motivo}`;
@@ -81,11 +87,13 @@ export class CitasService {
     user: AuthUser,
   ): Promise<CitaDoc> {
     const cita = await this.obtener(id, user);
+    assertOperacionClinica(user, cita);
     const patch: Partial<CitaDoc> = { ...campos };
 
     if (campos.pacienteId && campos.pacienteId !== cita.pacienteId) {
       const paciente = await this.cargarPaciente(campos.pacienteId);
       this.assertPacienteTenant(user, paciente);
+      assertOperacionClinica(user, paciente);
       patch.pacienteId = paciente.id;
       patch.pacienteNombre = paciente.nombre;
       patch.propietarioNombre = paciente.propietarioNombre;
@@ -106,11 +114,13 @@ export class CitasService {
   /** Vincula manualmente una cita legacy (sin pacienteId) a un paciente real del tenant. */
   async vincularPaciente(id: string, pacienteId: string, user: AuthUser): Promise<CitaDoc> {
     const cita = await this.obtener(id, user);
+    assertOperacionClinica(user, cita);
     if (cita.pacienteId) {
       throw new BadRequestException('La cita ya tiene un paciente vinculado.');
     }
     const paciente = await this.cargarPaciente(pacienteId);
     this.assertPacienteTenant(user, paciente);
+    assertOperacionClinica(user, paciente);
     const motivo = cita.motivo ?? cita.titulo;
     await this.repo.actualizar(id, {
       pacienteId: paciente.id,
@@ -132,6 +142,7 @@ export class CitasService {
     user: AuthUser,
   ): Promise<void> {
     const cita = await this.obtener(citaId, user);
+    assertOperacionClinica(user, cita);
     if (cita.pacienteId && cita.pacienteId !== pacienteId) {
       throw new BadRequestException('La cita no corresponde al paciente de la consulta.');
     }
@@ -145,6 +156,7 @@ export class CitasService {
     if (!cita.pacienteId) {
       const paciente = await this.cargarPaciente(pacienteId);
       this.assertPacienteTenant(user, paciente);
+      assertOperacionClinica(user, paciente);
       patch.pacienteId = paciente.id;
       patch.pacienteNombre = paciente.nombre;
       patch.propietarioNombre = paciente.propietarioNombre;
@@ -162,6 +174,7 @@ export class CitasService {
     user: AuthUser,
   ): Promise<void> {
     const cita = await this.obtener(citaId, user);
+    assertOperacionClinica(user, cita);
     if (cita.consultaId && cita.consultaId !== consultaId) return;
     await this.repo.actualizar(citaId, {
       consultaId,
@@ -172,6 +185,7 @@ export class CitasService {
 
   async cambiarEstado(id: string, nuevo: EstadoCita, user: AuthUser): Promise<CitaDoc> {
     const cita = await this.obtener(id, user);
+    assertOperacionClinica(user, cita);
     if (cita.estado === nuevo) return cita;
     if (!puedeTransicionar(cita.estado, nuevo)) {
       throw new BadRequestException(`Transicion invalida: ${cita.estado} -> ${nuevo}.`);

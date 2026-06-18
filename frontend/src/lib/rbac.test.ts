@@ -98,26 +98,43 @@ describe('rbac (matriz de modulos por rol)', () => {
     expect(navItemsForRole('asistente')).toEqual([]);
   });
 
-  it('puedeEliminar: roles clinicos/admin si; asistente y sin rol no', () => {
-    expect(puedeEliminar('admin')).toBe(true);
-    expect(puedeEliminar('admin_entidad')).toBe(true);
+  it('puedeEliminar: solo roles clinicos operativos si; admin entidad/superadmin/asistente no', () => {
+    expect(puedeEliminar('admin')).toBe(false);
+    expect(puedeEliminar('admin_entidad')).toBe(false);
     expect(puedeEliminar('admin_veterinaria')).toBe(true);
     expect(puedeEliminar('vet')).toBe(true);
-    expect(puedeEliminar('superadmin')).toBe(true);
+    expect(puedeEliminar('veterinario')).toBe(true);
+    expect(puedeEliminar('superadmin')).toBe(false);
     expect(puedeEliminar('asistente')).toBe(false);
     expect(puedeEliminar(null)).toBe(false);
+    expect(
+      puedeEliminar({
+        role: 'admin_veterinaria',
+        rol: 'admin',
+        veterinariaId: 'vetclin_1',
+      }),
+    ).toBe(true);
+    expect(puedeEliminar({ role: 'admin_veterinaria', rol: 'admin' })).toBe(false);
     expect(MENSAJE_SIN_PERMISO_ELIMINAR).toBe('Tu rol no permite eliminar registros.');
   });
 
-  it('puedeAprobar: admin legacy/vet/admin veterinaria/superadmin si; asistente/admin entidad no', () => {
-    expect(puedeAprobar('admin')).toBe(true);
+  it('puedeAprobar: solo veterinario/admin veterinaria si; admin entidad/superadmin/asistente no', () => {
+    expect(puedeAprobar('admin')).toBe(false);
     expect(puedeAprobar('vet')).toBe(true);
     expect(puedeAprobar('veterinario')).toBe(true);
     expect(puedeAprobar('admin_veterinaria')).toBe(true);
-    expect(puedeAprobar('superadmin')).toBe(true);
+    expect(puedeAprobar('superadmin')).toBe(false);
     expect(puedeAprobar('admin_entidad')).toBe(false);
     expect(puedeAprobar('asistente')).toBe(false);
     expect(puedeAprobar(null)).toBe(false);
+    expect(
+      puedeAprobar({
+        role: 'admin_veterinaria',
+        rol: 'admin',
+        veterinariaId: 'vetclin_1',
+      }),
+    ).toBe(true);
+    expect(puedeAprobar({ role: 'admin_veterinaria', rol: 'admin' })).toBe(false);
     expect(MENSAJE_SIN_PERMISO_APROBAR).toContain('aprobar historias');
   });
 

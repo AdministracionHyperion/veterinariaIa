@@ -1,6 +1,6 @@
 import React from 'react';
 import { useMe } from '../../tenant/hooks';
-import { puedeAprobar, puedeEliminar } from '../../../lib/rbac';
+import { puedeAprobar, puedeEliminar, puedeOperarClinica } from '../../../lib/rbac';
 import { CheckCircle2, Trash2, Download, MessageCircle, Mail } from 'lucide-react';
 import type { Consulta, Paciente } from '../../../types';
 
@@ -38,8 +38,9 @@ const ConsultaActions: React.FC<Props> = ({
   onDownloadPDF,
 }) => {
   const { data: me } = useMe();
-  const puedeBorrar = puedeEliminar(me?.rol);
-  const puedeAprobarConsulta = puedeAprobar(me?.rol);
+  const puedeBorrar = puedeEliminar(me ?? null);
+  const puedeAprobarConsulta = puedeAprobar(me ?? null);
+  const puedeGuardarDatos = puedeOperarClinica(me ?? null);
 
   return (
   <div className="flex items-center gap-2.5 self-stretch sm:self-auto">
@@ -54,7 +55,7 @@ const ConsultaActions: React.FC<Props> = ({
       </button>
     )}
 
-    {consulta.estado === 'borrador' && (
+    {consulta.estado === 'borrador' && puedeGuardarDatos && (
       <button
         onClick={onSaveDatos}
         disabled={isSavingDatos}

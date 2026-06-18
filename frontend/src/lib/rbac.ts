@@ -151,6 +151,24 @@ export function puedeVerSuscripcion(input: Rol | RbacProfileLike | null | undefi
   return false;
 }
 
+export function puedeOperarClinica(input: Rol | RbacProfileLike | null | undefined): boolean {
+  const profile: RbacProfileLike | null =
+    typeof input === 'string' ? { rol: input } : input ?? null;
+  const canonico = normalizarRol(rolEfectivo(profile));
+  if (canonico === 'veterinario') return true;
+  if (canonico !== 'admin_veterinaria') return false;
+  return typeof input === 'string' || hasValue(profile?.veterinariaId);
+}
+
+export function clinicalRedirectPath(input: Rol | RbacProfileLike | null | undefined): string {
+  const profile: RbacProfileLike | null =
+    typeof input === 'string' ? { rol: input } : input ?? null;
+  const canonico = normalizarRol(rolEfectivo(profile));
+  if (canonico === 'superadmin') return '/admin';
+  if (canonico === 'admin_entidad') return '/entidad';
+  return '/';
+}
+
 export const MATRIZ: Record<Modulo, Record<RolCanonico, Nivel>> = {
   entidades: {
     superadmin: 'total',
@@ -264,14 +282,12 @@ export const MENSAJE_SIN_PERMISO_ELIMINAR = 'Tu rol no permite eliminar registro
 export const MENSAJE_SIN_PERMISO_APROBAR =
   'Solo veterinarios o administradores pueden aprobar historias clinicas.';
 
-export function puedeEliminar(rol: Rol | null | undefined): boolean {
-  return normalizarRol(rol) !== null;
+export function puedeEliminar(input: Rol | RbacProfileLike | null | undefined): boolean {
+  return puedeOperarClinica(input);
 }
 
-export function puedeAprobar(rol: Rol | null | undefined): boolean {
-  if (!rol) return false;
-  if (rol === 'admin') return true;
-  return ['superadmin', 'admin_veterinaria', 'veterinario'].includes(normalizarRol(rol) ?? '');
+export function puedeAprobar(input: Rol | RbacProfileLike | null | undefined): boolean {
+  return puedeOperarClinica(input);
 }
 
 export function rolLabel(rol: Rol | null | undefined): string {

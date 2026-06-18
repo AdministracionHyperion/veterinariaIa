@@ -45,6 +45,35 @@ class FakeRepo {
 
 const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
 const otro: AuthUser = { uid: 'u2', orgId: 'orgB', rol: 'vet' };
+const asistente: AuthUser = { uid: 'assist', orgId: 'orgA', rol: 'asistente' };
+const superadmin: AuthUser = { uid: 'root', rol: 'superadmin' };
+const adminEntidadV2: AuthUserV2 = {
+  uid: 'admin-ent-a',
+  orgId: 'orgA',
+  rol: 'admin',
+  v: 2,
+  role: 'admin_entidad',
+  accountType: 'entidad',
+  accountId: 'entA',
+  entidadId: 'entA',
+  membershipId: 'm-ent-a',
+  planOwnerType: 'entidad',
+  planOwnerId: 'entA',
+};
+const adminVeterinariaV2: AuthUserV2 = {
+  uid: 'admin-vet-a',
+  orgId: 'orgA',
+  rol: 'admin',
+  v: 2,
+  role: 'admin_veterinaria',
+  accountType: 'veterinaria',
+  accountId: 'vetA',
+  entidadId: 'entA',
+  veterinariaId: 'vetA',
+  membershipId: 'm-vet-a',
+  planOwnerType: 'entidad',
+  planOwnerId: 'entA',
+};
 const vetIndependienteV2: AuthUserV2 = {
   uid: 'vet-ind',
   rol: 'vet',
@@ -92,6 +121,29 @@ describe('PacientesService', () => {
     expect(repo.contador.get('vet_vet-ind')).toBe(1);
   });
 
+  it('admin veterinaria crea paciente V2 dentro de su veterinaria', async () => {
+    const { svc } = svcWith();
+    const p = await svc.crear({ nombre: 'Clinica' }, adminVeterinariaV2);
+    expect(p).toMatchObject({
+      accountType: 'veterinaria',
+      accountId: 'vetA',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      membershipId: 'm-vet-a',
+    });
+  });
+
+  it.each([
+    ['asistente legacy', asistente],
+    ['superadmin legacy', superadmin],
+    ['admin entidad V2', adminEntidadV2],
+  ])('%s no crea pacientes por endpoint clinico', async (_label, actor) => {
+    const { svc } = svcWith();
+    await expect(svc.crear({ nombre: 'Bloqueado' }, actor)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
   it('contador de codigo es independiente por tenant', async () => {
     const { svc } = svcWith();
     const a = await svc.crear({ nombre: 'A' }, user);
@@ -134,6 +186,39 @@ describe('PacientesService', () => {
     const upd = await svc.actualizar(p.id, { nombre: 'Rex II', ultimoPeso: 12 }, user);
     expect(upd.nombre).toBe('Rex II');
     expect(upd.ultimoPeso).toBe(12);
+  });
+
+  it('admin veterinaria no actualiza paciente de otra veterinaria', async () => {
+    const { svc, repo } = svcWith();
+    repo.store.set('p-sibling', {
+      id: 'p-sibling',
+      codigo: 'PAC-000001',
+      nombre: 'Sibling',
+      orgId: 'orgA',
+      veterinarioId: 'vet-b',
+      accountType: 'veterinaria',
+      accountId: 'vetB',
+      entidadId: 'entA',
+      veterinariaId: 'vetB',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entA',
+      deletedAt: null,
+    });
+    await expect(
+      svc.actualizar('p-sibling', { nombre: 'Nope' }, adminVeterinariaV2),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it.each([
+    ['asistente legacy', asistente],
+    ['superadmin legacy', superadmin],
+    ['admin entidad V2', adminEntidadV2],
+  ])('%s no actualiza pacientes por endpoint clinico', async (_label, actor) => {
+    const { svc } = svcWith();
+    const p = await svc.crear({ nombre: 'Rex' }, user);
+    await expect(svc.actualizar(p.id, { nombre: 'Bloqueado' }, actor)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 
   it('actualizar persiste foto (URL Storage)', async () => {

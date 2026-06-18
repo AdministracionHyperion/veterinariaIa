@@ -4,6 +4,7 @@ import { AuthProvider } from './hooks/useAuth';
 import ProtectedRoute from './components/ProtectedRoute';
 import RoleRoute from './components/RoleRoute';
 import SubscriptionRoute from './components/SubscriptionRoute';
+import ClinicalRoute from './components/ClinicalRoute';
 import Layout from './components/Layout';
 
 // Cliente de TanStack Query: cache de estado-servidor para la app (reintentos suaves,
@@ -44,14 +45,16 @@ function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
               <Route path="/" element={<Dashboard />} />
-              <Route path="/pacientes" element={<Pacientes />} />
-              <Route path="/pacientes/nuevo" element={<NuevosPaciente />} />
-              <Route path="/pacientes/:id" element={<DetallePaciente />} />
-              <Route path="/pacientes/:pacienteId/consultas/nueva" element={<NuevaConsulta />} />
-              <Route path="/pacientes/:pacienteId/consultas/:consultaId" element={<DetalleConsulta />} />
+              <Route element={<ClinicalRoute />}>
+                <Route path="/pacientes" element={<Pacientes />} />
+                <Route path="/pacientes/nuevo" element={<NuevosPaciente />} />
+                <Route path="/pacientes/:id" element={<DetallePaciente />} />
+                <Route path="/pacientes/:pacienteId/consultas/nueva" element={<NuevaConsulta />} />
+                <Route path="/pacientes/:pacienteId/consultas/:consultaId" element={<DetalleConsulta />} />
+                <Route path="/agenda" element={<Agenda />} />
+                <Route path="/brigadas" element={<Brigadas />} />
+              </Route>
               <Route path="/perfil" element={<Perfil />} />
-              <Route path="/agenda" element={<Agenda />} />
-              <Route path="/brigadas" element={<Brigadas />} />
               <Route path="/como-funciona" element={<ComoFunciona />} />
               <Route path="/invitacion" element={<Invitacion />} />
               <Route element={<SubscriptionRoute />}>

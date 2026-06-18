@@ -41,8 +41,10 @@ const paciente: Paciente = {
 
 const noop = vi.fn();
 
-function renderActions(rol: string) {
-  mockUseMe.mockReturnValue({ data: { rol } });
+function renderActions(profile: string | Record<string, unknown>) {
+  mockUseMe.mockReturnValue({
+    data: typeof profile === 'string' ? { rol: profile } : profile,
+  });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -70,20 +72,29 @@ describe('ConsultaActions (RBAC eliminar borrador)', () => {
     vi.clearAllMocks();
   });
 
-  it('vet ve botón eliminar en borrador', () => {
+  it('vet ve boton eliminar en borrador', () => {
     renderActions('vet');
     expect(screen.getByRole('button', { name: /eliminar/i })).toBeInTheDocument();
   });
 
-  it('admin ve botón eliminar en borrador', () => {
-    renderActions('admin');
+  it('admin veterinaria con scope ve boton eliminar en borrador', () => {
+    renderActions({ role: 'admin_veterinaria', rol: 'admin', veterinariaId: 'vetclin_1' });
     expect(screen.getByRole('button', { name: /eliminar/i })).toBeInTheDocument();
   });
 
-  it('asistente NO ve eliminar consulta borrador', () => {
+  it('asistente NO ve acciones de consulta borrador', () => {
     renderActions('asistente');
     expect(screen.queryByRole('button', { name: /eliminar/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /guardar cambios/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /guardar cambios/i })).not.toBeInTheDocument();
+  });
+
+  it('admin entidad y superadmin NO ven eliminar consulta borrador', () => {
+    const { unmount } = renderActions('admin');
+    expect(screen.queryByRole('button', { name: /eliminar/i })).not.toBeInTheDocument();
+    unmount();
+
+    renderActions('superadmin');
+    expect(screen.queryByRole('button', { name: /eliminar/i })).not.toBeInTheDocument();
   });
 });
 
@@ -92,24 +103,24 @@ describe('ConsultaActions (RBAC aprobar borrador)', () => {
     vi.clearAllMocks();
   });
 
-  it('vet ve botón aprobar cuando hay SOAP', () => {
+  it('vet ve boton aprobar cuando hay SOAP', () => {
     renderActions('vet');
     expect(screen.getByRole('button', { name: /aprobar consulta/i })).toBeInTheDocument();
   });
 
-  it('admin ve botón aprobar cuando hay SOAP', () => {
-    renderActions('admin');
+  it('admin veterinaria con scope ve boton aprobar cuando hay SOAP', () => {
+    renderActions({ role: 'admin_veterinaria', rol: 'admin', veterinariaId: 'vetclin_1' });
     expect(screen.getByRole('button', { name: /aprobar consulta/i })).toBeInTheDocument();
   });
 
-  it('superadmin ve botón aprobar cuando hay SOAP', () => {
+  it('superadmin NO ve boton aprobar cuando hay SOAP', () => {
     renderActions('superadmin');
-    expect(screen.getByRole('button', { name: /aprobar consulta/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /aprobar consulta/i })).not.toBeInTheDocument();
   });
 
   it('asistente NO ve aprobar consulta borrador', () => {
     renderActions('asistente');
     expect(screen.queryByRole('button', { name: /aprobar consulta/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /guardar cambios/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /guardar cambios/i })).not.toBeInTheDocument();
   });
 });

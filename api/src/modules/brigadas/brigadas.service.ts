@@ -4,6 +4,7 @@ import { BrigadaDoc } from './brigada.types';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import {
   assertAccesoBrigada,
+  assertOperacionClinica,
   filtroTenantRuntime,
   scopeClinicoParaCrearV2,
 } from '../../common/auth/access';
@@ -24,6 +25,7 @@ export class BrigadasService {
   }
 
   async crear(dto: CrearBrigadaDto, user: AuthUser): Promise<BrigadaDoc> {
+    assertOperacionClinica(user);
     const vIds = [...(dto.veterinarioIds ?? [])];
     if (!vIds.includes(user.uid)) vIds.push(user.uid);
     return this.repo.crear({
@@ -38,7 +40,8 @@ export class BrigadasService {
   }
 
   async actualizar(id: string, dto: ActualizarBrigadaDto, user: AuthUser): Promise<BrigadaDoc> {
-    await this.obtener(id, user);
+    const brigada = await this.obtener(id, user);
+    assertOperacionClinica(user, brigada);
     const payload = stripUndefinedFields({ ...dto }) as Record<string, unknown>;
     if (dto.ubicacion) {
       payload.ubicacion = { ...dto.ubicacion };

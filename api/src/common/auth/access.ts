@@ -71,6 +71,38 @@ export function assertTenantRuntime(user: AuthUser): void {
   }
 }
 
+export function assertOperacionClinica(
+  user: AuthUser,
+  resource?: Partial<RuntimeResourceScope>,
+): void {
+  const ctx = resolveMembershipContext(user);
+
+  if (ctx.mode === 'v2') {
+    if (ctx.role === 'veterinario') return;
+
+    if (ctx.role === 'admin_veterinaria') {
+      if (!isNonEmpty(ctx.veterinariaId) || !isNonEmpty(ctx.accountId)) {
+        throw new ForbiddenException('Admin veterinaria requiere veterinariaId y accountId para operar clinica.');
+      }
+
+      if (resource) {
+        const sameVeterinaria = resource.veterinariaId === ctx.veterinariaId;
+        const sameAccount = resource.accountId === ctx.accountId;
+        if (!sameVeterinaria || !sameAccount) {
+          throw new ForbiddenException('No puedes operar recursos clinicos fuera de tu veterinaria.');
+        }
+      }
+
+      return;
+    }
+
+    throw new ForbiddenException('Tu rol no permite operar flujos clinicos tenant.');
+  }
+
+  if (user.rol === 'vet') return;
+  throw new ForbiddenException('Tu rol no permite operar flujos clinicos tenant.');
+}
+
 export function scopeClinicoParaCrearV2(
   user: AuthUser,
   parentScope?: Partial<RuntimeResourceScope>,
@@ -99,4 +131,8 @@ export function particionTenant(user: AuthUser, doc?: { orgId?: string; veterina
   if (orgId) return orgId;
   const vet = doc?.veterinarioId ?? user.uid;
   return `vet_${vet}`;
+}
+
+function isNonEmpty(value?: string): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
 }

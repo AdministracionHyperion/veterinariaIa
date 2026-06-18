@@ -28,7 +28,7 @@ const VacunasPanel: React.FC<{
   pacienteEspecie?: Paciente['especie'];
 }> = ({ pacienteId, pacienteEspecie }) => {
   const { data: me } = useMe();
-  const puedeBorrar = puedeEliminar(me?.rol);
+  const puedeBorrar = puedeEliminar(me ?? null);
   const qc = useQueryClient();
   const [nombre, setNombre] = useState('');
   const [proximaDosis, setProximaDosis] = useState('');

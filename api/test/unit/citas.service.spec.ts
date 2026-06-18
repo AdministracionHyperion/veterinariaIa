@@ -6,7 +6,7 @@ import {
   transicionesValidas,
   CitaDoc,
 } from '../../src/modules/citas/cita.types';
-import { AuthUser } from '../../src/common/auth/auth-user.interface';
+import { AuthUser, AuthUserV2 } from '../../src/common/auth/auth-user.interface';
 import { FirebaseService } from '../../src/common/firebase/firebase.service';
 
 describe('cita state machine', () => {
@@ -52,20 +52,52 @@ class FakeRepo {
   }
 }
 
-const pacienteOrgA = {
+function pacienteOrgA(extra: Record<string, unknown> = {}) {
+  return {
   exists: true,
   id: 'p1',
   data: () => ({
     nombre: 'Firulais',
     orgId: 'orgA',
     propietario: { nombre: 'Juan', telefono: '3001234567' },
+    ...extra,
   }),
-};
+  };
+}
 
 const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
 const otro: AuthUser = { uid: 'u2', orgId: 'orgB', rol: 'vet' };
+const asistente: AuthUser = { uid: 'assist', orgId: 'orgA', rol: 'asistente' };
+const superadmin: AuthUser = { uid: 'root', rol: 'superadmin' };
+const adminEntidadV2: AuthUserV2 = {
+  uid: 'admin-ent-a',
+  orgId: 'orgA',
+  rol: 'admin',
+  v: 2,
+  role: 'admin_entidad',
+  accountType: 'entidad',
+  accountId: 'entA',
+  entidadId: 'entA',
+  membershipId: 'm-ent-a',
+  planOwnerType: 'entidad',
+  planOwnerId: 'entA',
+};
+const adminVeterinariaV2: AuthUserV2 = {
+  uid: 'admin-vet-a',
+  orgId: 'orgA',
+  rol: 'admin',
+  v: 2,
+  role: 'admin_veterinaria',
+  accountType: 'veterinaria',
+  accountId: 'vetA',
+  entidadId: 'entA',
+  veterinariaId: 'vetA',
+  membershipId: 'm-vet-a',
+  planOwnerType: 'entidad',
+  planOwnerId: 'entA',
+};
 
-function build(): {
+function build(pacienteData: Record<string, unknown> = {}): {
   svc: CitasService;
   repo: FakeRepo;
   firebase: { firestore: { collection: jest.Mock } };
@@ -73,7 +105,7 @@ function build(): {
   const repo = new FakeRepo();
   const collection = jest.fn(() => ({
     doc: jest.fn(() => ({
-      get: jest.fn(async () => pacienteOrgA),
+      get: jest.fn(async () => pacienteOrgA(pacienteData)),
     })),
   }));
   const firebase = {
@@ -105,6 +137,59 @@ describe('CitasService', () => {
     );
     expect(c.id).toBeTruthy();
     expect('notas' in (repo.store.get(c.id) ?? {})).toBe(false);
+  });
+
+  it('admin veterinaria crea cita dentro de su veterinaria', async () => {
+    const { svc } = build({
+      accountType: 'veterinaria',
+      accountId: 'vetA',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entA',
+    });
+    const c = await svc.crear(
+      { motivo: 'Control', fecha: '2026-07-01T10:00:00Z', pacienteId: 'p1' },
+      adminVeterinariaV2,
+    );
+    expect(c).toMatchObject({
+      accountType: 'veterinaria',
+      accountId: 'vetA',
+      veterinariaId: 'vetA',
+      membershipId: 'm-vet-a',
+    });
+  });
+
+  it('admin veterinaria no crea cita en veterinaria hermana', async () => {
+    const { svc } = build({
+      accountType: 'veterinaria',
+      accountId: 'vetB',
+      entidadId: 'entA',
+      veterinariaId: 'vetB',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entA',
+    });
+    await expect(
+      svc.crear({ motivo: 'Control', fecha: '2026-07-01T10:00:00Z', pacienteId: 'p1' }, adminVeterinariaV2),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it.each([
+    ['asistente legacy', asistente],
+    ['superadmin legacy', superadmin],
+    ['admin entidad V2', adminEntidadV2],
+  ])('%s no crea citas por endpoint clinico', async (_label, actor) => {
+    const { svc } = build({
+      accountType: 'veterinaria',
+      accountId: 'vetA',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entA',
+    });
+    await expect(
+      svc.crear({ motivo: 'Control', fecha: '2026-07-01T10:00:00Z', pacienteId: 'p1' }, actor),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('vincula consulta y pasa a en_atencion', async () => {
@@ -176,6 +261,37 @@ describe('CitasService', () => {
     );
     await svc.vincularConsulta(c.id, 'cons1', 'p1', user);
     await expect(svc.cambiarEstado(c.id, 'realizada', otro)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it.each([
+    ['asistente legacy', asistente],
+    ['superadmin legacy', superadmin],
+    ['admin entidad V2', adminEntidadV2],
+  ])('%s no actualiza citas por endpoint clinico', async (_label, actor) => {
+    const { svc, repo } = build();
+    repo.store.set('cita-guard', {
+      id: 'cita-guard',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+      accountType: 'veterinaria',
+      accountId: 'vetA',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entA',
+      pacienteId: 'p1',
+      pacienteNombre: 'Firulais',
+      titulo: 'Control',
+      motivo: 'Control',
+      fecha: '2026-07-01T10:00:00Z',
+      estado: 'programada',
+    });
+    await expect(svc.actualizar('cita-guard', { motivo: 'Nope' }, actor)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(svc.cambiarEstado('cita-guard', 'cancelada', actor)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
   });

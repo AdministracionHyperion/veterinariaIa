@@ -14,7 +14,7 @@ vi.mock('./api', () => ({
   crearVacuna: vi.fn(),
   actualizarVacuna: vi.fn(),
   eliminarVacuna: vi.fn(),
-  etiquetaEstadoVacuna: (e?: string) => (e === 'vencida' ? 'Vencida' : 'Al día'),
+  etiquetaEstadoVacuna: (e?: string) => (e === 'vencida' ? 'Vencida' : 'Al dia'),
   fechaVacuna: (v: { aplicada?: string; proximaDosis?: string }) => v.proximaDosis ?? v.aplicada,
   toDateInput: (iso?: string) => (iso ? iso.slice(0, 10) : ''),
 }));
@@ -76,7 +76,7 @@ describe('VacunasPanel', () => {
   it('muestra vacunas con nombre, fecha y estado', async () => {
     renderPanel();
     expect(await screen.findByText('Rabia')).toBeInTheDocument();
-    expect(screen.getByText('Al día')).toBeInTheDocument();
+    expect(screen.getByText('Al dia')).toBeInTheDocument();
   });
 
   it('muestra catalogo base por especie y permite usarlo como selector', async () => {
@@ -111,7 +111,7 @@ describe('VacunasPanel', () => {
     });
   });
 
-  it('vet elimina con confirmación', async () => {
+  it('vet elimina con confirmacion', async () => {
     const user = userEvent.setup();
     renderPanel();
     await screen.findByText('Rabia');
@@ -122,14 +122,23 @@ describe('VacunasPanel', () => {
     });
   });
 
-  it('admin ve botón eliminar', async () => {
-    mockUseMe.mockReturnValue({ data: { rol: 'admin' } });
+  it('admin veterinaria con scope ve boton eliminar', async () => {
+    mockUseMe.mockReturnValue({
+      data: { role: 'admin_veterinaria', rol: 'admin', veterinariaId: 'vetclin_1' },
+    });
     renderPanel();
     await screen.findByText('Rabia');
     expect(screen.getByRole('button', { name: /eliminar rabia/i })).toBeInTheDocument();
   });
 
-  it('asistente NO ve botón eliminar', async () => {
+  it('admin entidad NO ve boton eliminar', async () => {
+    mockUseMe.mockReturnValue({ data: { rol: 'admin' } });
+    renderPanel();
+    await screen.findByText('Rabia');
+    expect(screen.queryByRole('button', { name: /eliminar rabia/i })).not.toBeInTheDocument();
+  });
+
+  it('asistente NO ve boton eliminar', async () => {
     mockUseMe.mockReturnValue({ data: { rol: 'asistente' } });
     renderPanel();
     await screen.findByText('Rabia');

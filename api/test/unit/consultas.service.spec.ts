@@ -9,6 +9,8 @@ import { AuthUser, AuthUserV2 } from '../../src/common/auth/auth-user.interface'
 import { fakeFirebase } from './saas.fakes';
 
 const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
+const asistente: AuthUser = { uid: 'assist', orgId: 'orgA', rol: 'asistente' };
+const superadmin: AuthUser = { uid: 'root', rol: 'superadmin' };
 
 function build(consulta: ConsultaDoc) {
   const { fb, fs } = fakeFirebase();
@@ -196,6 +198,48 @@ describe('ConsultasService.crear', () => {
     );
   });
 
+  it('admin_entidad V2 rechaza crear consulta clinica directa aun en su entidad', async () => {
+    const { svc } = buildCrud({
+      accountType: 'veterinaria',
+      accountId: 'vetA',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entA',
+    });
+    await expect(svc.crear({ pacienteId: 'p1' }, adminEntidadV2)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it('admin_veterinaria rechaza crear consulta en veterinaria hermana', async () => {
+    const { svc, fs } = buildCrud();
+    fs.store.set('pacientes/p-vet-b', {
+      orgId: 'orgA',
+      veterinarioId: 'u2',
+      nombre: 'B',
+      accountType: 'veterinaria',
+      accountId: 'vetB',
+      entidadId: 'entA',
+      veterinariaId: 'vetB',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entA',
+    });
+    await expect(svc.crear({ pacienteId: 'p-vet-b' }, adminVeterinariaV2)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  it.each([
+    ['asistente legacy', asistente],
+    ['superadmin legacy', superadmin],
+  ])('%s no crea consultas por endpoint clinico', async (_label, actor) => {
+    const { svc } = buildCrud();
+    await expect(svc.crear({ pacienteId: 'p1' }, actor)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
   it('rechaza paciente inexistente', async () => {
     const { svc } = buildCrud();
     await expect(svc.crear({ pacienteId: 'missing' }, user)).rejects.toBeInstanceOf(
@@ -271,6 +315,32 @@ describe('ConsultasService.actualizar', () => {
       ForbiddenException,
     );
   });
+
+  it.each([
+    ['asistente legacy', asistente],
+    ['superadmin legacy', superadmin],
+    ['admin entidad V2', adminEntidadV2],
+  ])('%s no actualiza consulta clinica directa', async (_label, actor) => {
+    const { svc, repoState } = buildCrud({
+      accountType: 'veterinaria',
+      accountId: 'vetA',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entA',
+    });
+    Object.assign(repoState, {
+      accountType: 'veterinaria',
+      accountId: 'vetA',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entA',
+    });
+    await expect(svc.actualizar('c-new', { motivo: 'x' }, actor)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
 });
 
 describe('ConsultasService.eliminar', () => {
@@ -304,6 +374,30 @@ describe('ConsultasService.eliminar', () => {
     (repo.getById as jest.Mock).mockRejectedValueOnce(new NotFoundException('no existe'));
     await expect(svc.eliminar('missing', user)).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it.each([
+    ['asistente legacy', asistente],
+    ['superadmin legacy', superadmin],
+    ['admin entidad V2', adminEntidadV2],
+  ])('%s no elimina consulta clinica directa', async (_label, actor) => {
+    const { svc, repoState } = buildCrud({
+      accountType: 'veterinaria',
+      accountId: 'vetA',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entA',
+    });
+    Object.assign(repoState, {
+      accountType: 'veterinaria',
+      accountId: 'vetA',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entA',
+    });
+    await expect(svc.eliminar('c-new', actor)).rejects.toBeInstanceOf(ForbiddenException);
+  });
 });
 
 describe('ConsultasService.aprobar', () => {
@@ -327,6 +421,26 @@ describe('ConsultasService.aprobar', () => {
     const { svc } = build({ id: 'c1', estado: 'procesando', pacienteId: 'p1', orgId: 'orgA' });
     await expect(svc.aprobar('c1', user)).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it.each([
+    ['asistente legacy', asistente],
+    ['superadmin legacy', superadmin],
+    ['admin entidad V2', adminEntidadV2],
+  ])('%s no aprueba consulta clinica directa', async (_label, actor) => {
+    const { svc } = build({
+      id: 'c1',
+      estado: 'borrador',
+      pacienteId: 'p1',
+      orgId: 'orgA',
+      accountType: 'veterinaria',
+      accountId: 'vetA',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entA',
+    });
+    await expect(svc.aprobar('c1', actor)).rejects.toBeInstanceOf(ForbiddenException);
+  });
 });
 
 describe('ConsultasService.prepararProcesamiento (gate consumo 100%)', () => {
@@ -341,6 +455,28 @@ describe('ConsultasService.prepararProcesamiento (gate consumo 100%)', () => {
     const { svc, auditoria } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
     await svc.prepararProcesamiento('c1', user);
     expect(auditoria.registrar).toHaveBeenCalledWith(expect.objectContaining({ accion: 'soap.inicio' }));
+  });
+
+  it.each([
+    ['asistente legacy', asistente],
+    ['superadmin legacy', superadmin],
+    ['admin entidad V2', adminEntidadV2],
+  ])('%s no prepara procesamiento IA clinico', async (_label, actor) => {
+    const { svc } = build({
+      id: 'c1',
+      estado: 'borrador',
+      pacienteId: 'p1',
+      orgId: 'orgA',
+      accountType: 'veterinaria',
+      accountId: 'vetA',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      planOwnerType: 'entidad',
+      planOwnerId: 'entA',
+    });
+    await expect(svc.prepararProcesamiento('c1', actor)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 });
 

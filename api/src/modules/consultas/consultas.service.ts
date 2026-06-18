@@ -7,7 +7,12 @@ import { ConsultaDoc } from './consulta.types';
 import { CrearConsultaDto } from './dto/crear-consulta.dto';
 import { ActualizarConsultaDto } from './dto/actualizar-consulta.dto';
 import { AuthUser } from '../../common/auth/auth-user.interface';
-import { assertAcceso, filtroTenantRuntime, scopeClinicoParaCrearV2 } from '../../common/auth/access';
+import {
+  assertAcceso,
+  assertOperacionClinica,
+  filtroTenantRuntime,
+  scopeClinicoParaCrearV2,
+} from '../../common/auth/access';
 import { runtimeScopeFromRecord } from '../../common/auth/runtime-v2';
 import { ConsumoService, EstadoConsumo } from '../saas/consumo.service';
 import { SuscripcionesService } from '../saas/suscripciones.service';
@@ -48,6 +53,7 @@ export class ConsultasService {
     const pacData = pacSnap.data() ?? {};
     const pacienteScope = runtimeScopeFromRecord(pacData);
     assertAcceso(user, pacienteScope);
+    assertOperacionClinica(user, pacienteScope);
 
     const doc: Omit<ConsultaDoc, 'id'> = {
       pacienteId: dto.pacienteId,
@@ -81,6 +87,7 @@ export class ConsultasService {
   async eliminar(id: string, user: AuthUser): Promise<{ eliminado: true }> {
     const consulta = await this.consultas.getById(id);
     assertAcceso(user, consulta);
+    assertOperacionClinica(user, consulta);
 
     if (consulta.estado === 'aprobada') {
       throw new BadRequestException(
@@ -95,6 +102,7 @@ export class ConsultasService {
   async actualizar(id: string, dto: ActualizarConsultaDto, user: AuthUser): Promise<ConsultaDoc> {
     const consulta = await this.consultas.getById(id);
     assertAcceso(user, consulta);
+    assertOperacionClinica(user, consulta);
 
     if (dto.estado === 'aprobada') {
       throw new BadRequestException(
@@ -120,6 +128,10 @@ export class ConsultasService {
   // Gate previo a encolar IA: si el plan llego al 100%, no se permite generar (PDF 06.D).
   // Tambien deja el evento 'soap.inicio' en auditoria (PDF 07.C).
   async prepararProcesamiento(consultaId: string, user: AuthUser): Promise<void> {
+    const consulta = await this.consultas.getById(consultaId);
+    assertAcceso(user, consulta);
+    assertOperacionClinica(user, consulta);
+
     const limite = await this.subs.limiteHistoriasMes(user);
     if (!(await this.consumo.puedeGenerar(user, limite))) {
       throw new ForbiddenException(
@@ -137,6 +149,7 @@ export class ConsultasService {
   async aprobar(consultaId: string, user: AuthUser): Promise<AprobarResult> {
     const consultaPrev = await this.consultas.getById(consultaId);
     assertAcceso(user, consultaPrev);
+    assertOperacionClinica(user, consultaPrev);
 
     const limite = await this.subs.limiteHistoriasMes(user);
     const db = this.firebase.firestore;
@@ -209,6 +222,7 @@ export class ConsultasService {
   ): Promise<{ enmiendaId: string }> {
     const consulta = await this.consultas.getById(consultaId);
     assertAcceso(user, consulta);
+    assertOperacionClinica(user, consulta);
     if (consulta.estado !== 'aprobada') {
       throw new BadRequestException('Solo se enmiendan historias aprobadas.');
     }

@@ -4,6 +4,7 @@ import { PacienteDoc } from './paciente.types';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import {
   assertAcceso,
+  assertOperacionClinica,
   filtroTenantRuntime,
   particionTenant,
   scopeClinicoParaCrearV2,
@@ -22,6 +23,7 @@ export class PacientesService {
   ) {}
 
   async crear(dto: CrearPacienteDto, user: AuthUser): Promise<PacienteDoc> {
+    assertOperacionClinica(user);
     const tenant = particionTenant(user);
     const doc: Omit<PacienteDoc, 'id' | 'codigo'> = {
       ...dto,
@@ -55,7 +57,8 @@ export class PacientesService {
   }
 
   async actualizar(id: string, dto: ActualizarPacienteDto, user: AuthUser): Promise<PacienteDoc> {
-    await this.obtener(id, user); // valida acceso + no eliminado
+    const paciente = await this.obtener(id, user); // valida acceso + no eliminado
+    assertOperacionClinica(user, paciente);
     // ValidationPipe instancia ActualizarPacienteDto; Firestore exige POJO plano sin undefined.
     const payload = stripUndefinedFields({
       ...dto,
@@ -74,6 +77,7 @@ export class PacientesService {
   async eliminar(id: string, user: AuthUser): Promise<{ eliminado: true }> {
     const p = await this.repo.getById(id);
     assertAcceso(user, p);
+    assertOperacionClinica(user, p);
     await this.repo.softDelete(id);
     await this.auditoria.registrar({
       accion: 'paciente.eliminar',
