@@ -31,6 +31,13 @@ export const CATALOGO_VACUNAS_BASE: VacunaCatalogoItem[] = [
     descripcion: 'Bordetella/parainfluenza en pacientes con exposicion social.',
   },
   {
+    codigo: 'perro-leptospirosis',
+    especie: 'perro',
+    nombre: 'Leptospirosis',
+    intervaloDias: 365,
+    descripcion: 'Refuerzo segun riesgo epidemiologico y criterio medico.',
+  },
+  {
     codigo: 'gato-rabia',
     especie: 'gato',
     nombre: 'Rabia',

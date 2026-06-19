@@ -5,6 +5,7 @@ import {
   crearVacuna,
   actualizarVacuna,
   eliminarVacuna,
+  marcarVacunaAplicada,
   etiquetaEstadoVacuna,
   fechaVacuna,
   toDateInput,
@@ -22,7 +23,8 @@ const inputStyle: React.CSSProperties = {
   borderRadius: 8,
 };
 
-// Tabla de vacunas por paciente con estado por fecha (Al día / Próxima / Vencida) — PDF 04.C.
+const hoyInput = (): string => new Date().toISOString().slice(0, 10);
+
 const VacunasPanel: React.FC<{
   pacienteId: string;
   pacienteEspecie?: Paciente['especie'];
@@ -31,6 +33,9 @@ const VacunasPanel: React.FC<{
   const puedeBorrar = puedeEliminar(me ?? null);
   const qc = useQueryClient();
   const [nombre, setNombre] = useState('');
+  const [catalogoCodigo, setCatalogoCodigo] = useState('');
+  const [intervaloDias, setIntervaloDias] = useState<number | undefined>();
+  const [aplicada, setAplicada] = useState(hoyInput());
   const [proximaDosis, setProximaDosis] = useState('');
   const [editId, setEditId] = useState<string | null>(null);
   const [editNombre, setEditNombre] = useState('');
@@ -46,9 +51,22 @@ const VacunasPanel: React.FC<{
   const invalidate = () => qc.invalidateQueries({ queryKey: ['vacunas', pacienteId] });
 
   const crear = useMutation({
-    mutationFn: () => crearVacuna({ pacienteId, nombre, proximaDosis: proximaDosis || undefined }),
+    mutationFn: () =>
+      crearVacuna({
+        pacienteId,
+        nombre,
+        especie: pacienteEspecie,
+        catalogoCodigo: catalogoCodigo || undefined,
+        intervaloDias,
+        fuente: catalogoCodigo ? 'catalogo_base' : 'personalizada',
+        aplicada: aplicada || undefined,
+        proximaDosis: proximaDosis || undefined,
+      }),
     onSuccess: () => {
       setNombre('');
+      setCatalogoCodigo('');
+      setIntervaloDias(undefined);
+      setAplicada(hoyInput());
       setProximaDosis('');
       invalidate();
     },
@@ -63,6 +81,11 @@ const VacunasPanel: React.FC<{
     },
   });
 
+  const aplicar = useMutation({
+    mutationFn: (id: string) => marcarVacunaAplicada(pacienteId, id, { aplicada: hoyInput() }),
+    onSuccess: () => invalidate(),
+  });
+
   const eliminar = useMutation({
     mutationFn: (id: string) => eliminarVacuna(pacienteId, id),
     onSuccess: () => invalidate(),
@@ -71,7 +94,7 @@ const VacunasPanel: React.FC<{
   const iniciarEdicion = (v: Vacuna) => {
     setEditId(v.id);
     setEditNombre(v.nombre);
-    setEditProxima(toDateInput(v.proximaDosis ?? v.aplicada));
+    setEditProxima(toDateInput(v.proximaDosis));
   };
 
   const cancelarEdicion = () => {
@@ -81,19 +104,15 @@ const VacunasPanel: React.FC<{
   };
 
   const seleccionarCatalogo = (codigo: string) => {
+    setCatalogoCodigo(codigo);
     const item = catalogo.find((v) => v.codigo === codigo);
     if (!item) return;
     setNombre(item.nombre);
+    setIntervaloDias(item.intervaloDias);
   };
 
   const confirmarEliminar = (v: Vacuna) => {
-    if (
-      !window.confirm(
-        `¿Eliminar la vacuna "${v.nombre}"? Esta acción no se puede deshacer.`,
-      )
-    ) {
-      return;
-    }
+    if (!window.confirm(`Archivar la vacuna "${v.nombre}"? El historial se conserva.`)) return;
     eliminar.mutate(v.id);
   };
 
@@ -101,7 +120,8 @@ const VacunasPanel: React.FC<{
     (vacunas.error && 'No se pudieron cargar las vacunas.') ||
     (crear.error && 'Error al agregar la vacuna.') ||
     (actualizar.error && 'Error al guardar los cambios.') ||
-    (eliminar.error && 'Error al eliminar la vacuna.') ||
+    (aplicar.error && 'Error al marcar la vacuna como aplicada.') ||
+    (eliminar.error && 'Error al archivar la vacuna.') ||
     null;
 
   return (
@@ -109,7 +129,7 @@ const VacunasPanel: React.FC<{
       <div style={{ marginBottom: 12 }}>
         <h2 style={{ fontWeight: 800, color: 'var(--text)' }}>Vacunas</h2>
         <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: 4 }}>
-          Registro de inmunizaciones y proximas dosis del paciente. No se muestran recordatorios automaticos.
+          Registro de inmunizaciones, proximas dosis y recordatorios internos del paciente.
         </p>
       </div>
 
@@ -133,7 +153,7 @@ const VacunasPanel: React.FC<{
             </div>
             <select
               aria-label="Seleccionar vacuna del catalogo"
-              defaultValue=""
+              value={catalogoCodigo}
               onChange={(e) => seleccionarCatalogo(e.target.value)}
               style={{ ...inputStyle, minWidth: 220, background: 'white' }}
             >
@@ -145,16 +165,8 @@ const VacunasPanel: React.FC<{
               ))}
             </select>
           </div>
-          <ul
-            style={{
-              listStyle: 'none',
-              padding: 0,
-              margin: '10px 0 0',
-              display: 'grid',
-              gap: 6,
-            }}
-          >
-            {catalogo.slice(0, 4).map((item) => (
+          <ul style={{ listStyle: 'none', padding: 0, margin: '10px 0 0', display: 'grid', gap: 6 }}>
+            {catalogo.slice(0, 5).map((item) => (
               <li key={item.codigo} style={{ fontSize: 13, color: 'var(--muted)' }}>
                 <strong style={{ color: 'var(--text)' }}>{item.nombre}</strong> -{' '}
                 {etiquetaIntervalo(item.intervaloDias)}
@@ -172,15 +184,28 @@ const VacunasPanel: React.FC<{
           onChange={(e) => setNombre(e.target.value)}
           style={{ ...inputStyle, flex: 1, minWidth: 160 }}
         />
-        <input
-          aria-label="Próxima dosis"
-          type="date"
-          value={proximaDosis}
-          onChange={(e) => setProximaDosis(e.target.value)}
-          style={inputStyle}
-        />
+        <label style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--muted)' }}>
+          Aplicada
+          <input
+            aria-label="Fecha aplicada"
+            type="date"
+            value={aplicada}
+            onChange={(e) => setAplicada(e.target.value)}
+            style={inputStyle}
+          />
+        </label>
+        <label style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--muted)' }}>
+          Proxima
+          <input
+            aria-label="Proxima dosis"
+            type="date"
+            value={proximaDosis}
+            onChange={(e) => setProximaDosis(e.target.value)}
+            style={inputStyle}
+          />
+        </label>
         <Button disabled={!nombre || crear.isPending} onClick={() => crear.mutate()}>
-          {crear.isPending ? 'Agregando…' : 'Agregar'}
+          {crear.isPending ? 'Agregando...' : 'Registrar'}
         </Button>
       </div>
 
@@ -210,7 +235,7 @@ const VacunasPanel: React.FC<{
             Sin vacunas registradas.
           </strong>
           <span style={{ fontSize: 13 }}>
-            Agrega una vacuna aplicada o una proxima dosis para iniciar el seguimiento.
+            Registra una vacuna aplicada o una proxima dosis para iniciar el seguimiento.
           </span>
         </div>
       ) : (
@@ -240,7 +265,7 @@ const VacunasPanel: React.FC<{
                     style={{ ...inputStyle, flex: 1, minWidth: 120 }}
                   />
                   <input
-                    aria-label="Editar próxima dosis"
+                    aria-label="Editar proxima dosis"
                     type="date"
                     value={editProxima}
                     onChange={(e) => setEditProxima(e.target.value)}
@@ -258,7 +283,7 @@ const VacunasPanel: React.FC<{
                       })
                     }
                   >
-                    {actualizar.isPending ? 'Guardando…' : 'Guardar'}
+                    {actualizar.isPending ? 'Guardando...' : 'Guardar'}
                   </Button>
                   <Button variant="ghost" onClick={cancelarEdicion}>
                     Cancelar
@@ -282,25 +307,38 @@ const VacunasPanel: React.FC<{
                   <span style={{ fontWeight: 600 }}>{v.nombre}</span>
                   {fecha && (
                     <span style={{ fontSize: 13, color: 'var(--muted)' }}>
-                      {v.aplicada ? 'Aplicada' : 'Próxima'}:{' '}
+                      {v.aplicada ? 'Aplicada' : 'Proxima'}:{' '}
                       {new Date(fecha).toLocaleDateString('es-CO')}
                     </span>
                   )}
+                  {v.proximaDosis && (
+                    <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+                      Proxima dosis: {new Date(v.proximaDosis).toLocaleDateString('es-CO')}
+                    </span>
+                  )}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <Badge estado={v.estado}>{etiquetaEstadoVacuna(v.estado)}</Badge>
+                  <Button
+                    variant="ghost"
+                    aria-label={`Marcar aplicada ${v.nombre}`}
+                    disabled={aplicar.isPending}
+                    onClick={() => aplicar.mutate(v.id)}
+                  >
+                    Aplicada
+                  </Button>
                   <Button variant="ghost" aria-label={`Editar ${v.nombre}`} onClick={() => iniciarEdicion(v)}>
                     Editar
                   </Button>
                   {puedeBorrar && (
                     <Button
                       variant="ghost"
-                      aria-label={`Eliminar ${v.nombre}`}
+                      aria-label={`Archivar ${v.nombre}`}
                       disabled={eliminar.isPending}
                       onClick={() => confirmarEliminar(v)}
                       style={{ color: 'var(--danger)' }}
                     >
-                      {eliminar.isPending ? '…' : 'Eliminar'}
+                      {eliminar.isPending ? '...' : 'Archivar'}
                     </Button>
                   )}
                 </div>

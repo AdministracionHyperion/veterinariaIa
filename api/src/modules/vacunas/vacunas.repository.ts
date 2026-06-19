@@ -33,13 +33,16 @@ export class VacunasRepository {
     await this.ref(id).set(data, { merge: true });
   }
 
-  async eliminar(id: string): Promise<void> {
-    await this.ref(id).delete();
+  async softDelete(id: string): Promise<void> {
+    await this.ref(id).set(
+      { eliminadaEn: admin.firestore.FieldValue.serverTimestamp() },
+      { merge: true },
+    );
   }
 
   async listarPorPaciente(pacienteId: string): Promise<VacunaDoc[]> {
     const snap = await this.col.where('pacienteId', '==', pacienteId).get();
-    return snap.docs.map((d) => this.fromSnap(d));
+    return snap.docs.map((d) => this.fromSnap(d)).filter((v) => !v.eliminadaEn);
   }
 
   async listarPorTenant(tenant: RuntimeTenantFilter): Promise<VacunaDoc[]> {
@@ -47,7 +50,8 @@ export class VacunasRepository {
     for (const q of this.queriesTenant(tenant)) {
       const snap = await q.get();
       for (const d of snap.docs) {
-        if (!byId.has(d.id)) byId.set(d.id, this.fromSnap(d));
+        const vacuna = this.fromSnap(d);
+        if (!vacuna.eliminadaEn && !byId.has(d.id)) byId.set(d.id, vacuna);
       }
     }
     return [...byId.values()];
@@ -75,6 +79,10 @@ export class VacunasRepository {
     const d = (snap.data() ?? {}) as Record<string, unknown>;
     const scope = runtimeScopeFromRecord(d);
     const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+    const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
+    const aplicaciones = Array.isArray(d.aplicaciones)
+      ? d.aplicaciones.filter((v): v is string => typeof v === 'string')
+      : undefined;
     return {
       id: snap.id,
       orgId: str(d.orgId),
@@ -89,9 +97,18 @@ export class VacunasRepository {
       legacyOrgId: scope.legacyOrgId,
       pacienteId: str(d.pacienteId) ?? '',
       nombre: str(d.nombre) ?? '',
+      especie: str(d.especie),
+      catalogoCodigo: str(d.catalogoCodigo),
+      intervaloDias: num(d.intervaloDias),
+      fuente:
+        d.fuente === 'catalogo_base' || d.fuente === 'personalizada'
+          ? d.fuente
+          : undefined,
       aplicada: str(d.aplicada),
+      aplicaciones,
       proximaDosis: str(d.proximaDosis),
       notas: str(d.notas),
+      eliminadaEn: str(d.eliminadaEn),
     };
   }
 }

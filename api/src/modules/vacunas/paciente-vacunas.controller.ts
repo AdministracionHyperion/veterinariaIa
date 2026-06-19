@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { VacunasService } from './vacunas.service';
-import { ActualizarVacunaDto, CrearVacunaPacienteDto } from './dto/vacuna.dto';
+import { ActualizarVacunaDto, AplicarVacunaDto, CrearVacunaPacienteDto } from './dto/vacuna.dto';
 import { VacunaDoc } from './vacuna.types';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthUser } from '../../common/auth/auth-user.interface';
@@ -35,6 +35,16 @@ export class PacienteVacunasController {
     @CurrentUser() user: AuthUser,
   ): Promise<VacunaDoc> {
     return this.vacunas.actualizarPorPaciente(pacienteId, vacunaId, dto, user);
+  }
+
+  @Post(':vacunaId/aplicar')
+  aplicar(
+    @Param('pacienteId') pacienteId: string,
+    @Param('vacunaId') vacunaId: string,
+    @Body() dto: AplicarVacunaDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<VacunaDoc> {
+    return this.vacunas.marcarAplicadaPorPaciente(pacienteId, vacunaId, dto, user);
   }
 
   @Roles('admin', 'vet')
