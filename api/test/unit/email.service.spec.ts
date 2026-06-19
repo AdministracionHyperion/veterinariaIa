@@ -1,6 +1,11 @@
 import { EmailService } from '../../src/modules/email/email.service';
 import { validateEnv } from '../../src/common/config/env.schema';
 import type { FirebaseService } from '../../src/common/firebase/firebase.service';
+import { ConflictException } from '@nestjs/common';
+import {
+  EMAIL_PROVIDER_NOT_CONFIGURED,
+  EMAIL_PROVIDER_NOT_CONFIGURED_MESSAGE,
+} from '../../src/modules/email/email.service';
 
 function fakeFirebase(): FirebaseService {
   return {
@@ -20,11 +25,32 @@ function fakeFirebase(): FirebaseService {
 }
 
 describe('EmailService mock', () => {
-  const prev = process.env.EMAIL_MOCK;
+  const emailEnvKeys = [
+    'EMAIL_MOCK',
+    'SENDGRID_API_KEY',
+    'EMAIL_HOST',
+    'EMAIL_USER',
+    'EMAIL_PASS',
+    'EMAIL_FROM',
+    'EMAIL_RATE_LIMIT_MAX',
+    'EMAIL_RATE_LIMIT_WINDOW_MS',
+  ] as const;
+  const prevEnv = new Map<string, string | undefined>();
+
+  beforeEach(() => {
+    for (const key of emailEnvKeys) {
+      prevEnv.set(key, process.env[key]);
+      delete process.env[key];
+    }
+  });
 
   afterEach(() => {
-    if (prev === undefined) delete process.env.EMAIL_MOCK;
-    else process.env.EMAIL_MOCK = prev;
+    for (const key of emailEnvKeys) {
+      const value = prevEnv.get(key);
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    prevEnv.clear();
   });
 
   it('EMAIL_MOCK=true responde success sin SendGrid/SMTP', async () => {
@@ -55,6 +81,33 @@ describe('EmailService mock', () => {
         pdfUrl: 'http://127.0.0.1:8081/v1/x.pdf',
       }),
     ).rejects.toThrow(/invalido/i);
+  });
+
+  it('sin SendGrid/SMTP configurado devuelve 409 controlado antes de intentar enviar', async () => {
+    process.env.EMAIL_MOCK = 'false';
+
+    const svc = new EmailService(fakeFirebase());
+
+    try {
+      await svc.enviarHistorial({
+        emailDestinatario: 'dueno@example.com',
+        nombrePropietario: 'Dueno',
+        nombrePaciente: 'Max',
+        nombreVet: 'Vet Local',
+        pdfUrl: 'https://vethosia.example/hc.pdf',
+      });
+      throw new Error('Expected email provider configuration error');
+    } catch (err) {
+      expect(err).toBeInstanceOf(ConflictException);
+      const httpError = err as ConflictException;
+      expect(httpError.getStatus()).toBe(409);
+      expect(httpError.getResponse()).toEqual(
+        expect.objectContaining({
+          code: EMAIL_PROVIDER_NOT_CONFIGURED,
+          message: EMAIL_PROVIDER_NOT_CONFIGURED_MESSAGE,
+        }),
+      );
+    }
   });
 
   it('rate limit por actor bloquea abuso', async () => {

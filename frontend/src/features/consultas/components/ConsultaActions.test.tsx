@@ -39,6 +39,17 @@ const paciente: Paciente = {
   creadoEn: new Date('2026-01-01'),
 };
 
+const consultaAprobada: Consulta = {
+  ...consultaBorrador,
+  estado: 'aprobada',
+  numeroHC: 'HC000001',
+};
+
+const pacienteConEmail: Paciente = {
+  ...paciente,
+  propietario: { ...paciente.propietario, email: 'qa@example.com' },
+};
+
 const noop = vi.fn();
 
 function renderActions(profile: string | Record<string, unknown>) {
@@ -122,5 +133,39 @@ describe('ConsultaActions (RBAC aprobar borrador)', () => {
     renderActions('asistente');
     expect(screen.queryByRole('button', { name: /aprobar consulta/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /guardar cambios/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('ConsultaActions (documentos aprobados)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('mantiene WhatsApp, PDF y email visibles para consulta aprobada con correo', () => {
+    mockUseMe.mockReturnValue({ data: { rol: 'vet' } });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ConsultaActions
+          consulta={consultaAprobada}
+          paciente={pacienteConEmail}
+          isDeleting={false}
+          isSavingDatos={false}
+          isApproving={false}
+          isSendingWhatsApp={false}
+          isSendingEmail={false}
+          onDelete={noop}
+          onSaveDatos={noop}
+          onApprove={noop}
+          onSendWhatsApp={noop}
+          onSendEmail={noop}
+          onDownloadPDF={noop}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: /enviar whatsapp/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /enviar por email/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /descargar pdf/i })).toBeInTheDocument();
   });
 });

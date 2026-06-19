@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 import { EmailConfig, loadEmailConfig } from '../../common/config/env';
 import { FirebaseService } from '../../common/firebase/firebase.service';
@@ -19,6 +19,10 @@ export interface EmailHistorialResult {
   messageId?: string;
 }
 
+export const EMAIL_PROVIDER_NOT_CONFIGURED = 'EMAIL_PROVIDER_NOT_CONFIGURED';
+export const EMAIL_PROVIDER_NOT_CONFIGURED_MESSAGE =
+  'El envio por correo no esta configurado para esta cuenta. Usa Descargar PDF o WhatsApp mientras se habilita el proveedor.';
+
 // Adaptador de email con dos proveedores intercambiables (SendGrid / SMTP). El resto del
 // codigo no sabe cual se usa; se decide por env. Asi manana cambiar de SES a SendGrid es
 // tocar config, no codigo.
@@ -31,6 +35,7 @@ export class EmailService {
 
   async enviarHistorial(input: EmailHistorialInput): Promise<EmailHistorialResult> {
     this.assertDestinatarioValido(input.emailDestinatario);
+    this.assertProviderConfigurado();
     await this.assertRateLimit(input.emailDestinatario);
     if (input.actorUid) {
       await this.assertRateLimitClave(`actor_${input.actorUid}`);
@@ -60,6 +65,20 @@ export class EmailService {
       await this.enviarSmtp(input.emailDestinatario, subject, html);
     }
     return { success: true };
+  }
+
+  assertProviderConfigurado(): void {
+    if (this.cfg.mock || this.cfg.sendgridApiKey || this.smtpConfigurado()) return;
+
+    this.logger.warn('Envio de email rechazado: proveedor no configurado.');
+    throw new ConflictException({
+      code: EMAIL_PROVIDER_NOT_CONFIGURED,
+      message: EMAIL_PROVIDER_NOT_CONFIGURED_MESSAGE,
+    });
+  }
+
+  private smtpConfigurado(): boolean {
+    return Boolean(this.cfg.smtp.pass && (this.cfg.smtp.user || this.cfg.from));
   }
 
   private resumirPdfUrl(url: string): string {

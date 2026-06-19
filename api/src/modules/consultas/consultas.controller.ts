@@ -113,6 +113,7 @@ export class ConsultasController {
   ): Promise<{ success: true }> {
     const consulta = await this.consultas.getById(id);
     assertAcceso(user, consulta);
+    this.email.assertProviderConfigurado();
     const { url: pdfUrl } = await this.pdf.generar(id, user);
     return this.email.enviarHistorial({ ...dto, pdfUrl, actorUid: user.uid, orgId: user.orgId ?? null });
   }

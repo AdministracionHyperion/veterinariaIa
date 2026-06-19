@@ -23,7 +23,14 @@ export const getErrorMessage = (error: unknown, fallback = 'Ocurrio un error ine
   if (error instanceof Error) return error.message;
   if (typeof error === 'string') return error;
   if (error && typeof error === 'object') {
-    const maybe = error as { message?: unknown; error?: { message?: unknown } };
+    const maybe = error as {
+      message?: unknown;
+      error?: { message?: unknown };
+      response?: { data?: { message?: unknown; error?: { message?: unknown } } };
+    };
+    const data = maybe.response?.data;
+    if (data && typeof data.message === 'string') return data.message;
+    if (data?.error && typeof data.error.message === 'string') return data.error.message;
     if (typeof maybe.message === 'string') return maybe.message;
     if (maybe.error && typeof maybe.error.message === 'string') return maybe.error.message;
   }
@@ -33,5 +40,13 @@ export const getErrorMessage = (error: unknown, fallback = 'Ocurrio un error ine
 // Envuelve un error crudo en un AppError sin perder la causa.
 export const toAppError = (error: unknown, code: string, fallbackMessage: string): AppError => {
   if (error instanceof AppError) return error;
-  return new AppError(getErrorMessage(error, fallbackMessage), code, error);
+  const responseCode =
+    error && typeof error === 'object'
+      ? (error as { response?: { data?: { code?: unknown } } }).response?.data?.code
+      : undefined;
+  return new AppError(
+    getErrorMessage(error, fallbackMessage),
+    typeof responseCode === 'string' && responseCode ? responseCode : code,
+    error,
+  );
 };

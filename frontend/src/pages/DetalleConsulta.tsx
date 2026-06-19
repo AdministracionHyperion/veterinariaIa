@@ -271,7 +271,7 @@ const DetalleConsulta: React.FC = () => {
       alert('¡Correo enviado exitosamente!');
     } catch (err) {
       console.error(err);
-      alert('Error al enviar el correo.');
+      alert(getErrorMessage(err, 'Error al enviar el correo.'));
     } finally {
       setIsSendingEmail(false);
     }
