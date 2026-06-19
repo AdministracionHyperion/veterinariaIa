@@ -217,8 +217,17 @@ export class InvitacionesService {
     invitador: AuthUser,
   ): Promise<{ token: string; expiraEn: string; invitacionId: string }> {
     void this.secret;
-    const scope = this.scopeInvitacionV2(input, invitador);
-    const disponibles = await this.subs.asientosDisponibles({ ...invitador, orgId: scope.orgId } as AuthUser);
+    const scope = await this.scopeInvitacionV2(input, invitador);
+    const disponibles = await this.subs.asientosDisponibles({
+      ...invitador,
+      orgId: scope.orgId,
+      accountType: scope.accountType,
+      accountId: scope.accountId,
+      entidadId: scope.entidadId,
+      veterinariaId: scope.veterinariaId,
+      planOwnerType: scope.planOwnerType,
+      planOwnerId: scope.planOwnerId,
+    } as AuthUser);
     if (disponibles.libres <= 0) {
       throw new BadRequestException('No hay asientos disponibles en el plan de la cuenta.');
     }
@@ -550,10 +559,10 @@ export class InvitacionesService {
     throw new ForbiddenException('Invitacion con rol V2 no permitido.');
   }
 
-  private scopeInvitacionV2(
+  private async scopeInvitacionV2(
     input: CrearInvitacionV2Input,
     invitador: AuthUser,
-  ): InvitacionAceptada {
+  ): Promise<InvitacionAceptada> {
     if (!input.role || input.role === 'admin_entidad') {
       throw new BadRequestException('Este flujo solo vincula usuarios al scope de una veterinaria.');
     }
@@ -580,6 +589,17 @@ export class InvitacionesService {
     }
 
     if (invitador.role === 'admin_entidad' || invitador.rol === 'superadmin') {
+      if (invitador.role === 'admin_entidad') {
+        if (input.role !== 'veterinario') {
+          throw new ForbiddenException('Admin Entidad solo puede invitar veterinarios.');
+        }
+        const entidadId = invitador.entidadId ?? (invitador.accountType === 'entidad' ? invitador.accountId : undefined);
+        if (input.accountType === 'entidad' || input.vinculoTipo === 'freelance') {
+          return this.scopeFreelanceEntidad(input, invitador, entidadId);
+        }
+        return this.scopeVeterinariaEntidad(input, invitador, entidadId);
+      }
+
       if (!input.veterinariaId || !input.accountId) {
         throw new BadRequestException('veterinariaId/accountId requeridos para invitacion V2.');
       }
@@ -598,5 +618,87 @@ export class InvitacionesService {
     }
 
     throw new ForbiddenException('No tienes permiso para crear invitaciones V2.');
+  }
+
+  private async scopeVeterinariaEntidad(
+    input: CrearInvitacionV2Input,
+    invitador: AuthUser,
+    entidadId?: string,
+  ): Promise<InvitacionAceptada> {
+    if (!input.veterinariaId || !input.accountId) {
+      throw new BadRequestException('veterinariaId/accountId requeridos para invitacion a sede.');
+    }
+    const vet = await this.tenant.obtenerVeterinaria(input.veterinariaId);
+    if (!vet) throw new NotFoundException('Veterinaria no encontrada.');
+    if (entidadId) {
+      if (vet.entidadId !== entidadId) {
+        throw new ForbiddenException('La sede no pertenece a tu entidad.');
+      }
+    } else if (!invitador.orgId || (vet.orgId !== invitador.orgId && vet.legacyOrgId !== invitador.orgId)) {
+      throw new ForbiddenException('La sede no pertenece a tu organizacion legacy.');
+    }
+    if (input.accountId !== vet.accountId && input.accountId !== vet.id) {
+      throw new BadRequestException('accountId debe coincidir con la sede.');
+    }
+    if (input.entidadId && entidadId && input.entidadId !== entidadId) {
+      throw new ForbiddenException('La invitacion intenta usar otra entidad.');
+    }
+    const orgId = this.orgIdSeguro(input.orgId, invitador, vet.orgId ?? vet.legacyOrgId ?? entidadId ?? vet.id);
+    return {
+      orgId,
+      rol: 'vet',
+      role: 'veterinario',
+      accountType: 'veterinaria',
+      accountId: vet.accountId,
+      entidadId: vet.entidadId ?? entidadId,
+      veterinariaId: vet.id,
+      planOwnerType: vet.planOwnerType,
+      planOwnerId: vet.planOwnerId,
+      vinculoTipo: 'staff',
+    };
+  }
+
+  private scopeFreelanceEntidad(
+    input: CrearInvitacionV2Input,
+    invitador: AuthUser,
+    entidadId?: string,
+  ): InvitacionAceptada {
+    if (!entidadId) {
+      throw new ForbiddenException('Admin Entidad requiere entidadId para invitar freelance directo.');
+    }
+    if (input.accountType !== 'entidad') {
+      throw new BadRequestException('Freelance directo requiere accountType=entidad.');
+    }
+    if (input.accountId && input.accountId !== entidadId) {
+      throw new ForbiddenException('La invitacion intenta usar otra cuenta entidad.');
+    }
+    if (input.entidadId && input.entidadId !== entidadId) {
+      throw new ForbiddenException('La invitacion intenta usar otra entidad.');
+    }
+    if (input.planOwnerType && input.planOwnerType !== 'entidad') {
+      throw new BadRequestException('Freelance directo requiere planOwnerType=entidad.');
+    }
+    if (input.planOwnerId && input.planOwnerId !== entidadId) {
+      throw new ForbiddenException('La invitacion intenta usar otro plan owner.');
+    }
+    const orgId = this.orgIdSeguro(input.orgId, invitador, entidadId);
+    return {
+      orgId,
+      rol: 'vet',
+      role: 'veterinario',
+      accountType: 'entidad',
+      accountId: entidadId,
+      entidadId,
+      planOwnerType: 'entidad',
+      planOwnerId: entidadId,
+      vinculoTipo: 'freelance',
+    };
+  }
+
+  private orgIdSeguro(inputOrgId: string | undefined, invitador: AuthUser, fallback: string): string {
+    if (inputOrgId && invitador.orgId && inputOrgId !== invitador.orgId) {
+      throw new ForbiddenException('La invitacion intenta usar otra organizacion.');
+    }
+    return invitador.orgId ?? inputOrgId ?? fallback;
   }
 }

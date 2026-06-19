@@ -5,6 +5,8 @@ export const SYSTEM_CONFIG = {
   suscripcionDiasGracia: 5,
   consumoAlertaPorcentaje: 80,
   sesionInactivaHoras: 8,
+  citaProximaHoras: 2,
+  citaDiaAnteriorHoras: 24,
   vacunasVentanaProximaDias: 30,
   invitacionTtlHoras: 48,
 } as const;

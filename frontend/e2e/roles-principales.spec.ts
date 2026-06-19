@@ -45,6 +45,7 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
     const navbar = nav(page);
     await expect(navbar.getByRole('link', { name: 'Pacientes', exact: true })).toBeVisible();
     await expect(navbar.getByRole('link', { name: 'Agenda', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: 'Brigadas', exact: true })).toBeVisible();
     await expect(navbar.getByRole('link', { name: 'Nuevo paciente', exact: true })).toBeVisible();
     await expect(navbar.getByRole('link', { name: 'Vista entidad' })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: /Suscripcion/i })).toHaveCount(0);
@@ -108,13 +109,41 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
     await loginAndMockMe(page, ME_ADMIN_ENTIDAD);
     const navbar = nav(page);
     await expect(navbar.getByRole('link', { name: 'Vista entidad', exact: true })).toBeVisible();
-    await expect(navbar.getByRole('link', { name: 'Veterinarias', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: 'Sedes', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: 'Brigadas', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: 'Veterinarias', exact: true })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: 'Pacientes', exact: true })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: 'Agenda', exact: true })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: 'Vacunas', exact: true })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: /Suscripcion/i })).toBeVisible();
     await expect(navbar.getByRole('link', { name: /Soporte plataforma/i })).toHaveCount(0);
 
+    await page.route('**/v1/brigadas', async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+    });
+    await page.route('**/v1/backoffice/veterinarias', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+    });
+    await page.route('**/v1/backoffice/miembros', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+    });
+    await page.goto('/brigadas');
+    await expect(page).toHaveURL(/\/brigadas/, { timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: /^Brigadas$/i })).toBeVisible();
+
     await page.goto('/entidad');
     await expect(page).toHaveURL(/\/entidad/, { timeout: 10_000 });
-    await expect(page.getByText(/entidad|veterinarias|consumo/i).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Vista entidad/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Gestion global/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Crear entidad$/i })).toHaveCount(0);
+
+    await page.goto('/veterinaria');
+    await expect(page).toHaveURL(/\/$/, { timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: /Mi veterinaria/i })).toHaveCount(0);
   });
 
   test('admin_veterinaria accede a modulos de veterinaria', async ({ page }) => {
@@ -122,10 +151,13 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
     const navbar = nav(page);
     await expect(navbar.getByRole('link', { name: 'Veterinarias', exact: true })).toBeVisible();
     await expect(navbar.getByRole('link', { name: 'Pacientes', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: 'Brigadas', exact: true })).toBeVisible();
     await expect(navbar.getByRole('link', { name: 'Vista entidad' })).toHaveCount(0);
 
     await page.goto('/veterinaria');
     await expect(page).toHaveURL(/\/veterinaria/, { timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: /Gestion global/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Crear sede$/i })).toHaveCount(0);
   });
 
   test('superadmin queda en soporte/plataforma y no entra a rutas tenant', async ({ page }) => {
@@ -133,15 +165,29 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
     const navbar = nav(page);
     await expect(navbar.getByRole('link', { name: /Soporte plataforma/i })).toBeVisible();
     await expect(navbar.getByRole('link', { name: 'Pacientes' })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: 'Brigadas' })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: 'Vista entidad' })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: 'Veterinarias', exact: true })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: /Suscripcion/i })).toHaveCount(0);
 
     await page.goto('/admin');
     await expect(page).toHaveURL(/\/admin/, { timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: /Super Admin/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Entidades globales/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Gestion global/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Crear entidad$/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Crear sede$/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Usuarios y roles/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Auditoria global/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Crear plan/i })).toBeVisible();
 
     await page.goto('/entidad');
     await expect(page).toHaveURL(/\//, { timeout: 10_000 });
 
     await page.goto('/veterinaria');
     await expect(page).toHaveURL(/\//, { timeout: 10_000 });
+
+    await page.goto('/brigadas');
+    await expect(page).toHaveURL(/\/admin/, { timeout: 10_000 });
   });
 });

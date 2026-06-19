@@ -77,7 +77,10 @@ describe('Notificaciones page', () => {
 
     expect(screen.getByText('2 sin leer')).toBeInTheDocument();
     expect(screen.getByText('Cita proxima')).toBeInTheDocument();
+    expect(screen.getByText('Cita')).toBeInTheDocument();
+    expect(screen.getByText('Invitacion')).toBeInTheDocument();
     expect(screen.getByText('Recurso no disponible')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /ejecutar jobs/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /marcar todas/i }));
     expect(mockMarcarTodas.mutate).toHaveBeenCalled();

@@ -6,6 +6,7 @@ import { StorageService } from '../storage/storage.service';
 import { ConsultasRepository } from './consultas.repository';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import { assertAcceso, particionTenant } from '../../common/auth/access';
+import { filterClinicalSubrecordsForPatient } from '../../common/auth/clinical-history-scope';
 import { AuditoriaService } from '../plataforma/auditoria.service';
 import { NotificacionesService } from '../plataforma/notificaciones.service';
 import { loadAppConfig } from '../../common/config/env';
@@ -405,7 +406,16 @@ export class PdfService {
     const aprobadas: Record<string, unknown>[] = snap.docs
       .map((d): Record<string, unknown> => ({ id: d.id, ...(d.data() as Record<string, unknown>) }))
       .filter((c) => (c as Record<string, unknown>).estado === 'aprobada');
-    if (aprobadas.length === 0) {
+    const aprobadasScope = filterClinicalSubrecordsForPatient(aprobadas, paciente, pacienteId)
+      .filter((consulta) => {
+        try {
+          assertAcceso(user, consulta);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+    if (aprobadasScope.length === 0) {
       throw new BadRequestException('El paciente no tiene historias aprobadas para exportar.');
     }
 
@@ -414,7 +424,7 @@ export class PdfService {
       this.leerDoc(COLLECTIONS.veterinarios, (paciente.veterinarioId as string) ?? user.uid),
       this.leerDoc(COLLECTIONS.organizaciones, orgId),
     ]);
-    const modelos = aprobadas.map((c) => this.construirModelo(c, paciente, vet, entidad));
+    const modelos = aprobadasScope.map((c) => this.construirModelo(c, paciente, vet, entidad));
     const buffer = await this.renderHistorial(modelos);
 
     const tenant = orgId ?? particionTenant(user, paciente as { orgId?: string; veterinarioId?: string });
@@ -427,7 +437,7 @@ export class PdfService {
       actorUid: user.uid,
       orgId: orgId ?? null,
       recurso: `paciente:${pacienteId}`,
-      meta: { historialCompleto: true, consultas: aprobadas.length },
+      meta: { historialCompleto: true, consultas: aprobadasScope.length },
     });
     return { url };
   }

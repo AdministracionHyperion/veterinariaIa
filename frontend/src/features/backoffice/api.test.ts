@@ -12,7 +12,9 @@ vi.mock('../../lib/apiClient', () => ({ apiClient: api }));
 
 import {
   actualizarEntidadBackoffice,
+  actualizarEntidadGlobalBackoffice,
   actualizarVeterinariaBackoffice,
+  crearEntidadBackoffice,
   crearVeterinariaBackoffice,
   listarConsumosBackoffice,
   listarAuditoriaBackoffice,
@@ -60,14 +62,47 @@ describe('backoffice/api', () => {
   });
 
   it('usa endpoints /v1/backoffice para mutaciones administrativas', async () => {
-    await actualizarEntidadBackoffice({ nombre: 'Entidad' });
-    await crearVeterinariaBackoffice({ nombre: 'Clinica', planOwnerType: 'entidad' });
+    await actualizarEntidadBackoffice({
+      nombre: 'Entidad',
+      tipo: 'cadena',
+      emailContacto: 'contacto@entidad.test',
+    });
+    await crearEntidadBackoffice({
+      nombre: 'Entidad Global',
+      tipo: 'ong',
+      emailContacto: 'global@entidad.test',
+    });
+    await actualizarEntidadGlobalBackoffice('ent_1', {
+      nombre: 'Entidad Global Editada',
+      estado: 'inactiva',
+    });
+    await crearVeterinariaBackoffice({
+      nombre: 'Clinica',
+      entidadId: 'ent_1',
+      ciudad: 'Bogota',
+      planOwnerType: 'entidad',
+    });
     await actualizarVeterinariaBackoffice('vetclin_1', { estado: 'inactiva' });
     await setBloqueoMiembroBackoffice('m_vet1', true);
 
-    expect(api.patch).toHaveBeenCalledWith('/v1/backoffice/entidad', { nombre: 'Entidad' });
+    expect(api.patch).toHaveBeenCalledWith('/v1/backoffice/entidad', {
+      nombre: 'Entidad',
+      tipo: 'cadena',
+      emailContacto: 'contacto@entidad.test',
+    });
+    expect(api.post).toHaveBeenCalledWith('/v1/backoffice/entidades', {
+      nombre: 'Entidad Global',
+      tipo: 'ong',
+      emailContacto: 'global@entidad.test',
+    });
+    expect(api.patch).toHaveBeenCalledWith('/v1/backoffice/entidades/ent_1', {
+      nombre: 'Entidad Global Editada',
+      estado: 'inactiva',
+    });
     expect(api.post).toHaveBeenCalledWith('/v1/backoffice/veterinarias', {
       nombre: 'Clinica',
+      entidadId: 'ent_1',
+      ciudad: 'Bogota',
       planOwnerType: 'entidad',
     });
     expect(api.patch).toHaveBeenCalledWith('/v1/backoffice/veterinarias/vetclin_1', {

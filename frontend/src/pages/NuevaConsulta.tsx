@@ -2,10 +2,76 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePacientes } from '../hooks/usePacientes';
 import { useConsultas } from '../hooks/useConsultas';
-import type { Paciente } from '../types';
+import type { Paciente, SignosVitales } from '../types';
 import AudioRecorder from '../components/AudioRecorder';
-import { ArrowLeft, AlertCircle, Sparkles, HelpCircle } from 'lucide-react';
+import { ArrowLeft, AlertCircle, Sparkles, HelpCircle, FileText } from 'lucide-react';
 import { getErrorMessage } from '../lib/errors';
+
+type ManualConsultaForm = {
+  motivo: string;
+  subjetivo: string;
+  objetivo: string;
+  analisis: string;
+  plan: string;
+  peso: string;
+  talla: string;
+  temperatura: string;
+  frecuenciaCardiaca: string;
+  frecuenciaRespiratoria: string;
+  condicionCorporal: string;
+};
+
+const EMPTY_MANUAL_FORM: ManualConsultaForm = {
+  motivo: '',
+  subjetivo: '',
+  objetivo: '',
+  analisis: '',
+  plan: '',
+  peso: '',
+  talla: '',
+  temperatura: '',
+  frecuenciaCardiaca: '',
+  frecuenciaRespiratoria: '',
+  condicionCorporal: '',
+};
+
+const parseOptionalNumber = (value: string): number | undefined => {
+  const normalized = value.trim().replace(',', '.');
+  if (!normalized) return undefined;
+  const numeric = Number(normalized);
+  return Number.isFinite(numeric) ? numeric : undefined;
+};
+
+const parseCondicionCorporal = (value: string): SignosVitales['condicionCorporal'] | undefined => {
+  const numeric = Number(value);
+  return [1, 2, 3, 4, 5].includes(numeric)
+    ? (numeric as SignosVitales['condicionCorporal'])
+    : undefined;
+};
+
+const buildSignosVitales = (form: ManualConsultaForm): SignosVitales => ({
+  peso: parseOptionalNumber(form.peso),
+  talla: parseOptionalNumber(form.talla),
+  temperatura: parseOptionalNumber(form.temperatura),
+  frecuenciaCardiaca: parseOptionalNumber(form.frecuenciaCardiaca),
+  frecuenciaRespiratoria: parseOptionalNumber(form.frecuenciaRespiratoria),
+  condicionCorporal: parseCondicionCorporal(form.condicionCorporal),
+});
+
+const hasManualClinicalContent = (form: ManualConsultaForm): boolean =>
+  [
+    form.motivo,
+    form.subjetivo,
+    form.objetivo,
+    form.analisis,
+    form.plan,
+    form.peso,
+    form.talla,
+    form.temperatura,
+    form.frecuenciaCardiaca,
+    form.frecuenciaRespiratoria,
+    form.condicionCorporal,
+  ].some((value) => value.trim().length > 0);
 
 const NuevaConsulta: React.FC = () => {
   const { pacienteId } = useParams<{ pacienteId: string }>();
@@ -14,10 +80,13 @@ const NuevaConsulta: React.FC = () => {
   const navigate = useNavigate();
 
   const { getPaciente, loading: loadingPaciente } = usePacientes();
-  const { crearConsulta, procesarAudioConsulta, error: apiError } = useConsultas();
+  const { crearConsulta, actualizarConsulta, procesarAudioConsulta, error: apiError } = useConsultas();
 
   const [paciente, setPaciente] = useState<Paciente | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [manualVisible, setManualVisible] = useState(false);
+  const [manualSaving, setManualSaving] = useState(false);
+  const [manualForm, setManualForm] = useState<ManualConsultaForm>(EMPTY_MANUAL_FORM);
   const [progressText, setProgressText] = useState('');
   const [progressPct, setProgressPct] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +126,53 @@ const NuevaConsulta: React.FC = () => {
       console.error(err);
       setError(getErrorMessage(err, 'Error durante el procesamiento. Por favor intenta de nuevo.'));
       setIsProcessing(false);
+    }
+  };
+
+  const setManualField =
+    (field: keyof ManualConsultaForm) =>
+    (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+      setManualForm((prev) => ({ ...prev, [field]: event.target.value }));
+    };
+
+  const handleManualSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!pacienteId || manualSaving) return;
+    if (!hasManualClinicalContent(manualForm)) {
+      setError('Registra al menos un motivo, signo vital o campo SOAP para guardar el borrador.');
+      setManualVisible(true);
+      return;
+    }
+
+    setManualSaving(true);
+    setError(null);
+    try {
+      const id = await crearConsulta(pacienteId, citaId);
+      if (!id) throw new Error('No se pudo crear la consulta manual.');
+
+      const success = await actualizarConsulta(id, {
+        motivo: manualForm.motivo.trim(),
+        prioridad: 'rutina',
+        signosVitales: buildSignosVitales(manualForm),
+        soap: {
+          subjetivo: manualForm.subjetivo.trim(),
+          objetivo: manualForm.objetivo.trim(),
+          analisis: manualForm.analisis.trim(),
+          plan: manualForm.plan.trim(),
+          medicamentosSugeridos: [],
+          generadoPorIA: false,
+        },
+        diagnosticoEstructurado: [],
+        estado: 'borrador',
+      });
+      if (!success) throw new Error('No se pudo guardar el borrador manual.');
+
+      navigate(`/pacientes/${pacienteId}/consultas/${id}`);
+    } catch (err: unknown) {
+      console.error(err);
+      setError(getErrorMessage(err, 'Error al guardar la consulta manual.'));
+    } finally {
+      setManualSaving(false);
     }
   };
 
@@ -133,7 +249,132 @@ const NuevaConsulta: React.FC = () => {
               </div>
             </div>
           ) : (
-            <AudioRecorder onAudioRecorded={handleAudioRecorded} isProcessing={isProcessing} />
+            <AudioRecorder
+              onAudioRecorded={handleAudioRecorded}
+              isProcessing={isProcessing}
+              onManualFallback={() => setManualVisible(true)}
+            />
+          )}
+
+          {manualVisible && !isProcessing && (
+            <form
+              aria-label="Consulta manual"
+              onSubmit={handleManualSubmit}
+              className="mt-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm"
+            >
+              <div className="mb-4 flex items-center gap-2">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F6E56]/10 text-[#0F6E56]">
+                  <FileText className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-extrabold text-slate-800">Consulta manual</h2>
+                  <p className="text-xs text-slate-500">Borrador SOAP editable</p>
+                </div>
+              </div>
+
+              <div className="grid gap-3">
+                <label className="grid gap-1 text-xs font-bold text-slate-600">
+                  Motivo
+                  <input
+                    value={manualForm.motivo}
+                    onChange={setManualField('motivo')}
+                    className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal text-slate-800 outline-none transition focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
+                  />
+                </label>
+
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <label className="grid gap-1 text-xs font-bold text-slate-600">
+                    Peso kg
+                    <input
+                      inputMode="decimal"
+                      value={manualForm.peso}
+                      onChange={setManualField('peso')}
+                      className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal text-slate-800 outline-none transition focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-bold text-slate-600">
+                    Talla cm
+                    <input
+                      inputMode="decimal"
+                      value={manualForm.talla}
+                      onChange={setManualField('talla')}
+                      className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal text-slate-800 outline-none transition focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-bold text-slate-600">
+                    Temperatura
+                    <input
+                      inputMode="decimal"
+                      value={manualForm.temperatura}
+                      onChange={setManualField('temperatura')}
+                      className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal text-slate-800 outline-none transition focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-bold text-slate-600">
+                    Condicion corporal
+                    <select
+                      value={manualForm.condicionCorporal}
+                      onChange={setManualField('condicionCorporal')}
+                      className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal text-slate-800 outline-none transition focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
+                    >
+                      <option value="">Sin dato</option>
+                      <option value="1">1</option>
+                      <option value="2">2</option>
+                      <option value="3">3</option>
+                      <option value="4">4</option>
+                      <option value="5">5</option>
+                    </select>
+                  </label>
+                  <label className="grid gap-1 text-xs font-bold text-slate-600">
+                    Frecuencia cardiaca
+                    <input
+                      inputMode="numeric"
+                      value={manualForm.frecuenciaCardiaca}
+                      onChange={setManualField('frecuenciaCardiaca')}
+                      className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal text-slate-800 outline-none transition focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-bold text-slate-600">
+                    Frecuencia respiratoria
+                    <input
+                      inputMode="numeric"
+                      value={manualForm.frecuenciaRespiratoria}
+                      onChange={setManualField('frecuenciaRespiratoria')}
+                      className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal text-slate-800 outline-none transition focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
+                    />
+                  </label>
+                </div>
+
+                {(['subjetivo', 'objetivo', 'analisis', 'plan'] as const).map((field) => (
+                  <label key={field} className="grid gap-1 text-xs font-bold text-slate-600">
+                    {field === 'analisis' ? 'Analisis' : field.charAt(0).toUpperCase() + field.slice(1)}
+                    <textarea
+                      value={manualForm[field]}
+                      onChange={setManualField(field)}
+                      rows={3}
+                      className="resize-y rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal text-slate-800 outline-none transition focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
+                    />
+                  </label>
+                ))}
+              </div>
+
+              <div className="mt-4 flex flex-wrap justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setManualVisible(false)}
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 transition hover:border-slate-300"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={manualSaving}
+                  className="rounded-lg bg-[#0F6E56] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#0c5945] disabled:opacity-50"
+                >
+                  {manualSaving ? 'Guardando...' : 'Guardar borrador manual'}
+                </button>
+              </div>
+            </form>
           )}
         </div>
 

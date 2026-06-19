@@ -10,7 +10,7 @@ const {
   mockListarSolicitudesTecnicas,
   mockObtenerVeterinariaBackoffice,
   mockActualizarVeterinariaBackoffice,
-  mockListarMiembrosBackoffice,
+  mockListarVeterinariosBackoffice,
   mockListarConsumosBackoffice,
   mockSetBloqueoMiembroBackoffice,
 } = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ const {
   mockListarSolicitudesTecnicas: vi.fn(),
   mockObtenerVeterinariaBackoffice: vi.fn(),
   mockActualizarVeterinariaBackoffice: vi.fn(),
-  mockListarMiembrosBackoffice: vi.fn(),
+  mockListarVeterinariosBackoffice: vi.fn(),
   mockListarConsumosBackoffice: vi.fn(),
   mockSetBloqueoMiembroBackoffice: vi.fn(),
 }));
@@ -36,7 +36,7 @@ vi.mock('../features/tenant/api', () => ({
 vi.mock('../features/backoffice/api', () => ({
   obtenerVeterinariaBackoffice: mockObtenerVeterinariaBackoffice,
   actualizarVeterinariaBackoffice: mockActualizarVeterinariaBackoffice,
-  listarMiembrosBackoffice: mockListarMiembrosBackoffice,
+  listarVeterinariosBackoffice: mockListarVeterinariosBackoffice,
   listarConsumosBackoffice: mockListarConsumosBackoffice,
   setBloqueoMiembroBackoffice: mockSetBloqueoMiembroBackoffice,
 }));
@@ -84,6 +84,12 @@ describe('AdminVeterinaria', () => {
     mockObtenerVeterinariaBackoffice.mockResolvedValue({
       id: 'vetclin_1',
       nombre: 'Clinica Norte',
+      direccion: 'Calle 1 #2-3',
+      ciudad: 'Bogota',
+      pais: 'Colombia',
+      telefono: '+57 300 111 2233',
+      emailContacto: 'contacto@clinicanorte.com',
+      logoUrl: 'https://cdn.test/clinica-norte.png',
       estado: 'activa',
       planOwnerType: 'entidad',
       planOwnerId: 'ent_1',
@@ -91,7 +97,7 @@ describe('AdminVeterinaria', () => {
       accountId: 'vetclin_1',
     });
     mockActualizarVeterinariaBackoffice.mockResolvedValue({ id: 'vetclin_1', nombre: 'Clinica Norte' });
-    mockListarMiembrosBackoffice.mockResolvedValue([
+    mockListarVeterinariosBackoffice.mockResolvedValue([
       {
         id: 'm_vet1',
         uid: 'vet1',
@@ -99,6 +105,7 @@ describe('AdminVeterinaria', () => {
         rol: 'vet',
         role: 'veterinario',
         veterinariaId: 'vetclin_1',
+        estado: 'activo',
         bloqueado: false,
       },
     ]);
@@ -152,12 +159,70 @@ describe('AdminVeterinaria', () => {
     renderAdminVeterinaria();
 
     expect(await screen.findByDisplayValue('Clinica Norte')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Calle 1 #2-3')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Bogota')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Colombia')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('+57 300 111 2233')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('contacto@clinicanorte.com')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('https://cdn.test/clinica-norte.png')).toBeInTheDocument();
     expect(await screen.findByText(/vet1@clinica\.com/)).toBeInTheDocument();
+    expect(screen.getByText('Activo')).toBeInTheDocument();
+    expect(screen.getByText('Consolidado clinica')).toBeInTheDocument();
+    expect(screen.getAllByText('4/10').length).toBeGreaterThan(0);
     expect(await screen.findByText(/vet1 - 2026-06/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /desactivar/i }));
     await waitFor(() => {
       expect(mockSetBloqueoMiembroBackoffice).toHaveBeenCalledWith('m_vet1', true);
     });
+  });
+
+  it('guarda el perfil completo de la veterinaria', async () => {
+    renderAdminVeterinaria();
+
+    await screen.findByDisplayValue('Clinica Norte');
+    fireEvent.change(screen.getByLabelText('Nombre de la clinica'), {
+      target: { value: 'Clinica Norte 24h' },
+    });
+    fireEvent.change(screen.getByLabelText('Ciudad'), {
+      target: { value: 'Medellin' },
+    });
+    fireEvent.change(screen.getByLabelText('Logo (URL)'), {
+      target: { value: '' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /guardar/i }));
+
+    await waitFor(() => {
+      expect(mockActualizarVeterinariaBackoffice).toHaveBeenCalledWith('vetclin_1', {
+        nombre: 'Clinica Norte 24h',
+        direccion: 'Calle 1 #2-3',
+        ciudad: 'Medellin',
+        pais: 'Colombia',
+        telefono: '+57 300 111 2233',
+        emailContacto: 'contacto@clinicanorte.com',
+        logoUrl: null,
+      });
+    });
+  });
+
+  it('deshabilita bloqueo sobre el usuario actual', async () => {
+    mockListarVeterinariosBackoffice.mockResolvedValue([
+      {
+        id: 'm_admin_vet',
+        uid: 'adminVet',
+        email: 'admin.veterinaria@x.com',
+        rol: 'admin',
+        role: 'admin_veterinaria',
+        veterinariaId: 'vetclin_1',
+        bloqueado: false,
+      },
+    ]);
+
+    renderAdminVeterinaria();
+
+    const selfAction = await screen.findByRole('button', { name: /tu cuenta/i });
+    expect(selfAction).toBeDisabled();
+    fireEvent.click(selfAction);
+    expect(mockSetBloqueoMiembroBackoffice).not.toHaveBeenCalled();
   });
 });

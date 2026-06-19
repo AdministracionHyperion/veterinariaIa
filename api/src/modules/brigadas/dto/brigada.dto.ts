@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  MinLength,
   ValidateNested,
 } from 'class-validator';
 
@@ -18,6 +19,7 @@ class UbicacionDto {
 
 export class CrearBrigadaDto {
   @IsString() @MaxLength(200) nombre!: string;
+  @IsOptional() @IsString() @MaxLength(800) descripcion?: string;
   @IsString() @MaxLength(32) fecha!: string;
 
   @ValidateNested()
@@ -29,6 +31,8 @@ export class CrearBrigadaDto {
   @IsString({ each: true })
   veterinarioIds?: string[];
 
+  @IsOptional() @IsString() @MaxLength(120) veterinariaId?: string;
+
   @IsOptional()
   @IsIn(['planificada', 'en_curso', 'finalizada'])
   estado?: 'planificada' | 'en_curso' | 'finalizada';
@@ -36,6 +40,7 @@ export class CrearBrigadaDto {
 
 export class ActualizarBrigadaDto {
   @IsOptional() @IsString() @MaxLength(200) nombre?: string;
+  @IsOptional() @IsString() @MaxLength(800) descripcion?: string;
   @IsOptional() @IsString() @MaxLength(32) fecha?: string;
 
   @IsOptional()
@@ -48,9 +53,26 @@ export class ActualizarBrigadaDto {
   @IsString({ each: true })
   veterinarioIds?: string[];
 
+  @IsOptional() @IsString() @MaxLength(120) veterinariaId?: string;
+
   @IsOptional()
   @IsIn(['planificada', 'en_curso', 'finalizada'])
   estado?: 'planificada' | 'en_curso' | 'finalizada';
 
   @IsOptional() @IsNumber() totalConsultas?: number;
+}
+
+export class CrearAtencionBrigadaDto {
+  @IsOptional() @IsString() @MaxLength(128) pacienteId?: string;
+  @IsOptional() @IsString() @MaxLength(128) consultaId?: string;
+  @IsOptional() @IsString() @MaxLength(128) veterinarioId?: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(500)
+  motivo!: string;
+
+  @IsOptional() @IsString() @MaxLength(2000) notas?: string;
+  @IsOptional() @IsString() @MaxLength(80) especie?: string;
+  @IsOptional() @IsString() @MaxLength(64) fechaHora?: string;
 }

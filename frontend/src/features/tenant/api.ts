@@ -127,6 +127,55 @@ export const crearInvitacionVeterinaria = async (
   return res.data;
 };
 
+export interface CrearInvitacionEntidadSedeInput {
+  email: string;
+  veterinariaId: string;
+  orgId?: string | null;
+  entidadId: string;
+  planOwnerId?: string | null;
+}
+
+export const crearInvitacionEntidadSede = async (
+  input: CrearInvitacionEntidadSedeInput,
+): Promise<{ token: string; expiraEn: string }> => {
+  const res = await apiClient.post<{ token: string; expiraEn: string }>('/v1/invitaciones/v2', {
+    email: input.email,
+    role: 'veterinario',
+    accountType: 'veterinaria',
+    accountId: input.veterinariaId,
+    veterinariaId: input.veterinariaId,
+    orgId: input.orgId ?? undefined,
+    entidadId: input.entidadId,
+    planOwnerType: 'entidad',
+    planOwnerId: input.planOwnerId ?? input.entidadId,
+    vinculoTipo: 'staff',
+  });
+  return res.data;
+};
+
+export interface CrearInvitacionEntidadFreelanceInput {
+  email: string;
+  orgId?: string | null;
+  entidadId: string;
+}
+
+export const crearInvitacionEntidadFreelance = async (
+  input: CrearInvitacionEntidadFreelanceInput,
+): Promise<{ token: string; expiraEn: string }> => {
+  const res = await apiClient.post<{ token: string; expiraEn: string }>('/v1/invitaciones/v2', {
+    email: input.email,
+    role: 'veterinario',
+    accountType: 'entidad',
+    accountId: input.entidadId,
+    orgId: input.orgId ?? undefined,
+    entidadId: input.entidadId,
+    planOwnerType: 'entidad',
+    planOwnerId: input.entidadId,
+    vinculoTipo: 'freelance',
+  });
+  return res.data;
+};
+
 export const aceptarInvitacion = async (token: string): Promise<AceptarInvitacionResponse> => {
   const res = await apiClient.post<AceptarInvitacionResponse>('/v1/invitaciones/aceptar', {
     token,

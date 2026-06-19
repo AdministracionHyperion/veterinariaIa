@@ -98,21 +98,24 @@ describe('RoleRoute /entidad', () => {
   });
 
   it('separa acceso a veterinaria para admin_entidad/admin_veterinaria sin abrirlo a vet legacy', () => {
-    renderGuard({
+    const adminVeterinaria = renderGuard({
       rol: 'admin_veterinaria',
       path: '/veterinaria',
       min: 'admin_veterinaria',
       label: 'Panel Veterinaria',
     });
     expect(screen.getByText('Panel Veterinaria')).toBeInTheDocument();
+    adminVeterinaria.unmount();
 
-    renderGuard({
+    const adminEntidad = renderGuard({
       rol: 'admin_entidad',
       path: '/veterinaria',
       min: 'admin_veterinaria',
       label: 'Panel Veterinaria',
     });
-    expect(screen.getAllByText('Panel Veterinaria')).toHaveLength(2);
+    expect(screen.getByText('Inicio')).toBeInTheDocument();
+    expect(screen.queryByText('Panel Veterinaria')).not.toBeInTheDocument();
+    adminEntidad.unmount();
 
     renderGuard({
       rol: 'vet',

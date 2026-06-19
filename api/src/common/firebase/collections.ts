@@ -11,6 +11,7 @@ export const COLLECTIONS = {
   citas: 'citas',
   vacunas: 'vacunas',
   brigadas: 'brigadas',
+  brigadaAtenciones: 'brigadaAtenciones',
   planes: 'planes',
   suscripciones: 'suscripciones',
   consumos: 'consumos',

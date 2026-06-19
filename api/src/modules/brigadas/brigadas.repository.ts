@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
-import { BrigadaDoc, EstadoBrigada, UbicacionBrigada } from './brigada.types';
+import { BrigadaAtencionDoc, BrigadaDoc, EstadoBrigada, UbicacionBrigada } from './brigada.types';
 import { runtimeScopeFromRecord, type RuntimeTenantFilter } from '../../common/auth/runtime-v2';
 
 @Injectable()
@@ -11,6 +11,10 @@ export class BrigadasRepository {
 
   private get col(): admin.firestore.CollectionReference {
     return this.firebase.firestore.collection(COLLECTIONS.brigadas);
+  }
+
+  private get atencionesCol(): admin.firestore.CollectionReference {
+    return this.firebase.firestore.collection(COLLECTIONS.brigadaAtenciones);
   }
 
   ref(id: string): admin.firestore.DocumentReference {
@@ -26,7 +30,7 @@ export class BrigadasRepository {
   async crear(data: Omit<BrigadaDoc, 'id' | 'creadoEn' | 'actualizadoEn'>): Promise<BrigadaDoc> {
     const ref = this.col.doc();
     const payload = {
-      ...data,
+      ...cleanFirestoreData(data),
       creadoEn: admin.firestore.FieldValue.serverTimestamp(),
       actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
     };
@@ -38,7 +42,7 @@ export class BrigadasRepository {
   async mergeRaw(id: string, data: Record<string, unknown>): Promise<void> {
     await this.ref(id).set(
       {
-        ...data,
+        ...cleanFirestoreData(data),
         actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
       },
       { merge: true },
@@ -56,6 +60,26 @@ export class BrigadasRepository {
     const list = [...byId.values()];
     list.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
     return list;
+  }
+
+  async listarAtenciones(brigadaId: string): Promise<BrigadaAtencionDoc[]> {
+    const snap = await this.atencionesCol.where('brigadaId', '==', brigadaId).get();
+    const list = snap.docs.map((doc) => this.fromAtencionSnap(doc));
+    list.sort((a, b) => new Date(b.fechaHora).getTime() - new Date(a.fechaHora).getTime());
+    return list;
+  }
+
+  async crearAtencion(
+    data: Omit<BrigadaAtencionDoc, 'id' | 'creadoEn' | 'actualizadoEn'>,
+  ): Promise<BrigadaAtencionDoc> {
+    const ref = this.atencionesCol.doc();
+    await ref.set({
+      ...cleanFirestoreData(data),
+      creadoEn: admin.firestore.FieldValue.serverTimestamp(),
+      actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    const snap = await ref.get();
+    return this.fromAtencionSnap(snap);
   }
 
   private queriesTenant(tenant: RuntimeTenantFilter): admin.firestore.Query[] {
@@ -95,6 +119,7 @@ export class BrigadasRepository {
     return {
       id: snap.id,
       nombre: str(d.nombre) ?? '',
+      descripcion: str(d.descripcion),
       fecha: str(d.fecha) ?? '',
       ubicacion,
       veterinarioIds: vIds,
@@ -114,10 +139,65 @@ export class BrigadasRepository {
     };
   }
 
+  private fromAtencionSnap(
+    snap: admin.firestore.DocumentSnapshot | admin.firestore.QueryDocumentSnapshot,
+  ): BrigadaAtencionDoc {
+    const d = (snap.data() ?? {}) as Record<string, unknown>;
+    const scope = runtimeScopeFromRecord(d);
+    const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+    return {
+      id: snap.id,
+      brigadaId: str(d.brigadaId) ?? '',
+      pacienteId: str(d.pacienteId),
+      consultaId: str(d.consultaId),
+      veterinarioId: str(d.veterinarioId) ?? '',
+      motivo: str(d.motivo) ?? '',
+      notas: str(d.notas),
+      especie: str(d.especie),
+      fechaHora: str(d.fechaHora) ?? this.tsToIso(d.fechaHora) ?? '',
+      orgId: str(d.orgId),
+      accountType: scope.accountType,
+      accountId: scope.accountId,
+      entidadId: scope.entidadId,
+      veterinariaId: scope.veterinariaId,
+      planOwnerType: scope.planOwnerType,
+      planOwnerId: scope.planOwnerId,
+      membershipId: scope.membershipId,
+      legacyOrgId: scope.legacyOrgId,
+      createdBy: str(d.createdBy) ?? '',
+      creadoEn: this.tsToIso(d.creadoEn),
+      actualizadoEn: this.tsToIso(d.actualizadoEn),
+    };
+  }
+
   private tsToIso(v: unknown): string | undefined {
     if (v && typeof v === 'object' && 'toDate' in v && typeof v.toDate === 'function') {
       return (v as admin.firestore.Timestamp).toDate().toISOString();
     }
     return typeof v === 'string' ? v : undefined;
   }
+}
+
+function cleanFirestoreData<T extends Record<string, unknown>>(value: T): Partial<T> {
+  const entries = Object.entries(value)
+    .map(([key, raw]) => [key, cleanFirestoreValue(raw)] as const)
+    .filter(([, raw]) => raw !== undefined);
+  return Object.fromEntries(entries) as Partial<T>;
+}
+
+function cleanFirestoreValue(value: unknown): unknown {
+  if (value === undefined) return undefined;
+  if (Array.isArray(value)) {
+    return value.map(cleanFirestoreValue).filter((item) => item !== undefined);
+  }
+  if (isPlainObject(value)) {
+    return cleanFirestoreData(value as Record<string, unknown>);
+  }
+  return value;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object') return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }

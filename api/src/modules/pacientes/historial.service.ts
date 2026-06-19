@@ -5,6 +5,8 @@ import { COLLECTIONS } from '../../common/firebase/collections';
 import { PacientesService } from './pacientes.service';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import { PacienteDoc } from './paciente.types';
+import { assertAcceso } from '../../common/auth/access';
+import { filterClinicalSubrecordsForPatient } from '../../common/auth/clinical-history-scope';
 
 export interface HistorialClinico {
   paciente: PacienteDoc;
@@ -13,8 +15,8 @@ export interface HistorialClinico {
   citas: Record<string, unknown>[];
 }
 
-// Consolida el historial clinico de un paciente: sus consultas, vacunas y citas.
-// El acceso al paciente ya valida tenant; las sub-consultas se filtran por pacienteId.
+// Consolida el historial clinico de un paciente. pacienteId no basta como frontera de
+// seguridad: cada subdocumento tambien debe coincidir con el scope clinico del paciente.
 @Injectable()
 export class HistorialService {
   constructor(
@@ -29,7 +31,12 @@ export class HistorialService {
       this.porPaciente(COLLECTIONS.vacunas, pacienteId),
       this.porPaciente(COLLECTIONS.citas, pacienteId),
     ]);
-    return { paciente, consultas, vacunas, citas };
+    return {
+      paciente,
+      consultas: this.filtrarScopePaciente(consultas, paciente, pacienteId, user),
+      vacunas: this.filtrarScopePaciente(vacunas, paciente, pacienteId, user),
+      citas: this.filtrarScopePaciente(citas, paciente, pacienteId, user),
+    };
   }
 
   private async porPaciente(col: string, pacienteId: string): Promise<Record<string, unknown>[]> {
@@ -38,5 +45,22 @@ export class HistorialService {
       .where('pacienteId', '==', pacienteId)
       .get();
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }));
+  }
+
+  private filtrarScopePaciente(
+    items: Record<string, unknown>[],
+    paciente: PacienteDoc,
+    pacienteId: string,
+    user: AuthUser,
+  ): Record<string, unknown>[] {
+    return filterClinicalSubrecordsForPatient(items, paciente as unknown as Record<string, unknown>, pacienteId)
+      .filter((item) => {
+        try {
+          assertAcceso(user, item);
+          return true;
+        } catch {
+          return false;
+        }
+      });
   }
 }

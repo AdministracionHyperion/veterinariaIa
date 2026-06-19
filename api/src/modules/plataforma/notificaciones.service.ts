@@ -31,6 +31,8 @@ export type TipoNotificacion =
 export interface NotificacionInput {
   destinatarioUid: string;
   orgId?: string | null;
+  entidadId?: string | null;
+  veterinariaId?: string | null;
   destinatarioRol?: string | null;
   tipo: TipoNotificacion;
   titulo: string;
@@ -44,6 +46,8 @@ export interface NotificacionInput {
 }
 
 export interface NotificarAdminsOptions {
+  entidadId?: string | null;
+  veterinariaId?: string | null;
   dedupeKey?: string;
   resourceType?: string;
   resourceId?: string;
@@ -75,6 +79,8 @@ export class NotificacionesService {
     await ref.set({
       destinatarioUid: input.destinatarioUid,
       orgId: input.orgId ?? null,
+      entidadId: input.entidadId ?? null,
+      veterinariaId: input.veterinariaId ?? null,
       destinatarioRol: input.destinatarioRol ?? null,
       tipo: input.tipo,
       titulo: input.titulo,
@@ -100,8 +106,7 @@ export class NotificacionesService {
     return soloNoLeidas ? items.filter((n) => n.leida === false) : items;
   }
 
-  // Notifica a todos los admins de una entidad (best-effort): busca miembros admin del orgId
-  // y crea una notificacion para cada uno. Si no hay orgId, no hace nada.
+  // Notifica admins del scope V2 cuando existe. orgId queda solo como fallback legacy.
   async notificarAdminsEntidad(
     orgId: string | undefined | null,
     tipo: TipoNotificacion,
@@ -109,36 +114,65 @@ export class NotificacionesService {
     cuerpo: string,
     options: NotificarAdminsOptions = {},
   ): Promise<void> {
-    if (!orgId) return;
-    const legacy = await this.firebase.firestore
-      .collection(COLLECTIONS.miembros)
-      .where('orgId', '==', orgId)
-      .where('rol', '==', 'admin')
-      .get();
-    const v2Entidad = await this.firebase.firestore
-      .collection(COLLECTIONS.miembros)
-      .where('orgId', '==', orgId)
-      .where('role', '==', 'admin_entidad')
-      .get();
-    const v2Veterinaria = await this.firebase.firestore
-      .collection(COLLECTIONS.miembros)
-      .where('orgId', '==', orgId)
-      .where('role', '==', 'admin_veterinaria')
-      .get();
-    const admins = new Map<string, string | null>();
-    for (const snap of [legacy, v2Entidad, v2Veterinaria]) {
-      for (const d of snap.docs) {
-        const data = d.data() as Record<string, unknown>;
-        const rol = typeof data.role === 'string' ? data.role : typeof data.rol === 'string' ? data.rol : 'admin';
-        admins.set(d.id, rol);
+    const entidadId = texto(options.entidadId);
+    const veterinariaId = texto(options.veterinariaId);
+    if (!orgId && !entidadId && !veterinariaId) return;
+
+    const admins = new Map<string, { rol: string | null; orgId: string | null }>();
+    if (entidadId || veterinariaId) {
+      const snaps: Array<Awaited<ReturnType<admin.firestore.Query['get']>>> = [];
+      if (entidadId) {
+        snaps.push(
+          await this.firebase.firestore.collection(COLLECTIONS.miembros).where('entidadId', '==', entidadId).get(),
+        );
+      }
+      if (veterinariaId) {
+        snaps.push(
+          await this.firebase.firestore
+            .collection(COLLECTIONS.miembros)
+            .where('veterinariaId', '==', veterinariaId)
+            .get(),
+        );
+      }
+      for (const snap of snaps) {
+        for (const d of snap.docs) {
+          const data = d.data() as Record<string, unknown>;
+          if (!this.esAdminDelScope(data, entidadId, veterinariaId)) continue;
+          admins.set(d.id, { rol: rolMiembro(data), orgId: texto(data.orgId) ?? orgId ?? null });
+        }
+      }
+    } else if (orgId) {
+      const legacy = await this.firebase.firestore
+        .collection(COLLECTIONS.miembros)
+        .where('orgId', '==', orgId)
+        .where('rol', '==', 'admin')
+        .get();
+      const v2Entidad = await this.firebase.firestore
+        .collection(COLLECTIONS.miembros)
+        .where('orgId', '==', orgId)
+        .where('role', '==', 'admin_entidad')
+        .get();
+      const v2Veterinaria = await this.firebase.firestore
+        .collection(COLLECTIONS.miembros)
+        .where('orgId', '==', orgId)
+        .where('role', '==', 'admin_veterinaria')
+        .get();
+      for (const snap of [legacy, v2Entidad, v2Veterinaria]) {
+        for (const d of snap.docs) {
+          const data = d.data() as Record<string, unknown>;
+          admins.set(d.id, { rol: rolMiembro(data), orgId: texto(data.orgId) ?? orgId });
+        }
       }
     }
+
     await Promise.all(
-      [...admins.entries()].map(([uid, rol]) =>
+      [...admins.entries()].map(([uid, adminInfo]) =>
         this.crear({
           destinatarioUid: uid,
-          destinatarioRol: rol,
-          orgId,
+          destinatarioRol: adminInfo.rol,
+          orgId: adminInfo.orgId,
+          entidadId,
+          veterinariaId,
           tipo,
           titulo,
           cuerpo,
@@ -151,6 +185,24 @@ export class NotificacionesService {
         }),
       ),
     );
+  }
+
+  private esAdminDelScope(
+    data: Record<string, unknown>,
+    entidadId: string | null,
+    veterinariaId: string | null,
+  ): boolean {
+    const rol = rolMiembro(data);
+    const miembroEntidadId = texto(data.entidadId);
+    const miembroVeterinariaId = texto(data.veterinariaId);
+
+    if (entidadId && (rol === 'admin_entidad' || rol === 'admin') && miembroEntidadId === entidadId) {
+      return true;
+    }
+    if (veterinariaId && rol === 'admin_veterinaria' && miembroVeterinariaId === veterinariaId) {
+      return true;
+    }
+    return false;
   }
 
   async marcarLeida(id: string, user: AuthUser): Promise<{ ok: true }> {
@@ -177,4 +229,12 @@ export class NotificacionesService {
     );
     return { ok: true, actualizadas };
   }
+}
+
+function rolMiembro(data: Record<string, unknown>): string | null {
+  return texto(data.role) ?? texto(data.rol) ?? null;
+}
+
+function texto(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }

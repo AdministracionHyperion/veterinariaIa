@@ -5,6 +5,7 @@ import { BloqueoMiembroDto } from './dto/invitacion.dto';
 import {
   ActualizarEntidadBackofficeDto,
   ActualizarVeterinariaBackofficeDto,
+  CrearEntidadBackofficeDto,
   CrearVeterinariaBackofficeDto,
 } from './dto/backoffice.dto';
 import { BackofficeService } from './backoffice.service';
@@ -21,6 +22,20 @@ export class BackofficeController {
   @Get('entidades')
   listarEntidades(@CurrentUser() user: AuthUser) {
     return this.backoffice.listarEntidades(user);
+  }
+
+  @Post('entidades')
+  crearEntidad(@Body() dto: CrearEntidadBackofficeDto, @CurrentUser() user: AuthUser) {
+    return this.backoffice.crearEntidadGlobal(user, dto);
+  }
+
+  @Patch('entidades/:id')
+  actualizarEntidadGlobal(
+    @Param('id') id: string,
+    @Body() dto: ActualizarEntidadBackofficeDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.backoffice.actualizarEntidadGlobal(user, id, dto);
   }
 
   @Get('entidad')

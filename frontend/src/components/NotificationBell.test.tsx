@@ -56,6 +56,8 @@ describe('NotificationBell', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /notificaciones \(1 sin leer\)/i }));
     expect(screen.getByText('Vacuna vencida')).toBeInTheDocument();
+    expect(screen.getByText('Vacuna')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /ejecutar jobs/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /marcar todas/i }));
     expect(mockMarcarTodas.mutate).toHaveBeenCalled();

@@ -5,6 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import RoleRoute from './components/RoleRoute';
 import SubscriptionRoute from './components/SubscriptionRoute';
 import ClinicalRoute from './components/ClinicalRoute';
+import BrigadasRoute from './components/BrigadasRoute';
 import Layout from './components/Layout';
 
 // Cliente de TanStack Query: cache de estado-servidor para la app (reintentos suaves,
@@ -33,6 +34,7 @@ import SuperAdmin from './pages/SuperAdmin';
 import Suscripcion from './pages/Suscripcion';
 import AdminVeterinaria from './pages/AdminVeterinaria';
 import Notificaciones from './pages/Notificaciones';
+import { ModulePlaceholder, NotFound } from './pages/RouteFallback';
 
 function App() {
   return (
@@ -55,14 +57,27 @@ function App() {
                 <Route path="/pacientes/:pacienteId/consultas/:consultaId" element={<DetalleConsulta />} />
                 <Route path="/agenda" element={<Agenda />} />
                 <Route path="/vacunas" element={<Vacunas />} />
+              </Route>
+              <Route element={<BrigadasRoute />}>
                 <Route path="/brigadas" element={<Brigadas />} />
               </Route>
               <Route path="/perfil" element={<Perfil />} />
               <Route path="/notificaciones" element={<Notificaciones />} />
               <Route path="/como-funciona" element={<ComoFunciona />} />
               <Route path="/invitacion" element={<Invitacion />} />
+              <Route
+                path="/metricas"
+                element={
+                  <ModulePlaceholder
+                    title="Metricas"
+                    description="El resumen de metricas esta disponible en los dashboards por rol. Esta ruta queda reservada para el modulo dedicado."
+                  />
+                }
+              />
               <Route element={<SubscriptionRoute />}>
                 <Route path="/suscripcion" element={<Suscripcion />} />
+                <Route path="/mi-plan" element={<Suscripcion />} />
+                <Route path="/plan" element={<Suscripcion />} />
               </Route>
               {/* Dashboards por rol (guard jerarquico) */}
               <Route element={<RoleRoute min="admin_entidad" />}>
@@ -73,7 +88,52 @@ function App() {
               </Route>
               <Route element={<RoleRoute min="superadmin" />}>
                 <Route path="/admin" element={<SuperAdmin />} />
+                <Route
+                  path="/planes"
+                  element={
+                    <ModulePlaceholder
+                      title="Planes"
+                      description="La gestion operativa de planes se mantiene en Soporte plataforma. Esta ruta dedicada queda preparada sin ejecutar acciones incompletas."
+                      targetLabel="Ir a soporte plataforma"
+                      targetPath="/admin"
+                    />
+                  }
+                />
+                <Route
+                  path="/suscripciones"
+                  element={
+                    <ModulePlaceholder
+                      title="Suscripciones"
+                      description="El seguimiento global de suscripciones se controla desde Soporte plataforma. Esta ruta evita una pantalla vacia mientras se completa el modulo."
+                      targetLabel="Ir a soporte plataforma"
+                      targetPath="/admin"
+                    />
+                  }
+                />
+                <Route
+                  path="/auditoria"
+                  element={
+                    <ModulePlaceholder
+                      title="Auditoria"
+                      description="La auditoria dedicada aun no esta habilitada como pantalla independiente. Usa Soporte plataforma para la operacion disponible."
+                      targetLabel="Ir a soporte plataforma"
+                      targetPath="/admin"
+                    />
+                  }
+                />
+                <Route
+                  path="/configuracion"
+                  element={
+                    <ModulePlaceholder
+                      title="Configuracion"
+                      description="La configuracion global no tiene una pantalla completa publicada. Esta ruta queda controlada para evitar errores de navegacion."
+                      targetLabel="Ir a soporte plataforma"
+                      targetPath="/admin"
+                    />
+                  }
+                />
               </Route>
+              <Route path="*" element={<NotFound />} />
             </Route>
           </Route>
           </Routes>

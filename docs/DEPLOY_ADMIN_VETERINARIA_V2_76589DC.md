@@ -100,5 +100,5 @@ Ver decisión de scope: `docs/ADMIN_VETERINARIA_SCOPE_DECISION.md`.
 - `docs/ADMIN_VETERINARIA_SCOPE_DECISION.md`
 - `docs/RBAC_TENANT_MODEL_V2.md`
 - `docs/DATA-MODEL.md`
-- `docs/PROD_USER_RECONCILIATION_STATUS.md`
+- Registro privado de reconciliacion de usuarios productivos, no versionado en repo.
 - Deploy frontend previo RBAC linked vets: commit `c3b239f`

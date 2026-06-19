@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { useNotificaciones } from '../features/notificaciones/hooks';
-import { rutaNotificacion } from '../features/notificaciones/routing';
+import { etiquetaNotificacion, rutaNotificacion } from '../features/notificaciones/routing';
 import { Card } from './ui/Primitives';
 
 // Centro de notificaciones in-app: campana con contador de no leidas + panel.
@@ -79,6 +79,9 @@ const NotificationBell: React.FC = () => {
                       background: n.leida ? 'transparent' : 'var(--surface-2)',
                     }}
                   >
+                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>
+                      {etiquetaNotificacion(n.tipo, n.resourceType)}
+                    </div>
                     <div style={{ fontWeight: 600, fontSize: 13 }}>{n.titulo}</div>
                     <div style={{ fontSize: 12, color: 'var(--muted)' }}>{n.cuerpo}</div>
                     {!rutaNotificacion(n) && (

@@ -30,6 +30,7 @@ export type Modulo =
   | 'consultaIA'
   | 'pdf'
   | 'agenda'
+  | 'brigadas'
   | 'vacunas'
   | 'metricas'
   | 'notificaciones'
@@ -231,6 +232,12 @@ export const MATRIZ: Record<Modulo, Record<RolCanonico, Nivel>> = {
     admin_veterinaria: 'total',
     veterinario: 'total',
   },
+  brigadas: {
+    superadmin: 'restringido',
+    admin_entidad: 'total',
+    admin_veterinaria: 'total',
+    veterinario: 'parcial',
+  },
   vacunas: {
     superadmin: 'parcial',
     admin_entidad: 'parcial',
@@ -328,13 +335,23 @@ const ROLE_MODULES: RoleModule[] = [
     badge: 'Entidad',
   },
   {
+    id: 'sedes-entidad',
+    label: 'Sedes',
+    description: 'Veterinarias y equipos vinculados a la entidad.',
+    path: '/entidad',
+    modulo: 'veterinarias',
+    icon: 'entidad',
+    roles: ['admin_entidad'],
+    badge: 'Entidad',
+  },
+  {
     id: 'veterinarias',
     label: 'Veterinarias',
-    description: 'Sedes, hospitales y equipos vinculados a la cuenta.',
+    description: 'Equipo y operacion de la veterinaria activa.',
     path: '/veterinaria',
     modulo: 'veterinarias',
     icon: 'veterinaria',
-    roles: ['admin_entidad', 'admin_veterinaria'],
+    roles: ['admin_veterinaria'],
     badge: 'Gestion',
   },
   {
@@ -369,9 +386,9 @@ const ROLE_MODULES: RoleModule[] = [
     label: 'Brigadas',
     description: 'Jornadas clinicas y atenciones agrupadas.',
     path: '/brigadas',
-    modulo: 'agenda',
+    modulo: 'brigadas',
     icon: 'brigadas',
-    roles: ['admin_veterinaria', 'veterinario'],
+    roles: ['admin_entidad', 'admin_veterinaria', 'veterinario'],
   },
   {
     id: 'nueva-consulta',
@@ -417,6 +434,7 @@ const BASE_NAV_ITEM: RoleModule = {
 const NAV_VISIBLE_IDS = [
   'soporte',
   'entidad',
+  'sedes-entidad',
   'veterinarias',
   'pacientes',
   'agenda',

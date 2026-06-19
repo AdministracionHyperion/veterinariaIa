@@ -10,6 +10,20 @@ import { DEV_INVITE_SECRET } from '../../src/common/config/env.schema';
 import { fakeFirebase } from './saas.fakes';
 
 const admin: AuthUser = { uid: 'admin1', orgId: 'orgA', rol: 'admin', email: 'admin@x.com' };
+const adminEntidadV2: AuthUser = {
+  uid: 'adminEnt',
+  email: 'admin.entidad@x.com',
+  orgId: 'orgA',
+  rol: 'admin',
+  v: 2,
+  role: 'admin_entidad',
+  accountType: 'entidad',
+  accountId: 'ent_1',
+  entidadId: 'ent_1',
+  membershipId: 'm_adminEnt',
+  planOwnerType: 'entidad',
+  planOwnerId: 'ent_1',
+};
 const STRONG_INVITE_SECRET = 'invite-secret-produccion-valido-test-only-48-chars';
 
 function build(libres = 3) {
@@ -31,6 +45,35 @@ function build(libres = 3) {
     })),
     obtenerMiembro: jest.fn(async () => null),
     obtenerMembershipV2: jest.fn(async () => null),
+    obtenerVeterinaria: jest.fn(async (id: string) =>
+      id === 'vetclin_1'
+        ? {
+            id: 'vetclin_1',
+            nombre: 'Clinica Norte',
+            orgId: 'orgA',
+            legacyOrgId: 'orgA',
+            entidadId: 'ent_1',
+            planOwnerType: 'entidad',
+            planOwnerId: 'ent_1',
+            accountType: 'veterinaria',
+            accountId: 'vetclin_1',
+            estado: 'activa',
+          }
+        : id === 'vetclin_2'
+          ? {
+              id: 'vetclin_2',
+              nombre: 'Clinica Sur',
+              orgId: 'orgA',
+              legacyOrgId: 'orgA',
+              entidadId: 'ent_2',
+              planOwnerType: 'entidad',
+              planOwnerId: 'ent_2',
+              accountType: 'veterinaria',
+              accountId: 'vetclin_2',
+              estado: 'activa',
+            }
+          : null,
+    ),
   } as unknown as TenantService;
   const subs = {
     asientosDisponibles: jest.fn(async () => ({ usados: 1, max: 1 + libres, libres })),
@@ -386,6 +429,115 @@ describe('InvitacionesService', () => {
 
     await expect(
       svc.crearV2({ email: 'otra@x.com', role: 'admin_veterinaria' }, adminVet),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('admin_entidad puede invitar veterinario a una sede propia con scope normalizado', async () => {
+    const { svc, fs, subs } = build(2);
+
+    const { invitacionId } = await svc.crearV2(
+      {
+        email: 'nuevo.sede@x.com',
+        role: 'veterinario',
+        accountType: 'veterinaria',
+        accountId: 'vetclin_1',
+        veterinariaId: 'vetclin_1',
+        entidadId: 'ent_1',
+        planOwnerType: 'entidad',
+        planOwnerId: 'ent_1',
+        vinculoTipo: 'staff',
+      },
+      adminEntidadV2,
+    );
+
+    expect(fs.store.get(`invitaciones/${invitacionId}`)).toMatchObject({
+      orgId: 'orgA',
+      rol: 'vet',
+      role: 'veterinario',
+      accountType: 'veterinaria',
+      accountId: 'vetclin_1',
+      entidadId: 'ent_1',
+      veterinariaId: 'vetclin_1',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+      vinculoTipo: 'staff',
+    });
+    expect(subs.asientosDisponibles).toHaveBeenCalledWith(
+      expect.objectContaining({
+        planOwnerType: 'entidad',
+        planOwnerId: 'ent_1',
+        veterinariaId: 'vetclin_1',
+      }),
+    );
+  });
+
+  it('admin_entidad no puede invitar a una sede ajena aunque comparta orgId', async () => {
+    const { svc } = build(2);
+
+    await expect(
+      svc.crearV2(
+        {
+          email: 'nuevo.sede@x.com',
+          role: 'veterinario',
+          accountType: 'veterinaria',
+          accountId: 'vetclin_2',
+          veterinariaId: 'vetclin_2',
+          entidadId: 'ent_1',
+          planOwnerType: 'entidad',
+          planOwnerId: 'ent_1',
+        },
+        adminEntidadV2,
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('admin_entidad puede invitar freelance directo solo al plan owner de su entidad', async () => {
+    const { svc, fs } = build(2);
+
+    const { invitacionId } = await svc.crearV2(
+      {
+        email: 'freelance@x.com',
+        role: 'veterinario',
+        accountType: 'entidad',
+        accountId: 'ent_1',
+        entidadId: 'ent_1',
+        planOwnerType: 'entidad',
+        planOwnerId: 'ent_1',
+        vinculoTipo: 'freelance',
+      },
+      adminEntidadV2,
+    );
+
+    expect(fs.store.get(`invitaciones/${invitacionId}`)).toMatchObject({
+      orgId: 'orgA',
+      rol: 'vet',
+      role: 'veterinario',
+      accountType: 'entidad',
+      accountId: 'ent_1',
+      entidadId: 'ent_1',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+      vinculoTipo: 'freelance',
+    });
+  });
+
+  it('admin_entidad no puede invitar freelance directo a otra entidad', async () => {
+    const { svc } = build(2);
+
+    await expect(
+      svc.crearV2(
+        {
+          email: 'freelance@x.com',
+          role: 'veterinario',
+          accountType: 'entidad',
+          accountId: 'ent_2',
+          entidadId: 'ent_2',
+          planOwnerType: 'entidad',
+          planOwnerId: 'ent_2',
+          vinculoTipo: 'freelance',
+        },
+        adminEntidadV2,
+      ),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

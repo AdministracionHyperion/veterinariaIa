@@ -1,139 +1,151 @@
-# Final Release Readiness - Vethos AI
+# Final Release Readiness - P1.8 predeploy checkpoint
 
-Fecha: 2026-06-17  
-HEAD final de release desplegado: `c06d908818f31db8ad85e310ceab494a68a94484`  
-API produccion: Cloud Run `vetia-api-00026-yot` / codigo `c06d908` / URL `https://vetia-api-cwepwj6irq-uc.a.run.app`  
-Frontend produccion: Firebase Hosting desplegado y verificado contra esa API productiva.  
-Decision: **GO postdeploy**, con monitoreo P1 normal de operacion.
+Fecha local: 2026-06-19
 
-## Alcance Validado
+## Alcance
 
-Este gate cubre el estado posterior a:
+Checkpoint local predeploy para revision externa del estado P0-P1.8. No se ejecuto produccion, deploy, push, stage, migraciones, cambios de `.env`, cambios de secrets, cambios de credenciales, cambios de usuarios reales ni cambios de claims productivos.
 
-- RBAC V2, Runtime V2 y claims V2.
-- Indices Firestore V2.
-- Clinica F1: diagnostico estructurado, evolucion y vacunas.
-- Negocio F1: plan, consumo, suscripcion, cartera y recibos.
-- Cobros F1 con recibo idempotente.
-- Jobs internos idempotentes.
-- Auditoria ampliada.
-- E2E critico clinico y de roles.
-- Polish premium frontend.
+Este documento reemplaza la lectura de readiness anterior de despliegue historico. El estado actual es predeploy local: listo para preparar P1.9 deploy/smoke controlado, no desplegado en este paso.
 
-Postdeploy: se ejecuto solo deploy de Firebase Hosting para corregir el bundle frontend vivo hacia la API productiva `vetia-api-cwepwj6irq-uc.a.run.app`. No se ejecuto backend deploy, functions deploy, rules deploy, push ni migracion real.
+## Fases cerradas localmente
 
-## Estado Del Repo
+- P0 criticos: limites de consumo/metrica, rutas seguras, fallback consulta manual y self-disable protegidos.
+- P1.1 Admin Veterinaria: perfil, veterinarios, consumo, scope clinico y navegacion.
+- P1.2 Admin Entidad: perfil, sedes, veterinarios/freelance cuando aplica, invitaciones V2, consumo consolidado y RBAC.
+- P1.3 Super Admin + fix: gestion global de entidades y sedes con entidad destino explicita, sin crear usuarios/claims/suscripciones automaticas.
+- P1.4 Brigadas basicas/operativas: creacion/listado/asignacion/atenciones/consolidado basico con aislamiento tenant.
+- P1.5 Sistema/jobs/notificaciones: jobs mock/local, notificaciones internas, auditoria, idempotencia y WorkerGuard.
+- P1.6 Clinico final: agenda, vacunas, pacientes, consultas, SOAP audio/manual, aprobacion, historia clinica, PDF, email mock y WhatsApp link/mock.
+- P1.7 QA final/regresion: matriz por rol/modulo/tenant documentada en `docs/qa/P1_7_FINAL_REGRESSION.md`.
+- P1.7-HARNESS/P1.7-FIX: rules/integration reejecutados con emuladores; fix minimo de serializacion de Brigadas documentado en `docs/qa/P1_7_HARNESS_RESULT.md`.
+- P1.8: documentacion final, validacion local completa y ZIP limpio predeploy.
 
-- `git status --short`: limpio antes del cierre postdeploy; despues solo cambian estos documentos.
-- HEAD final de release desplegado: `c06d908818f31db8ad85e310ceab494a68a94484`.
-- API productiva confirmada: revision Cloud Run `vetia-api-00026-yot`, codigo `c06d908`.
-- Frontend productivo confirmado: Firebase Hosting sirve bundle con `https://vetia-api-cwepwj6irq-uc.a.run.app`; no contiene `https://vetia-api-306398232425.us-central1.run.app` ni `api.vethosia.com`.
-- Stash ops confirmado intacto durante la auditoria: `stash@{0}: On local/vetia-stabilization: wip ops scripts not part of delivery`.
-- El arbol versionado no incluye basura de entrega detectada: `.env`, `node_modules/`, `dist/`, `build/`, `api-boot.log`, `api-run.log` ni `api/scripts/ops/`.
+## Validacion local final P1.8
 
-## Roles Canonicos Postdeploy
+Variables de emulador usadas para backend rules/integration:
 
-Roles humanos canonicos V2 alineados con el PDF funcional:
+```text
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+FIREBASE_STORAGE_EMULATOR_HOST=127.0.0.1:9199
+GCLOUD_PROJECT=vethosia-production
+FIREBASE_PROJECT_ID=vethosia-production
+```
 
-- `superadmin`
-- `admin_entidad`
-- `admin_veterinaria`
-- `veterinario`
+Resultados:
 
-`asistente` queda solo como `rol` legacy/deprecated: no es rol canonico V2, no debe poder invitarse/crearse en flujos nuevos y no recibe permisos V2 nuevos. `sistema` queda solo como actor interno server-side para jobs, auditoria y procesos automaticos; no es usuario Auth ni rol asignable.
+| Comando | Resultado |
+|---|---|
+| `Push-Location api; npm run build` | OK. `tsc -p tsconfig.build.json`. |
+| `Push-Location api; npm run test:unit -- --runInBand` | OK. `Test Suites: 42 passed, 42 total`; `Tests: 449 passed, 449 total`; `Snapshots: 0 total`; `Time: 8.845 s`. |
+| `Push-Location api; npm run test:rules` | OK. `Test Suites: 2 passed, 2 total`; `Tests: 38 passed, 38 total`; `Snapshots: 0 total`; `Time: 4.076 s`. |
+| `Push-Location api; npm run test:integration` | OK. `Test Suites: 1 skipped, 4 passed, 4 of 5 total`; `Tests: 1 skipped, 27 passed, 28 total`; `Snapshots: 0 total`; `Time: 10.79 s`. |
+| `Push-Location frontend; npm run typecheck` | OK. `tsc -b`. |
+| `Push-Location frontend; npm run build` | OK. `verify-prod-build OK`; Firebase project `vethosia-production`; API `https://vetia-api-cwepwj6irq-uc.a.run.app`. Warning no bloqueante: chunk mayor a 500 kB. |
+| `Push-Location frontend; npm run test:run` | OK. `Test Files 68 passed (68)`; `Tests 310 passed (310)`; `Duration 15.92s`. |
+| `Push-Location frontend; npm run e2e -- --workers=1` | OK. `1 skipped`; `9 passed (17.5s)`. |
 
-## Evidencia Local Ejecutada
+Skipped esperados:
 
-API:
+- `api/test/integration/ia.live.spec.ts`: suite live protegida, no debe ejecutarse en P1.8 local sin tokens reales ni produccion.
+- `frontend/e2e/flujo-principal.spec.ts`: `test.fixme` legacy; flujo clinico critico cubierto por `ia-mock-local.spec.ts`.
 
-- `cd api; npm run build`: OK.
-- `cd api; npm run test:unit -- access --runInBand`: OK, 37 suites / 295 tests.
-- `cd api; npm run test:unit -- tenant --runInBand`: OK, 37 suites / 295 tests.
-- `cd api; npm run test:unit -- consultas --runInBand`: OK, 37 suites / 295 tests.
-- `cd api; npm run test:unit -- pacientes --runInBand`: OK, 37 suites / 295 tests.
+Ruido esperado:
 
-Nota: por la configuracion actual de Jest, estos patrones ejecutan el proyecto unitario completo.
+- Warnings `PERMISSION_DENIED` en rules: forman parte de asserts negativos.
+- Warning frontend de chunk mayor a 500 kB: P2.
+- Warnings `NO_COLOR`/`FORCE_COLOR` en Playwright: entorno/harness.
+
+## Documentacion QA
+
+- `docs/qa/P1_7_FINAL_REGRESSION.md`: matriz final por rol, modulo y aislamiento tenant. Incluye referencia al resultado harness/fix final.
+- `docs/qa/P1_7_HARNESS_RESULT.md`: evidencia de reejecucion rules/integration con emuladores y fix minimo de Brigadas.
+- `docs/qa/matriz.md`: matriz QA base del repo.
+
+## Estado funcional por rol
+
+- `veterinario`: puede operar pacientes, consultas audio/manual, SOAP, aprobacion, historia clinica, PDF, email mock, WhatsApp link/mock, agenda, vacunas y brigadas dentro de scope.
+- `admin_veterinaria`: puede gestionar su veterinaria/sede, veterinarios, invitaciones, consumo, pacientes/historias de su sede y brigadas de su scope.
+- `admin_entidad`: puede gestionar entidad, sedes, veterinarios por sede, freelancers cuando el modelo lo soporta, invitaciones V2 seguras, consumo consolidado y brigadas de entidad.
+- `superadmin`: puede gestionar entidades/sedes/usuarios/planes/pagos/auditoria globales, sin operar como tenant clinico.
+- `sistema`: actor interno server-side para jobs/notificaciones/auditoria; no es rol humano asignable.
+
+## No habilitado en P1.8
+
+- Email real.
+- WhatsApp API real.
+- Scheduler productivo.
+- Jobs contra datos reales.
+- Deploy.
+- Migraciones reales.
+- Cambios de secrets, credenciales, usuarios reales o claims productivos.
+- Upload binario completo de logos si no existe soporte seguro.
+- Produccion o smoke con usuarios reales.
+
+## Pendientes P2 separados
+
+- Mapas/cobertura territorial avanzada.
+- Analitica avanzada.
+- Email real con proveedor productivo y monitoreo.
+- WhatsApp API real con proveedor productivo y opt-in.
+- Scheduler productivo con monitoreo/alertas.
+- Code splitting para reducir warning de chunk grande.
+- Uploads binarios de logo si sigue pendiente.
+- Dunning/DIAN/otros procesos no core.
+- E2E profundos adicionales para flujos administrativos completos y agenda manual extendida.
+
+Estos puntos no se clasifican como bloqueantes P1 para el checkpoint local.
+
+## Riesgos restantes antes de P1.9
+
+- Ejecutar P1.9 solo con preview/revision controlada y smoke, no directo a usuarios reales.
+- Confirmar variables reales de deploy sin escribir `.env` reales ni imprimir secretos.
+- Configurar variables publicas `VITE_*` desde CI, Hosting o la shell de build aprobada; el build local conserva solo un fallback publico de API permitido y no versiona archivos `.env.*` con valores reales ni ejemplos productivos.
+- Validar que el bundle frontend apunta a la API prevista antes de publicar Hosting.
+- Mantener email/WhatsApp reales deshabilitados hasta configuracion explicita.
+- No ejecutar scheduler productivo ni jobs sobre datos reales sin plan operativo.
+- Revisar que los usuarios de smoke tengan claims/scope V2 correctos antes de probar, sin mutarlos salvo aprobacion explicita.
+- Mantener `tmp/`, `AUDITORIA_LOCAL/`, `rc-patches-*`, zips antiguos, logs y caches fuera de commits y ZIPs.
+- El arbol de trabajo sigue sucio con cambios acumulados P0-P1.8; antes de release formal se debe revisar diff y decidir staging archivo por archivo. No usar `git add .`.
+
+## Instrucciones locales de test
+
+Backend:
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"
+$env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"
+$env:FIREBASE_STORAGE_EMULATOR_HOST="127.0.0.1:9199"
+$env:GCLOUD_PROJECT="vethosia-production"
+$env:FIREBASE_PROJECT_ID="vethosia-production"
+
+Push-Location api
+npm run build
+npm run test:unit -- --runInBand
+npm run test:rules
+npm run test:integration
+Pop-Location
+```
 
 Frontend:
 
-- `cd frontend; npm run typecheck`: OK.
-- `cd frontend; npm run build`: OK. Warning no bloqueante: chunk principal mayor a 500 kB.
-- `cd frontend; npm run test:run -- rbac Navbar RoleRoute Dashboard`: OK, 4 suites / 35 tests.
-- `cd frontend; npm run test:run -- consultas pacientes vacunas DetallePaciente DetalleConsulta`: OK, 16 suites / 67 tests.
-- `cd frontend; npm run test:run -- saas Dashboard Suscripcion metricas notificaciones rbac`: OK, 9 suites / 38 tests.
-- `cd frontend; npm run test:run -- tenant`: OK, 2 suites / 4 tests.
-- `cd frontend; npm run e2e -- smoke.spec.ts ia-mock-local.spec.ts roles-principales.spec.ts --workers=1`: OK, 9 tests.
+```powershell
+Push-Location frontend
+npm run typecheck
+npm run build
+npm run test:run
+npm run e2e -- --workers=1
+Pop-Location
+```
 
-Nota E2E: el webserver emitio logs de `FirebaseError: auth/network-request-failed` al intentar cargar `/v1/me`, pero las specs pasaron. Mantenerlo como ruido a observar en consola; no bloquea este gate.
+## P1.9 recomendado
 
-## Matriz QA
+P1.9 debe ser deploy/smoke final controlado:
 
-Reglas criticas recientes:
-
-- R86-R95: SaaS/RBAC/claims/invitaciones/rollback V2 cubiertos por unit tests.
-- R100-R105: Clinica F1 y negocio F1 cubiertos por unit/frontend tests.
-- R106-R111: Runtime V2 e indices Firestore cubiertos por unit tests.
-- R112-R116: Cobros, cartera, jobs y auditoria cubiertos por unit tests.
-- R117-R118: Flujos E2E clinico y roles principales cubiertos por Playwright.
-- R119-R120: Wompi por planOwner con secretos persistentes en GCP Secret Manager; Firestore solo guarda nombres de recurso; boot sin Wompi global.
-
-Parciales historicos no bloqueantes para deploy controlado:
-
-- R2 `OK (parcial)`: login/whitelist tiene cobertura parcial. Mitigar con smoke manual de login y `/v1/me` en prod antes de promover trafico.
-- R30 `OK (parcial)`: PWA/offline shell/background sync parcial. No bloquea SaaS clinico si no se anuncia offline completo.
-- Checklist clinico historico indica flujo local parcial con IA mock; R117 ya cubre el flujo E2E critico con mock local.
-
-## Decision Go / No-Go
-
-**GO controlado** si se cumplen estas condiciones operativas antes de trafico:
-
-1. Desplegar indices Firestore antes de activar la nueva revision API.
-2. Validar que todos los secrets prod existen y corresponden al modo real: IA, worker y email. Wompi global ya no es prerequisito de deploy; cada cuenta configura su proveedor desde la app.
-3. Desplegar API en Cloud Run con `--no-traffic`, smoke contra URL de revision y solo despues promover.
-4. Desplegar frontend apuntando a la API validada.
-5. Ejecutar smoke post-deploy con usuarios de prueba por rol antes de abrir a usuarios reales.
-
-No hay P0 detectado en esta auditoria.
-
-## Riesgos
-
-### P0
-
-Ninguno detectado.
-
-### P1
-
-- **Orden de indices**: las queries Runtime V2 por `accountId`, `entidadId`, `veterinariaId`, `pacienteId` y `fechaHora` deben tener indices creados antes de trafico. Mitigacion: desplegar `firestore:indexes` primero y esperar estado `READY`.
-- **Secrets y modo prod**: `NODE_ENV=production` bloquea mocks y exige `IA_WORKER_SECRET` de minimo 32 chars. Wompi global ya no es prerequisito, pero la service account de Cloud Run debe poder crear secretos, agregar versiones y leer versiones latest en Secret Manager. Mitigacion: validar IAM antes de trafico y hacer transaccion Wompi sandbox/controlada por cuenta antes de usuarios reales.
-- **CORS y comando gcloud**: `CORS_ORIGIN` contiene coma. Usar delimitador alterno en `--set-env-vars`; no copiar comandos antiguos con coma plana.
-- **Reglas Firebase direct-client**: la API es la fuente de autorizacion porque usa Admin SDK y `/v1`; no habilitar acceso cliente directo a Firestore/Storage para modelos V2 fuera de lo ya cubierto. Mantener reglas legacy compatibles y smoke de Storage/historiales.
-- **Claims V2 en usuarios reales**: si un usuario no refresca token tras cambio de membresia, puede ver claims antiguos hasta refresh. Mitigacion: forzar refresh/logout/login en smoke de roles y comunicarlo en rollout.
-
-### P2
-
-- Chunk frontend mayor a 500 kB. No bloquea deploy; optimizar code splitting despues.
-- Logs E2E de `auth/network-request-failed` en entorno local. No bloquea, pero observar Sentry/console prod.
-- Functions legacy siguen presentes. No retirarlas ni redesplegarlas salvo necesidad puntual.
-- DIAN y dunning automatico no estan en alcance F1. No prometerlos en release.
-
-## Que No Debe Desplegarse Todavia
-
-- Migraciones reales o backfill real de datos.
-- Eliminacion de legacy `orgId`/`rol`.
-- Retiro de `functions/` legacy.
-- Cambios en `api/scripts/ops/`.
-- Jobs cron productivos nuevos si no estan calendarizados y monitoreados.
-- DIAN, dunning automatico o cobros adicionales fuera de Wompi F1.
-
-## Criterio De Exito
-
-El deploy controlado se considera exitoso si:
-
-- Cloud Run nueva revision responde `GET /v1/health`.
-- `/v1/me` retorna rol/scope esperado para usuarios de prueba legacy y V2.
-- Listado/creacion de paciente y consulta no cruza tenant.
-- SOAP se puede generar con provider configurado o fallback esperado.
-- Aprobacion de consulta genera HC/PDF.
-- Suscripcion, checkout y `/v1/pagos/me` responden sin datos falsos.
-- Roles canonicos `veterinario`, `admin_entidad`, `admin_veterinaria` y `superadmin` muestran modulos correctos.
-- Usuarios legacy `asistente` quedan limitados y sin acciones criticas ni permisos V2 nuevos.
+- No cambiar funcionalidad.
+- Crear revision/preview primero.
+- Verificar build frontend contra API esperada.
+- Smoke por roles canonicos.
+- Confirmar `/v1/health`, `/v1/me`, rutas principales, PDF, email mock y WhatsApp link/mock.
+- No activar email real, WhatsApp real, scheduler productivo ni jobs reales sin aprobacion separada.

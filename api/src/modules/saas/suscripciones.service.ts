@@ -8,6 +8,10 @@ import { EstadoSuscripcion, puedeTransicionarSuscripcion } from './suscripcion.s
 import { AuditoriaService } from '../plataforma/auditoria.service';
 import { esSuperadmin } from '../../common/auth/access';
 import { canOperatePlanV2, isAuthUserV2 } from '../../common/auth/access-v2';
+import {
+  obtenerSuscripcionDeUsuario,
+  resolverLimiteHistoriasMes,
+} from './plan-limits';
 
 @Injectable()
 export class SuscripcionesService {
@@ -18,16 +22,6 @@ export class SuscripcionesService {
 
   private get col(): admin.firestore.CollectionReference {
     return this.firebase.firestore.collection(COLLECTIONS.suscripciones);
-  }
-
-  // Scope de la suscripcion: planOwner V2 si existe; si no, entidad (orgId) o vet independiente.
-  private scopeQuery(user: AuthUser): admin.firestore.Query {
-    if (user.planOwnerId && user.planOwnerType) {
-      return this.col.where('planOwnerId', '==', user.planOwnerId);
-    }
-    return user.orgId
-      ? this.col.where('orgId', '==', user.orgId)
-      : this.col.where('veterinarioId', '==', user.uid);
   }
 
   /** Valida que el actor pueda operar sobre la suscripcion (servicio, no solo controller). */
@@ -69,17 +63,13 @@ export class SuscripcionesService {
   }
 
   async obtenerDeUsuario(user: AuthUser): Promise<SuscripcionDoc | null> {
-    const snap = await this.scopeQuery(user).limit(1).get();
-    if (snap.empty) return null;
-    const d = snap.docs[0];
-    return { id: d.id, ...(d.data() as Omit<SuscripcionDoc, 'id'>) };
+    return obtenerSuscripcionDeUsuario(this.firebase, user);
   }
 
   // Limite de historias IA/mes del usuario. Entidad y vet independiente resuelven igual:
   // su suscripcion -> limiteHistoriasMes. Sin suscripcion -> limite de trial por defecto.
   async limiteHistoriasMes(user: AuthUser): Promise<number> {
-    const sub = await this.obtenerDeUsuario(user);
-    return sub?.limiteHistoriasMes ?? LIMITE_TRIAL_DEFECTO;
+    return resolverLimiteHistoriasMes(this.firebase, user);
   }
 
   async cambiarEstado(id: string, nuevo: EstadoSuscripcion, actor?: AuthUser): Promise<SuscripcionDoc> {

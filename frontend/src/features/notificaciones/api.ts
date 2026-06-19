@@ -7,6 +7,8 @@ export interface Notificacion {
   cuerpo: string;
   leida: boolean;
   orgId?: string | null;
+  entidadId?: string | null;
+  veterinariaId?: string | null;
   resourceType?: string | null;
   resourceId?: string | null;
   resourcePath?: string | null;

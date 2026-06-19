@@ -13,13 +13,16 @@ import {
 import { db } from '../../lib/firebase';
 import { toDate } from '../../lib/mappers';
 import { AppError } from '../../lib/errors';
-import type { Brigada } from '../../types';
+import type { Brigada, BrigadaAtencion, BrigadaConsolidado } from '../../types';
 
 const mapBrigada = (id: string, data: Record<string, unknown>): Brigada =>
   ({ id, ...data, creadoEn: toDate(data.creadoEn) }) as Brigada;
 
 const mapBrigadaApi = (data: Brigada): Brigada =>
   ({ ...data, creadoEn: data.creadoEn ? toDate(data.creadoEn) : new Date() }) as Brigada;
+
+const mapAtencionApi = (data: BrigadaAtencion): BrigadaAtencion =>
+  ({ ...data, creadoEn: data.creadoEn ? toDate(data.creadoEn) : undefined }) as BrigadaAtencion;
 
 export const listarBrigadas = async (uid: string): Promise<Brigada[]> => {
   if (getFeatureFlags().useApiCRUD) {
@@ -59,15 +62,13 @@ export const crearBrigada = async (
   nuevaBrigada: Omit<Brigada, 'creadoEn'>,
 ): Promise<Brigada> => {
   if (getFeatureFlags().useApiCRUD) {
-    const vIds = nuevaBrigada.veterinarioIds || [];
-    if (!vIds.includes(uid)) vIds.push(uid);
     const res = await apiClient.post<Brigada>('/v1/brigadas', {
       ...nuevaBrigada,
-      veterinarioIds: vIds,
+      veterinarioIds: nuevaBrigada.veterinarioIds ?? [],
     });
     return mapBrigadaApi(res.data);
   }
-  const vIds = nuevaBrigada.veterinarioIds || [];
+  const vIds = [...(nuevaBrigada.veterinarioIds || [])];
   if (!vIds.includes(uid)) vIds.push(uid);
   const brigadaDoc: Omit<Brigada, 'id'> = {
     ...nuevaBrigada,
@@ -88,4 +89,32 @@ export const actualizarBrigadaDoc = async (
     return;
   }
   await updateDoc(doc(db, 'brigadas', id), campos);
+};
+
+export interface RegistrarAtencionBrigadaInput {
+  pacienteId?: string;
+  consultaId?: string;
+  veterinarioId?: string;
+  motivo: string;
+  notas?: string;
+  especie?: string;
+  fechaHora?: string;
+}
+
+export const listarAtencionesBrigada = async (brigadaId: string): Promise<BrigadaAtencion[]> => {
+  const res = await apiClient.get<BrigadaAtencion[]>(`/v1/brigadas/${brigadaId}/atenciones`);
+  return (res.data ?? []).map((a) => mapAtencionApi(a));
+};
+
+export const registrarAtencionBrigada = async (
+  brigadaId: string,
+  input: RegistrarAtencionBrigadaInput,
+): Promise<BrigadaAtencion> => {
+  const res = await apiClient.post<BrigadaAtencion>(`/v1/brigadas/${brigadaId}/atenciones`, input);
+  return mapAtencionApi(res.data);
+};
+
+export const obtenerConsolidadoBrigada = async (brigadaId: string): Promise<BrigadaConsolidado> => {
+  const res = await apiClient.get<BrigadaConsolidado>(`/v1/brigadas/${brigadaId}/consolidado`);
+  return res.data;
 };

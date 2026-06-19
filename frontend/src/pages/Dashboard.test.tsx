@@ -164,7 +164,7 @@ describe('Dashboard Pacientes Recientes', () => {
     expect(screen.getByText(/Gestiona veterinarias, equipo, consumo/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /ir al panel de la entidad/i })).toBeInTheDocument();
     expect(screen.getByText(/^Vista entidad$/i)).toBeInTheDocument();
-    expect(screen.getByText(/^Veterinarias$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Sedes$/i)).toBeInTheDocument();
     expect(screen.getByText(/^Suscripcion$/i)).toBeInTheDocument();
     expect(screen.queryByText(/^Crear consulta desde paciente$/i)).not.toBeInTheDocument();
     expect(screen.queryByTitle(/crear consulta desde paciente/i)).not.toBeInTheDocument();

@@ -4,6 +4,7 @@ import { NotificacionesService } from '../../src/modules/plataforma/notificacion
 import { MetricasService } from '../../src/modules/plataforma/metricas.service';
 import {
   SystemJobsService,
+  SystemJobEvent,
   jobEventKey,
   planificarCitaJobs,
   planificarConsumoJobs,
@@ -177,6 +178,53 @@ describe('NotificacionesService', () => {
         expect.objectContaining({ destinatarioUid: 'admin-v2', resourcePath: 'consumos/orgA_2026-06' }),
       ]),
     );
+  });
+
+  it('notifica admins por scope V2 sin mezclar entidades que comparten orgId', async () => {
+    const { fb, fs } = fakeFirebase();
+    fs.store.set('miembros/admin-ent-a', { orgId: 'orgA', role: 'admin_entidad', entidadId: 'entA' });
+    fs.store.set('miembros/admin-ent-b', { orgId: 'orgA', role: 'admin_entidad', entidadId: 'entB' });
+    fs.store.set('miembros/admin-vet-a', {
+      orgId: 'orgA',
+      role: 'admin_veterinaria',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+    });
+    fs.store.set('miembros/admin-vet-b', {
+      orgId: 'orgA',
+      role: 'admin_veterinaria',
+      entidadId: 'entA',
+      veterinariaId: 'vetB',
+    });
+    fs.store.set('miembros/admin-legacy-org', { orgId: 'orgA', rol: 'admin' });
+    const svc = new NotificacionesService(fb);
+
+    await svc.notificarAdminsEntidad('orgA', 'consumo_100', '100%', 'limite', {
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      dedupeKey: 'consumo_100:entA:2026-06',
+      resourceType: 'consumo',
+      resourceId: 'entA_2026-06',
+    });
+    await svc.notificarAdminsEntidad('orgA', 'consumo_100', '100%', 'limite', {
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      dedupeKey: 'consumo_100:entA:2026-06',
+      resourceType: 'consumo',
+      resourceId: 'entA_2026-06',
+    });
+
+    const notificaciones = [...fs.store.values()].filter((v) => v.tipo === 'consumo_100');
+    expect(notificaciones).toHaveLength(2);
+    expect(notificaciones).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ destinatarioUid: 'admin-ent-a', entidadId: 'entA', veterinariaId: 'vetA' }),
+        expect.objectContaining({ destinatarioUid: 'admin-vet-a', entidadId: 'entA', veterinariaId: 'vetA' }),
+      ]),
+    );
+    expect(notificaciones.some((n) => n.destinatarioUid === 'admin-ent-b')).toBe(false);
+    expect(notificaciones.some((n) => n.destinatarioUid === 'admin-vet-b')).toBe(false);
+    expect(notificaciones.some((n) => n.destinatarioUid === 'admin-legacy-org')).toBe(false);
   });
 });
 
@@ -446,6 +494,97 @@ describe('MetricasService', () => {
       soapUsados: 17,
     });
   });
+
+  it('admin entidad usa entidadId antes que orgId y evita doble conteo de consumo maestro', async () => {
+    const { fb, fs } = fakeFirebase();
+    const adminEnt: AuthUser = {
+      uid: 'adminEnt',
+      orgId: 'orgA',
+      rol: 'admin',
+      role: 'admin_entidad',
+      accountType: 'entidad',
+      accountId: 'ent_1',
+      entidadId: 'ent_1',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+    };
+
+    fs.store.set('pacientes/p1', { orgId: 'orgA', entidadId: 'ent_1', veterinariaId: 'vetclin_1' });
+    fs.store.set('pacientes/p2', { orgId: 'orgA', entidadId: 'ent_2', veterinariaId: 'vetclin_2' });
+    fs.store.set('consumos/ent_1_2026-06', {
+      scopeId: 'ent_1',
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+      periodo: '2026-06',
+      usados: 12,
+      limite: 30,
+    });
+    fs.store.set('consumos/vet1_2026-06', {
+      scopeId: 'vet1',
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+      veterinariaId: 'vetclin_1',
+      veterinarioId: 'vet1',
+      periodo: '2026-06',
+      usados: 8,
+      limite: 10,
+    });
+    fs.store.set('consumos/ent_2_2026-06', {
+      scopeId: 'ent_2',
+      orgId: 'orgA',
+      entidadId: 'ent_2',
+      periodo: '2026-06',
+      usados: 99,
+      limite: 100,
+    });
+
+    const svc = new MetricasService(fb);
+
+    await expect(svc.resumen(adminEnt, { hoy: new Date('2026-06-18T00:00:00Z') })).resolves.toMatchObject({
+      alcance: 'entidad',
+      pacientes: 1,
+      soapUsados: 12,
+      soapLimite: 30,
+      soapRestante: 18,
+    });
+  });
+
+  it('resuelve el limite de SOAP desde suscripcion cuando consumo legacy no tiene limite', async () => {
+    const { fb, fs } = fakeFirebase();
+    fs.store.set('consultas/c1', {
+      estado: 'aprobada',
+      orgId: 'orgA',
+      veterinarioId: 'v1',
+      soap: { subjetivo: 's', objetivo: 'o', analisis: 'a', plan: 'p' },
+    });
+    fs.store.set('consultas/c2', {
+      estado: 'aprobada',
+      orgId: 'orgA',
+      veterinarioId: 'v1',
+      soap: { subjetivo: 's', objetivo: 'o', analisis: 'a', plan: 'p' },
+    });
+    fs.store.set('consumos/orgA_2026-06', {
+      scopeId: 'orgA',
+      orgId: 'orgA',
+      periodo: '2026-06',
+      usados: 2,
+    });
+    fs.store.set('suscripciones/sub-orgA', {
+      orgId: 'orgA',
+      planId: 'trial',
+      estado: 'trial_activa',
+      limiteHistoriasMes: 30,
+    });
+
+    const svc = new MetricasService(fb);
+
+    await expect(svc.resumen(admin, { hoy: new Date('2026-06-18T00:00:00Z') })).resolves.toMatchObject({
+      soapUsados: 2,
+      soapLimite: 30,
+      soapRestante: 28,
+      soapPorcentaje: 7,
+    });
+  });
 });
 
 describe('SystemJobsController security', () => {
@@ -461,6 +600,20 @@ describe('SystemJobsController security', () => {
 
     expect(() => guard.canActivate(ctx({}))).toThrow(UnauthorizedException);
     expect(guard.canActivate(ctx({ 'x-worker-secret': 'secret-worker-system-jobs-min-32-chars' }))).toBe(true);
+  });
+
+  it('falla cerrado en produccion sin secreto seguro', () => {
+    process.env = { ...OLD, NODE_ENV: 'production', FIRESTORE_EMULATOR_HOST: '', IA_WORKER_SECRET: '' };
+    const guard = new WorkerGuard();
+
+    expect(() => guard.canActivate(ctx({ authorization: 'Bearer token' }))).toThrow(UnauthorizedException);
+  });
+
+  it('rechaza secreto corto en produccion', () => {
+    process.env = { ...OLD, NODE_ENV: 'production', FIRESTORE_EMULATOR_HOST: '', IA_WORKER_SECRET: 'corto' };
+    const guard = new WorkerGuard();
+
+    expect(() => guard.canActivate(ctx({ 'x-worker-secret': 'corto' }))).toThrow(UnauthorizedException);
   });
 });
 
@@ -530,6 +683,61 @@ describe('SystemJobsService', () => {
     ).toBe('invitacion_expirada');
   });
 
+  it('planifica suscripciones con gracia logica sin estado nuevo', () => {
+    const eventos = planificarSuscripcionJobs(
+      [
+        { id: 'por-vencer', estado: 'activa', vigenteHasta: '2026-06-20T00:00:00Z', orgId: 'orgA' },
+        { id: 'vencida', estado: 'activa', vigenteHasta: '2026-06-16T00:00:00Z', orgId: 'orgA' },
+        { id: 'en-gracia', estado: 'vencida', vigenteHasta: '2026-06-15T00:00:00Z', orgId: 'orgA' },
+        { id: 'bloquear', estado: 'vencida', vigenteHasta: '2026-06-01T00:00:00Z', orgId: 'orgA' },
+        { id: 'trial', estado: 'trial_activa', trialHasta: '2026-06-01T00:00:00Z', orgId: 'orgA' },
+      ],
+      hoy,
+    );
+
+    expect(eventos.map((e) => [e.resourceId, e.kind, e.targetEstado])).toEqual([
+      ['por-vencer', 'suscripcion_por_vencer', 'por_vencer'],
+      ['vencida', 'suscripcion_vencida', 'vencida'],
+      ['bloquear', 'suscripcion_bloqueada_mora', 'bloqueada_mora'],
+      ['trial', 'trial_finalizado', 'bloqueado_fin_trial'],
+    ]);
+    expect(eventos.some((e) => e.resourceId === 'en-gracia')).toBe(false);
+  });
+
+  it('planifica citas solo si estan programadas', () => {
+    const eventos = planificarCitaJobs(
+      [
+        { id: 'manana', estado: 'programada', fecha: '2026-06-18T15:00:00Z', veterinarioId: 'vet1' },
+        { id: 'dos-horas', estado: 'programada', fecha: '2026-06-17T13:00:00Z', veterinarioId: 'vet1' },
+        { id: 'no-asistio', estado: 'programada', fecha: '2026-06-15T11:00:00Z', veterinarioId: 'vet1' },
+        { id: 'realizada', estado: 'realizada', fecha: '2026-06-15T11:00:00Z', veterinarioId: 'vet1' },
+        { id: 'sin-estado', fecha: '2026-06-15T11:00:00Z', veterinarioId: 'vet1' },
+      ],
+      hoy,
+    );
+
+    expect(eventos.map((e) => [e.resourceId, e.kind, e.targetEstado])).toEqual([
+      ['manana', 'cita_dia_anterior', undefined],
+      ['dos-horas', 'cita_proximas_2h', undefined],
+      ['no-asistio', 'cita_no_asistio', 'no_asistio'],
+    ]);
+  });
+
+  it('planifica invitaciones expiradas solo si siguen pendientes', () => {
+    const eventos = planificarInvitacionJobs(
+      [
+        { id: 'pendiente', estado: 'pendiente', orgId: 'orgA', exp: Date.parse('2026-06-15T00:00:00Z') },
+        { id: 'legacy', orgId: 'orgA', exp: Date.parse('2026-06-15T00:00:00Z') },
+        { id: 'aceptada', estado: 'aceptada', orgId: 'orgA', exp: Date.parse('2026-06-15T00:00:00Z') },
+        { id: 'revision', estado: 'revision_tecnica', orgId: 'orgA', exp: Date.parse('2026-06-15T00:00:00Z') },
+        { id: 'revocada', estado: 'pendiente', orgId: 'orgA', revocadaEn: {}, exp: Date.parse('2026-06-15T00:00:00Z') },
+      ],
+      hoy,
+    );
+
+    expect(eventos.map((e) => e.resourceId)).toEqual(['pendiente', 'legacy']);
+  });
+
   it('ejecuta jobs de sistema de forma idempotente', async () => {
     const { fb, fs } = fakeFirebase();
     const notificaciones = new NotificacionesService(fb);
@@ -538,6 +746,7 @@ describe('SystemJobsService', () => {
 
     fs.store.set('miembros/admin-orgA', { orgId: 'orgA', rol: 'admin' });
     fs.store.set('miembros/admin-orgB', { orgId: 'orgB', rol: 'admin' });
+    fs.store.set('miembros/vet1', { orgId: 'orgA', rol: 'vet', uid: 'vet1' });
     fs.store.set('suscripciones/sub-vencida', {
       estado: 'vencida',
       vigenteHasta: '2026-06-01T00:00:00Z',
@@ -600,6 +809,7 @@ describe('SystemJobsService', () => {
     expect(fs.store.get('suscripciones/sub-trial')).toMatchObject({ estado: 'bloqueado_fin_trial' });
     expect(fs.store.get('vacunas/vacuna1')).toMatchObject({ estado: 'vencida' });
     expect(fs.store.get('consumos/vet_vet1_2026-06')).toMatchObject({ bloqueado: true });
+    expect(fs.store.get('miembros/vet1')).not.toHaveProperty('bloqueado');
     expect(fs.store.get('invitaciones/inv1')).toMatchObject({ expiradaEn: expect.anything() });
     expect([...fs.store.keys()].filter((k) => k.startsWith('jobEventos/'))).toHaveLength(first.events.length);
     const notis = [...fs.store.values()].filter((v) => v.leida === false);
@@ -622,6 +832,118 @@ describe('SystemJobsService', () => {
     expect(auditorias.length).toBeGreaterThanOrEqual(first.events.length);
     expect([...fs.store.values()].some((v) => v.accion === 'cuenta.bloquear')).toBe(true);
     expect([...fs.store.values()].some((v) => v.accion === 'invitacion.expirada')).toBe(true);
+    expect([...fs.store.values()].filter((v) => v.accion === 'cuenta.bloquear')).toHaveLength(2);
+  });
+
+  it('notifica consumo por scope V2 sin mezclar entidades que comparten orgId', async () => {
+    const { fb, fs } = fakeFirebase();
+    const jobs = new SystemJobsService(fb, new NotificacionesService(fb), new AuditoriaService(fb));
+    fs.store.set('miembros/admin-ent-a', { orgId: 'orgA', role: 'admin_entidad', entidadId: 'entA' });
+    fs.store.set('miembros/admin-ent-b', { orgId: 'orgA', role: 'admin_entidad', entidadId: 'entB' });
+    fs.store.set('miembros/admin-vet-a', {
+      orgId: 'orgA',
+      role: 'admin_veterinaria',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+    });
+    fs.store.set('miembros/admin-legacy', { orgId: 'orgA', rol: 'admin' });
+    fs.store.set('consumos/entA_2026-06', {
+      scopeId: 'entA',
+      periodo: '2026-06',
+      usados: 8,
+      limite: 10,
+      orgId: 'orgA',
+      entidadId: 'entA',
+      veterinariaId: 'vetA',
+      veterinarioId: 'vet1',
+    });
+
+    const first = await jobs.ejecutar(new Date('2026-06-17T12:00:00Z'));
+    const second = await jobs.ejecutar(new Date('2026-06-17T12:00:00Z'));
+
+    expect(first.errors).toBe(0);
+    expect(second.created).toBe(0);
+    const notis = [...fs.store.values()].filter((v) => v.tipo === 'consumo_80');
+    expect(notis).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ destinatarioUid: 'vet1', entidadId: 'entA', veterinariaId: 'vetA' }),
+        expect.objectContaining({ destinatarioUid: 'admin-ent-a', entidadId: 'entA', veterinariaId: 'vetA' }),
+        expect.objectContaining({ destinatarioUid: 'admin-vet-a', entidadId: 'entA', veterinariaId: 'vetA' }),
+      ]),
+    );
+    expect(notis.some((n) => n.destinatarioUid === 'admin-ent-b')).toBe(false);
+    expect(notis.some((n) => n.destinatarioUid === 'admin-legacy')).toBe(false);
+    expect(notis).toHaveLength(3);
+  });
+
+  it('aplicarEvento notifica admins por entidadId aunque orgId sea null', async () => {
+    const { fb, fs } = fakeFirebase();
+    const jobs = new SystemJobsService(fb, new NotificacionesService(fb), new AuditoriaService(fb));
+    fs.store.set('miembros/admin-ent-a', { role: 'admin_entidad', entidadId: 'entA' });
+    fs.store.set('miembros/admin-ent-b', { role: 'admin_entidad', entidadId: 'entB' });
+    const aplicarEvento = (jobs as unknown as { aplicarEvento(event: SystemJobEvent): Promise<void> }).aplicarEvento;
+
+    await aplicarEvento.call(jobs, {
+      id: 'consumo_100_entA_2026-06',
+      kind: 'consumo_100',
+      resourceId: 'entA_2026-06',
+      period: '2026-06',
+      orgId: null,
+      entidadId: 'entA',
+      veterinariaId: null,
+    });
+
+    const notis = [...fs.store.values()].filter((v) => v.tipo === 'consumo_100');
+    expect(notis).toEqual([
+      expect.objectContaining({ destinatarioUid: 'admin-ent-a', orgId: null, entidadId: 'entA' }),
+    ]);
+    expect(notis.some((n) => n.destinatarioUid === 'admin-ent-b')).toBe(false);
+  });
+
+  it('aplicarEvento notifica admins por veterinariaId aunque orgId sea null', async () => {
+    const { fb, fs } = fakeFirebase();
+    const jobs = new SystemJobsService(fb, new NotificacionesService(fb), new AuditoriaService(fb));
+    fs.store.set('miembros/admin-vet-a', { role: 'admin_veterinaria', veterinariaId: 'vetA' });
+    fs.store.set('miembros/admin-vet-b', { role: 'admin_veterinaria', veterinariaId: 'vetB' });
+    const aplicarEvento = (jobs as unknown as { aplicarEvento(event: SystemJobEvent): Promise<void> }).aplicarEvento;
+
+    await aplicarEvento.call(jobs, {
+      id: 'consumo_100_vetA_2026-06',
+      kind: 'consumo_100',
+      resourceId: 'vetA_2026-06',
+      period: '2026-06',
+      orgId: null,
+      entidadId: null,
+      veterinariaId: 'vetA',
+    });
+
+    const notis = [...fs.store.values()].filter((v) => v.tipo === 'consumo_100');
+    expect(notis).toEqual([
+      expect.objectContaining({ destinatarioUid: 'admin-vet-a', orgId: null, veterinariaId: 'vetA' }),
+    ]);
+    expect(notis.some((n) => n.destinatarioUid === 'admin-vet-b')).toBe(false);
+  });
+
+  it('no muta suscripcion cuando la transicion es invalida', async () => {
+    const { fb, fs } = fakeFirebase();
+    const jobs = new SystemJobsService(fb, new NotificacionesService(fb), new AuditoriaService(fb));
+    fs.store.set('suscripciones/sub-cancelada', {
+      estado: 'cancelada',
+      orgId: 'orgA',
+    });
+    const aplicarEvento = (jobs as unknown as { aplicarEvento(event: SystemJobEvent): Promise<void> }).aplicarEvento;
+
+    await expect(
+      aplicarEvento.call(jobs, {
+        id: 'suscripcion_vencida_sub-cancelada_2026-06-17',
+        kind: 'suscripcion_vencida',
+        resourceId: 'sub-cancelada',
+        period: '2026-06-17',
+        orgId: 'orgA',
+        targetEstado: 'vencida',
+      }),
+    ).rejects.toThrow(/transicion/i);
+    expect(fs.store.get('suscripciones/sub-cancelada')).toMatchObject({ estado: 'cancelada' });
   });
 
   it('guarda evento vacuna proxima sin campos undefined y deduplica al reintentar', async () => {
@@ -695,5 +1017,35 @@ describe('SystemJobsService', () => {
       bloqueado: false,
     });
     expect([...fs.store.keys()].filter((k) => k.startsWith('jobEventos/consumo_reinicio_mensual'))).toHaveLength(1);
+  });
+
+  it('no sobrescribe consumo existente del nuevo periodo al reiniciar contador', async () => {
+    const { fb, fs } = fakeFirebase();
+    const jobs = new SystemJobsService(fb, new NotificacionesService(fb), new AuditoriaService(fb));
+    fs.store.set('consumos/vet_vet1_2026-05', {
+      scopeId: 'vet_vet1',
+      periodo: '2026-05',
+      usados: 9,
+      limite: 10,
+      orgId: 'orgA',
+      veterinarioId: 'vet1',
+    });
+    fs.store.set('consumos/vet_vet1_2026-06', {
+      scopeId: 'vet_vet1',
+      periodo: '2026-06',
+      usados: 2,
+      limite: 10,
+      bloqueado: false,
+      orgId: 'orgA',
+      veterinarioId: 'vet1',
+    });
+
+    await jobs.ejecutar(new Date('2026-06-01T08:00:00Z'));
+
+    expect(fs.store.get('consumos/vet_vet1_2026-06')).toMatchObject({
+      usados: 2,
+      limite: 10,
+      bloqueado: false,
+    });
   });
 });

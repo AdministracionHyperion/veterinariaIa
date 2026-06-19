@@ -65,16 +65,31 @@ import { StorageService } from '../../src/modules/storage/storage.service';
 import { AuditoriaService } from '../../src/modules/plataforma/auditoria.service';
 import { FirebaseService } from '../../src/common/firebase/firebase.service';
 import { ConsultaDoc } from '../../src/modules/consultas/consulta.types';
-import { AuthUser } from '../../src/common/auth/auth-user.interface';
+import { AuthUser, AuthUserV2 } from '../../src/common/auth/auth-user.interface';
 
 const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
 const otro: AuthUser = { uid: 'u2', orgId: 'orgB', rol: 'vet' };
+const adminVeterinariaV2: AuthUserV2 = {
+  uid: 'admin-vet-a',
+  orgId: 'orgA',
+  rol: 'admin',
+  v: 2,
+  role: 'admin_veterinaria',
+  accountType: 'veterinaria',
+  accountId: 'vetA',
+  entidadId: 'entA',
+  veterinariaId: 'vetA',
+  membershipId: 'm-vet-a',
+  planOwnerType: 'entidad',
+  planOwnerId: 'entA',
+};
 
 const envSnapshot = { ...process.env };
 
-function build(consulta: ConsultaDoc) {
+function build(consulta: ConsultaDoc, extraDocs: Record<string, Record<string, unknown>> = {}) {
   const fbDocs: Record<string, Record<string, unknown>> = {
     [`consultas/${consulta.id}`]: {
+      ...consulta,
       numeroHC: 'HC000010',
       motivo: 'tos',
       prioridad: 'urgente',
@@ -117,6 +132,14 @@ function build(consulta: ConsultaDoc) {
       fechaNacimiento: '2020-03-15',
       propietario: { nombre: 'Ana', telefono: '300', email: 'ana@test.com' },
     },
+    'veterinarios/admin-vet-a': {
+      nombre: 'Admin Vet',
+      veterinaria: 'VetSol',
+      sede: 'Principal',
+      ciudad: 'Bogota',
+      telefono: '6011234567',
+      matriculaProfesional: 'MVZ-ADMIN',
+    },
     'veterinarios/u1': {
       nombre: 'Dra. Sol',
       veterinaria: 'VetSol',
@@ -126,12 +149,25 @@ function build(consulta: ConsultaDoc) {
       matriculaProfesional: 'MVZ-12345',
     },
     'organizaciones/orgA': { nombre: 'Clínica VetSol', ciudad: 'Bogotá' },
+    ...extraDocs,
   };
+  const query = (col: string, filtros: Array<[string, unknown]> = []) => ({
+    where: (campo: string, _op: string, val: unknown) => query(col, [...filtros, [campo, val]]),
+    get: async () => {
+      const prefix = `${col}/`;
+      const docs = Object.entries(fbDocs)
+        .filter(([path]) => path.startsWith(prefix))
+        .map(([path, data]) => ({ id: path.slice(prefix.length), data: () => data }))
+        .filter((doc) => filtros.every(([campo, val]) => doc.data()[campo] === val));
+      return { docs };
+    },
+  });
   const firestore = {
     collection: (col: string) => ({
       doc: (id: string) => ({
         get: async () => ({ data: () => fbDocs[`${col}/${id}`] }),
       }),
+      where: (campo: string, op: string, val: unknown) => query(col).where(campo, op, val),
     }),
   };
   const fb = { firestore } as unknown as FirebaseService;
@@ -295,6 +331,87 @@ describe('PdfService', () => {
     expect(storage.signedUrl).toHaveBeenCalledWith('historiales/orgA/c1.pdf');
     expect(auditoria.registrar).toHaveBeenCalledWith(
       expect.objectContaining({ accion: 'pdf.exportar', recurso: 'c1' }),
+    );
+  });
+
+  it('historial completo solo incluye consultas aprobadas del scope clinico del paciente', async () => {
+    delete process.env.FIRESTORE_EMULATOR_HOST;
+    const { svc, storage, auditoria } = build(
+      {
+        id: 'c-own',
+        estado: 'aprobada',
+        pacienteId: 'p1',
+        orgId: 'orgA',
+        veterinarioId: 'vet1',
+        accountType: 'veterinaria',
+        accountId: 'vetA',
+        entidadId: 'entA',
+        veterinariaId: 'vetA',
+        planOwnerType: 'entidad',
+        planOwnerId: 'entA',
+      },
+      {
+        'pacientes/p1': {
+          codigo: 'PAC-000001',
+          nombre: 'Rex',
+          orgId: 'orgA',
+          veterinarioId: 'vet1',
+          accountType: 'veterinaria',
+          accountId: 'vetA',
+          entidadId: 'entA',
+          veterinariaId: 'vetA',
+          planOwnerType: 'entidad',
+          planOwnerId: 'entA',
+          propietario: { nombre: 'Ana', telefono: '300', email: 'ana@test.com' },
+        },
+        'consultas/c-other-vet': {
+          id: 'c-other-vet',
+          estado: 'aprobada',
+          pacienteId: 'p1',
+          orgId: 'orgA',
+          veterinarioId: 'vet2',
+          accountType: 'veterinaria',
+          accountId: 'vetB',
+          entidadId: 'entA',
+          veterinariaId: 'vetB',
+          planOwnerType: 'entidad',
+          planOwnerId: 'entA',
+        },
+        'consultas/c-draft': {
+          id: 'c-draft',
+          estado: 'borrador',
+          pacienteId: 'p1',
+          orgId: 'orgA',
+          veterinarioId: 'vet1',
+          accountType: 'veterinaria',
+          accountId: 'vetA',
+          entidadId: 'entA',
+          veterinariaId: 'vetA',
+        },
+        'consultas/c-legacy-org-only': {
+          id: 'c-legacy-org-only',
+          estado: 'aprobada',
+          pacienteId: 'p1',
+          orgId: 'orgA',
+          veterinarioId: 'vet1',
+        },
+      },
+    );
+
+    const res = await svc.generarHistorialCompleto('p1', adminVeterinariaV2);
+
+    expect(res.url).toContain('historiales/orgA/paciente-p1.pdf');
+    expect(storage.subirBuffer).toHaveBeenCalledWith(
+      'historiales/orgA/paciente-p1.pdf',
+      expect.any(Buffer),
+      'application/pdf',
+    );
+    expect(auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accion: 'pdf.exportar',
+        recurso: 'paciente:p1',
+        meta: { historialCompleto: true, consultas: 1 },
+      }),
     );
   });
 

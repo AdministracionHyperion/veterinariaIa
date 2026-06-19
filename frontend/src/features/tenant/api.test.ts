@@ -13,6 +13,8 @@ import {
   aceptarInvitacion,
   actualizarMe,
   aprobarSolicitudTecnica,
+  crearInvitacionEntidadFreelance,
+  crearInvitacionEntidadSede,
   listarSolicitudesTecnicas,
   obtenerMe,
   rechazarSolicitudTecnica,
@@ -67,6 +69,47 @@ describe('tenant/api me', () => {
     const res = await aceptarInvitacion('tok');
     expect(apiClient.post).toHaveBeenCalledWith('/v1/invitaciones/aceptar', { token: 'tok' });
     expect('estado' in res ? res.estado : null).toBe('pendiente_revision_tecnica');
+  });
+
+  it('crea invitaciones V2 de Admin Entidad para sede y freelance', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { token: 'tok', expiraEn: '2026-06-19T00:00:00.000Z' } });
+
+    await crearInvitacionEntidadSede({
+      email: 'vet@sede.test',
+      veterinariaId: 'vetclin_1',
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+      planOwnerId: 'ent_1',
+    });
+    expect(apiClient.post).toHaveBeenCalledWith('/v1/invitaciones/v2', {
+      email: 'vet@sede.test',
+      role: 'veterinario',
+      accountType: 'veterinaria',
+      accountId: 'vetclin_1',
+      veterinariaId: 'vetclin_1',
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+      vinculoTipo: 'staff',
+    });
+
+    await crearInvitacionEntidadFreelance({
+      email: 'free@entidad.test',
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+    });
+    expect(apiClient.post).toHaveBeenCalledWith('/v1/invitaciones/v2', {
+      email: 'free@entidad.test',
+      role: 'veterinario',
+      accountType: 'entidad',
+      accountId: 'ent_1',
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+      vinculoTipo: 'freelance',
+    });
   });
 
   it('solicitudes tecnicas lista y resuelve por /v1', async () => {

@@ -172,6 +172,7 @@ export interface Cita {
 export interface Brigada {
   id?: string;
   nombre: string;
+  descripcion?: string;
   fecha: string;
   ubicacion: {
     direccion: string;
@@ -180,11 +181,44 @@ export interface Brigada {
     lng?: number;
   };
   veterinarioIds: string[];
+  accountType?: 'vet_individual' | 'veterinaria' | 'entidad';
+  accountId?: string;
   entidadId?: string;
+  veterinariaId?: string;
   orgId?: string;
   estado: 'planificada' | 'en_curso' | 'finalizada';
   totalConsultas?: number;
   creadoEn: Date;
+}
+
+export interface BrigadaAtencion {
+  id: string;
+  brigadaId: string;
+  pacienteId?: string;
+  consultaId?: string;
+  veterinarioId: string;
+  motivo: string;
+  notas?: string;
+  especie?: string;
+  fechaHora: string;
+  entidadId?: string;
+  veterinariaId?: string;
+  orgId?: string;
+  createdBy: string;
+  creadoEn?: Date;
+}
+
+export interface BrigadaConsolidado {
+  brigadaId: string;
+  nombre: string;
+  estado: Brigada['estado'];
+  fecha: string;
+  entidadId?: string;
+  veterinariaId?: string;
+  totalAtenciones: number;
+  pacientesUnicos: number;
+  veterinariosParticipantes: number;
+  veterinariosConAtencion: number;
 }
 
 // ─── CONTADOR HC ───────────────────────────────────────────

@@ -7,7 +7,7 @@ import { crearInvitacionVeterinaria, listarSolicitudesTecnicas } from '../featur
 import {
   actualizarVeterinariaBackoffice,
   listarConsumosBackoffice,
-  listarMiembrosBackoffice,
+  listarVeterinariosBackoffice,
   obtenerVeterinariaBackoffice,
   setBloqueoMiembroBackoffice,
 } from '../features/backoffice/api';
@@ -44,6 +44,16 @@ const acciones = [
   },
 ];
 
+const veterinariaFormInicial = {
+  nombre: '',
+  direccion: '',
+  ciudad: '',
+  pais: '',
+  telefono: '',
+  emailContacto: '',
+  logoUrl: '',
+};
+
 const AdminVeterinaria: React.FC = () => {
   const { data: me } = useMe();
   const qc = useQueryClient();
@@ -52,22 +62,23 @@ const AdminVeterinaria: React.FC = () => {
   const [email, setEmail] = useState('');
   const [enlace, setEnlace] = useState('');
   const [error, setError] = useState('');
-  const [nombreVeterinaria, setNombreVeterinaria] = useState('');
+  const [formVeterinaria, setFormVeterinaria] = useState(veterinariaFormInicial);
+  const scopeListo = Boolean(me?.orgId || me?.veterinariaId || me?.accountId);
 
   const veterinaria = useQuery({
     queryKey: ['backoffice-veterinaria', me?.veterinariaId ?? me?.accountId],
     queryFn: obtenerVeterinariaBackoffice,
-    enabled: !!me?.orgId,
+    enabled: scopeListo,
   });
-  const miembros = useQuery({
-    queryKey: ['backoffice-miembros', me?.veterinariaId ?? me?.accountId],
-    queryFn: listarMiembrosBackoffice,
-    enabled: !!me?.orgId,
+  const veterinarios = useQuery({
+    queryKey: ['backoffice-veterinarios', me?.veterinariaId ?? me?.accountId],
+    queryFn: listarVeterinariosBackoffice,
+    enabled: scopeListo,
   });
   const consumos = useQuery({
     queryKey: ['backoffice-consumos', me?.veterinariaId ?? me?.accountId],
     queryFn: listarConsumosBackoffice,
-    enabled: !!me?.orgId,
+    enabled: scopeListo,
   });
   const solicitudes = useQuery({
     queryKey: ['solicitudes-tecnicas', me?.orgId, me?.veterinariaId],
@@ -76,23 +87,60 @@ const AdminVeterinaria: React.FC = () => {
   });
 
   React.useEffect(() => {
-    if (veterinaria.data?.nombre) setNombreVeterinaria(veterinaria.data.nombre);
-  }, [veterinaria.data?.nombre]);
+    const data = veterinaria.data;
+    if (!data) return;
+    setFormVeterinaria({
+      nombre: data.nombre ?? '',
+      direccion: data.direccion ?? '',
+      ciudad: data.ciudad ?? '',
+      pais: data.pais ?? '',
+      telefono: data.telefono ?? '',
+      emailContacto: data.emailContacto ?? '',
+      logoUrl: data.logoUrl ?? '',
+    });
+  }, [veterinaria.data]);
+
+  const consumoItems = consumos.data ?? [];
+  const consumoIndividualItems = consumoItems.filter(esConsumoIndividual);
+  const consumoConsolidadoItems = consumoItems.filter((item) => !esConsumoIndividual(item));
+  const consumoResumenItems =
+    consumoConsolidadoItems.length > 0
+      ? consumoConsolidadoItems
+      : consumoIndividualItems.length > 0
+        ? consumoIndividualItems
+        : consumoItems;
+  const consumoListadoItems = consumoIndividualItems.length > 0 ? consumoIndividualItems : consumoItems;
+  const consumoUsadoTotal = consumoResumenItems.reduce((total, item) => total + item.usados, 0);
+  const consumoLimiteTotal = consumoResumenItems.reduce(
+    (total, item) => total + (typeof item.limite === 'number' ? item.limite : 0),
+    0,
+  );
 
   const actualizarVeterinaria = useMutation({
     mutationFn: () => {
       if (!veterinaria.data?.id) {
         throw new Error('No hay veterinaria activa para actualizar.');
       }
-      return actualizarVeterinariaBackoffice(veterinaria.data.id, { nombre: nombreVeterinaria });
+      return actualizarVeterinariaBackoffice(veterinaria.data.id, {
+        nombre: formVeterinaria.nombre.trim(),
+        direccion: campoOpcional(formVeterinaria.direccion),
+        ciudad: campoOpcional(formVeterinaria.ciudad),
+        pais: campoOpcional(formVeterinaria.pais),
+        telefono: campoOpcional(formVeterinaria.telefono),
+        emailContacto: campoOpcional(formVeterinaria.emailContacto),
+        logoUrl: campoOpcional(formVeterinaria.logoUrl),
+      });
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['backoffice-veterinaria'] }),
+    onSuccess: () => {
+      setError('');
+      qc.invalidateQueries({ queryKey: ['backoffice-veterinaria'] });
+    },
     onError: (e) => setError(getErrorMessage(e, 'No se pudo actualizar la veterinaria.')),
   });
 
   const bloqueo = useMutation({
     mutationFn: (v: { id: string; bloqueado: boolean }) => setBloqueoMiembroBackoffice(v.id, v.bloqueado),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['backoffice-miembros'] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['backoffice-veterinarios'] }),
     onError: (e) => setError(getErrorMessage(e, 'No se pudo cambiar el estado del miembro.')),
   });
 
@@ -145,20 +193,55 @@ const AdminVeterinaria: React.FC = () => {
           <p className="mt-3 text-sm text-slate-500">No hay veterinaria configurada para esta cuenta.</p>
         )}
         {veterinaria.data && (
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <input
-              aria-label="Nombre de la clinica"
-              value={nombreVeterinaria}
-              onChange={(e) => setNombreVeterinaria(e.target.value)}
-              className="min-h-10 flex-1 rounded-lg border border-slate-200 px-3 text-sm outline-none transition focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
-            />
-            <Button
-              onClick={() => actualizarVeterinaria.mutate()}
-              disabled={!nombreVeterinaria || actualizarVeterinaria.isPending}
-            >
-              Guardar
-            </Button>
-            <span className="text-sm text-slate-500">Estado: {veterinaria.data.estado}</span>
+          <div className="mt-4 grid gap-3">
+            <div className="grid gap-3 md:grid-cols-2">
+              <CampoClinica
+                label="Nombre de la clinica"
+                value={formVeterinaria.nombre}
+                onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, nombre: value }))}
+                required
+              />
+              <CampoClinica
+                label="Correo de contacto"
+                type="email"
+                value={formVeterinaria.emailContacto}
+                onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, emailContacto: value }))}
+              />
+              <CampoClinica
+                label="Direccion"
+                value={formVeterinaria.direccion}
+                onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, direccion: value }))}
+              />
+              <CampoClinica
+                label="Ciudad"
+                value={formVeterinaria.ciudad}
+                onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, ciudad: value }))}
+              />
+              <CampoClinica
+                label="Pais"
+                value={formVeterinaria.pais}
+                onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, pais: value }))}
+              />
+              <CampoClinica
+                label="Telefono"
+                value={formVeterinaria.telefono}
+                onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, telefono: value }))}
+              />
+              <CampoClinica
+                label="Logo (URL)"
+                value={formVeterinaria.logoUrl}
+                onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, logoUrl: value }))}
+              />
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-sm text-slate-500">Estado: {veterinaria.data.estado}</span>
+              <Button
+                onClick={() => actualizarVeterinaria.mutate()}
+                disabled={!formVeterinaria.nombre.trim() || actualizarVeterinaria.isPending}
+              >
+                Guardar
+              </Button>
+            </div>
           </div>
         )}
       </Card>
@@ -203,24 +286,30 @@ const AdminVeterinaria: React.FC = () => {
         <p className="mt-1 text-sm text-slate-500">
           Miembros visibles dentro de esta veterinaria y acciones seguras de activacion.
         </p>
-        {miembros.isLoading && <p className="mt-3 text-sm text-slate-500">Cargando...</p>}
-        {(miembros.data ?? []).length === 0 && !miembros.isLoading && (
-          <p className="mt-3 text-sm text-slate-500">Aun no hay miembros vinculados.</p>
+        {veterinarios.isLoading && <p className="mt-3 text-sm text-slate-500">Cargando...</p>}
+        {(veterinarios.data ?? []).length === 0 && !veterinarios.isLoading && (
+          <p className="mt-3 text-sm text-slate-500">Aun no hay veterinarios vinculados.</p>
         )}
         <ul className="mt-3 grid gap-2">
-          {(miembros.data ?? []).map((m) => {
+          {(veterinarios.data ?? []).map((m) => {
             const id = m.id ?? m.uid;
+            const esUsuarioActual = m.uid === me?.uid || id === me?.uid;
+            const estado = estadoVeterinario(m.estado, m.bloqueado);
             return (
               <li key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
-                <span className="text-sm text-slate-700">
-                  {m.email ?? m.uid} - <strong>{m.role ?? m.rol}</strong> {m.bloqueado && '(bloqueado)'}
-                </span>
+                <div className="min-w-0">
+                  <span className="block truncate text-sm text-slate-700">
+                    {m.email ?? m.uid} - <strong>{m.role ?? m.rol}</strong>
+                  </span>
+                  <span className={estado.className}>{estado.label}</span>
+                </div>
                 <Button
                   variant="ghost"
                   onClick={() => bloqueo.mutate({ id, bloqueado: !m.bloqueado })}
-                  disabled={bloqueo.isPending}
+                  disabled={bloqueo.isPending || esUsuarioActual}
+                  title={esUsuarioActual ? 'No puedes desactivar tu propia cuenta.' : undefined}
                 >
-                  {m.bloqueado ? 'Activar' : 'Desactivar'}
+                  {esUsuarioActual ? 'Tu cuenta' : m.bloqueado ? 'Activar' : 'Desactivar'}
                 </Button>
               </li>
             );
@@ -233,11 +322,21 @@ const AdminVeterinaria: React.FC = () => {
         <p className="mt-1 text-sm text-slate-500">
           Uso de IA dentro del alcance de esta veterinaria.
         </p>
-        {(consumos.data ?? []).length === 0 && !consumos.isLoading && (
+        {consumoItems.length > 0 && (
+          <div className="mt-3 rounded-xl border border-emerald-100 bg-emerald-50 p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#0F6E56]">
+              Consolidado clinica
+            </p>
+            <strong className="mt-1 block text-lg text-slate-900">
+              {consumoUsadoTotal}{consumoLimiteTotal > 0 ? `/${consumoLimiteTotal}` : ''}
+            </strong>
+          </div>
+        )}
+        {consumoItems.length === 0 && !consumos.isLoading && (
           <p className="mt-3 text-sm text-slate-500">Sin consumo registrado para esta clinica.</p>
         )}
         <ul className="mt-3 grid gap-2">
-          {(consumos.data ?? []).map((c) => (
+          {consumoListadoItems.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
               <span className="text-sm text-slate-700">{c.veterinarioId ?? c.scopeId ?? c.id} - {c.periodo}</span>
               <strong className={c.bloqueado ? 'text-red-700' : 'text-slate-900'}>
@@ -300,3 +399,55 @@ const AdminVeterinaria: React.FC = () => {
 
 export default AdminVeterinaria;
 export { AdminVeterinaria };
+
+function campoOpcional(value: string): string | null {
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function esConsumoIndividual(item: { veterinarioId?: string | null; scopeId?: string }): boolean {
+  return Boolean(item.veterinarioId || item.scopeId?.startsWith('vet_'));
+}
+
+function estadoVeterinario(
+  estado: 'activo' | 'inactivo' | 'bloqueado' | undefined,
+  bloqueado: boolean,
+): { label: string; className: string } {
+  const normalizado = bloqueado ? 'bloqueado' : estado ?? 'activo';
+  const base = 'mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-bold';
+  if (normalizado === 'activo') {
+    return { label: 'Activo', className: `${base} bg-emerald-50 text-emerald-700` };
+  }
+  if (normalizado === 'inactivo') {
+    return { label: 'Inactivo', className: `${base} bg-slate-100 text-slate-600` };
+  }
+  return { label: 'Bloqueado', className: `${base} bg-red-50 text-red-700` };
+}
+
+function CampoClinica({
+  label,
+  value,
+  onChange,
+  type = 'text',
+  required = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: string;
+  required?: boolean;
+}) {
+  return (
+    <label className="grid gap-1 text-sm font-semibold text-slate-700">
+      <span>{label}</span>
+      <input
+        type={type}
+        aria-label={label}
+        value={value}
+        required={required}
+        onChange={(e) => onChange(e.target.value)}
+        className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none transition focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
+      />
+    </label>
+  );
+}

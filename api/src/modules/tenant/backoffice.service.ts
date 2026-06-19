@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { AuthUser, Rol, RolV2 } from '../../common/auth/auth-user.interface';
 import { COLLECTIONS, periodoActual } from '../../common/firebase/collections';
@@ -9,6 +9,7 @@ import { TenantService, EntidadDoc, MiembroDoc, VeterinariaDoc } from './tenant.
 import {
   ActualizarEntidadBackofficeDto,
   ActualizarVeterinariaBackofficeDto,
+  CrearEntidadBackofficeDto,
   CrearVeterinariaBackofficeDto,
 } from './dto/backoffice.dto';
 
@@ -84,6 +85,79 @@ export class BackofficeService {
     return propia ? [propia] : [];
   }
 
+  async crearEntidadGlobal(user: AuthUser, dto: CrearEntidadBackofficeDto): Promise<EntidadDoc> {
+    this.assertSuperadmin(user);
+    const ref = this.firebase.firestore.collection(COLLECTIONS.entidades).doc();
+    const payload = stripUndefined({
+      nombre: dto.nombre,
+      tipo: dto.tipo,
+      direccion: dto.direccion,
+      ciudad: dto.ciudad,
+      pais: dto.pais,
+      telefono: dto.telefono,
+      emailContacto: dto.emailContacto,
+      logoUrl: dto.logoUrl,
+      estado: dto.estado ?? 'activa',
+      planOwnerType: 'entidad',
+      planOwnerId: ref.id,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      creadoEn: admin.firestore.FieldValue.serverTimestamp(),
+      actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    await ref.set(payload);
+    await this.auditoria.registrar({
+      accion: 'entidad.crear',
+      actorUid: user.uid,
+      orgId: null,
+      recurso: ref.id,
+      meta: { entidadId: ref.id },
+    });
+    const snap = await ref.get();
+    const entidad = this.mapEntidad(snap);
+    if (!entidad) throw new NotFoundException('Entidad no encontrada.');
+    return entidad;
+  }
+
+  async actualizarEntidadGlobal(
+    user: AuthUser,
+    id: string,
+    dto: ActualizarEntidadBackofficeDto,
+  ): Promise<EntidadDoc> {
+    this.assertSuperadmin(user);
+    const ref = this.firebase.firestore.collection(COLLECTIONS.entidades).doc(id);
+    const actual = await ref.get();
+    if (!actual.exists) throw new NotFoundException('Entidad no encontrada.');
+
+    const payload = stripUndefined({
+      nombre: dto.nombre,
+      tipo: dto.tipo,
+      direccion: dto.direccion,
+      ciudad: dto.ciudad,
+      pais: dto.pais,
+      telefono: dto.telefono,
+      emailContacto: dto.emailContacto,
+      logoUrl: dto.logoUrl,
+      estado: dto.estado,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    if (Object.keys(payload).length > 0) {
+      await ref.set(payload, { merge: true });
+      await this.auditoria.registrar({
+        accion: 'entidad.editar',
+        actorUid: user.uid,
+        orgId: null,
+        recurso: id,
+        meta: { entidadId: id },
+      });
+    }
+    const updated = await ref.get();
+    const entidad = this.mapEntidad(updated);
+    if (!entidad) throw new NotFoundException('Entidad no encontrada.');
+    return entidad;
+  }
+
   async obtenerEntidadActual(user: AuthUser): Promise<EntidadDoc | null> {
     this.assertAdminEntidad(user);
     if (user.entidadId) {
@@ -97,6 +171,13 @@ export class BackofficeService {
     return {
       id: snap.id,
       nombre: str(data.nombre) ?? 'Entidad',
+      tipo: parseTipoEntidad(data.tipo) ?? null,
+      direccion: str(data.direccion) ?? null,
+      ciudad: str(data.ciudad) ?? null,
+      pais: str(data.pais) ?? null,
+      telefono: str(data.telefono) ?? null,
+      emailContacto: str(data.emailContacto) ?? str(data.email) ?? str(data.correo) ?? null,
+      logoUrl: str(data.logoUrl) ?? str(data.logo) ?? null,
       estado: data.estado === 'inactiva' ? 'inactiva' : 'activa',
       legacyOrgId: snap.id,
       planOwnerType: 'entidad',
@@ -113,7 +194,13 @@ export class BackofficeService {
     this.assertAdminEntidad(user);
     const payload = stripUndefined({
       nombre: dto.nombre,
+      tipo: dto.tipo,
+      direccion: dto.direccion,
       ciudad: dto.ciudad,
+      pais: dto.pais,
+      telefono: dto.telefono,
+      emailContacto: dto.emailContacto,
+      logoUrl: dto.logoUrl,
       estado: dto.estado,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
@@ -140,11 +227,7 @@ export class BackofficeService {
     const items = snap.docs.map((doc) => this.mapVeterinaria(doc)).filter(Boolean) as VeterinariaDoc[];
     if (rol === 'superadmin') return items;
     if (rol === 'admin_entidad') {
-      return items.filter(
-        (v) =>
-          (user.entidadId && v.entidadId === user.entidadId) ||
-          (user.orgId && (v.orgId === user.orgId || v.legacyOrgId === user.orgId)),
-      );
+      return items.filter((v) => this.veterinariaVisibleParaAdminEntidad(user, v));
     }
     if (rol === 'admin_veterinaria') {
       return items.filter((v) => this.veterinariaMatchesUser(v, user));
@@ -167,16 +250,33 @@ export class BackofficeService {
     if (rol !== 'admin_entidad' && rol !== 'superadmin') {
       throw new ForbiddenException('Tu rol no permite crear veterinarias.');
     }
-    const entidadId = user.entidadId ?? user.orgId ?? undefined;
+    const entidadId = rol === 'superadmin' ? dto.entidadId : user.entidadId ?? user.orgId ?? undefined;
+    let entidadDestino: EntidadDoc | null = null;
+    if (rol === 'superadmin') {
+      if (!entidadId) {
+        throw new BadRequestException('Crear sedes desde Super Admin requiere entidadId objetivo.');
+      }
+      entidadDestino = await this.obtenerEntidadPorId(entidadId);
+      if (!entidadDestino) throw new NotFoundException('Entidad objetivo no encontrada.');
+    }
     if (rol === 'admin_entidad' && !entidadId) {
       throw new ForbiddenException('Admin Entidad requiere entidadId/orgId.');
+    }
+    if (rol === 'admin_entidad' && dto.entidadId && dto.entidadId !== entidadId) {
+      throw new ForbiddenException('No puedes crear sedes para otra entidad.');
     }
     const vet = await this.tenant.upsertVeterinaria({
       veterinariaId: dto.veterinariaId,
       nombre: dto.nombre,
+      direccion: dto.direccion,
+      ciudad: dto.ciudad,
+      pais: dto.pais,
+      telefono: dto.telefono,
+      emailContacto: dto.emailContacto,
+      logoUrl: dto.logoUrl,
       entidadId: entidadId ?? null,
-      orgId: user.orgId ?? null,
-      legacyOrgId: user.orgId ?? null,
+      orgId: rol === 'superadmin' ? entidadDestino?.legacyOrgId ?? null : user.orgId ?? null,
+      legacyOrgId: rol === 'superadmin' ? entidadDestino?.legacyOrgId ?? null : user.orgId ?? null,
       planOwnerType: dto.planOwnerType ?? 'entidad',
       planOwnerId: dto.planOwnerType === 'veterinaria' ? dto.veterinariaId : entidadId,
       estado: 'activa',
@@ -201,6 +301,12 @@ export class BackofficeService {
     this.assertPuedeOperarVeterinaria(user, actual);
     const payload = stripUndefined({
       nombre: dto.nombre,
+      direccion: dto.direccion,
+      ciudad: dto.ciudad,
+      pais: dto.pais,
+      telefono: dto.telefono,
+      emailContacto: dto.emailContacto,
+      logoUrl: dto.logoUrl,
       estado: dto.estado,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
@@ -245,6 +351,9 @@ export class BackofficeService {
       throw new ForbiddenException('No puedes modificar miembros fuera de tu scope.');
     }
     const uid = miembro.uid ?? memberId;
+    if (bloqueado && uid === user.uid) {
+      throw new BadRequestException('No puedes desactivar tu propia cuenta desde esta sesion.');
+    }
     await this.firebase.firestore.collection(COLLECTIONS.miembros).doc(memberId).set(
       {
         bloqueado,
@@ -284,6 +393,8 @@ export class BackofficeService {
   async listarConsumos(user: AuthUser): Promise<BackofficeConsumo[]> {
     const rol = this.rolCanonico(user);
     if (rol === 'veterinario') throw new ForbiddenException('Veterinario no accede al consumo consolidado.');
+    const veterinariosVisibles =
+      rol === 'admin_veterinaria' ? await this.veterinarioIdsVisiblesPara(user) : new Set<string>();
     const snap = await this.firebase.firestore.collection(COLLECTIONS.consumos).get();
     return snap.docs
       .map((doc) => {
@@ -304,7 +415,7 @@ export class BackofficeService {
           bloqueado: data.bloqueado === true || Boolean(limite && usados >= limite),
         }) as BackofficeConsumo;
       })
-      .filter((c) => this.consumoVisiblePara(user, c));
+      .filter((c) => this.consumoVisiblePara(user, c, veterinariosVisibles));
   }
 
   async listarSuscripciones(user: AuthUser): Promise<Record<string, unknown>[]> {
@@ -337,16 +448,23 @@ export class BackofficeService {
     }
   }
 
+  private assertSuperadmin(user: AuthUser): void {
+    if (this.rolCanonico(user) !== 'superadmin') {
+      throw new ForbiddenException('Solo Super Admin puede gestionar entidades globales.');
+    }
+  }
+
+  private async obtenerEntidadPorId(id: string): Promise<EntidadDoc | null> {
+    const snap = await this.firebase.firestore.collection(COLLECTIONS.entidades).doc(id).get();
+    if (!snap.exists) return null;
+    return this.mapEntidad(snap);
+  }
+
   private assertPuedeOperarVeterinaria(user: AuthUser, vet: VeterinariaDoc): void {
     const rol = this.rolCanonico(user);
     if (rol === 'superadmin') return;
     if (rol === 'admin_entidad') {
-      if (
-        (user.entidadId && vet.entidadId === user.entidadId) ||
-        (user.orgId && (vet.orgId === user.orgId || vet.legacyOrgId === user.orgId))
-      ) {
-        return;
-      }
+      if (this.veterinariaVisibleParaAdminEntidad(user, vet)) return;
     }
     if (rol === 'admin_veterinaria' && this.veterinariaMatchesUser(vet, user)) return;
     throw new ForbiddenException('No puedes operar veterinarias fuera de tu scope.');
@@ -359,14 +477,17 @@ export class BackofficeService {
     );
   }
 
+  private veterinariaVisibleParaAdminEntidad(user: AuthUser, vet: VeterinariaDoc): boolean {
+    if (user.entidadId) return vet.entidadId === user.entidadId;
+    return Boolean(user.orgId && (vet.orgId === user.orgId || vet.legacyOrgId === user.orgId));
+  }
+
   private miembroVisiblePara(user: AuthUser, miembro: BackofficeMiembro): boolean {
     const rol = this.rolCanonico(user);
     if (rol === 'superadmin') return true;
     if (rol === 'admin_entidad') {
-      return Boolean(
-        (user.entidadId && miembro.entidadId === user.entidadId) ||
-          (user.orgId && miembro.orgId === user.orgId),
-      );
+      if (user.entidadId) return miembro.entidadId === user.entidadId;
+      return Boolean(user.orgId && miembro.orgId === user.orgId);
     }
     if (rol === 'admin_veterinaria') {
       return Boolean(
@@ -377,34 +498,57 @@ export class BackofficeService {
     return false;
   }
 
-  private consumoVisiblePara(user: AuthUser, consumo: BackofficeConsumo): boolean {
+  private consumoVisiblePara(
+    user: AuthUser,
+    consumo: BackofficeConsumo,
+    veterinariosVisibles = new Set<string>(),
+  ): boolean {
     const rol = this.rolCanonico(user);
     if (rol === 'superadmin') return true;
     if (rol === 'admin_entidad') {
-      return Boolean(
-        (user.entidadId && (consumo.entidadId === user.entidadId || consumo.scopeId === user.entidadId)) ||
-          (user.orgId && consumo.orgId === user.orgId),
-      );
+      if (user.entidadId) {
+        return consumo.entidadId === user.entidadId || consumo.scopeId === user.entidadId;
+      }
+      return Boolean(user.orgId && consumo.orgId === user.orgId);
     }
     if (rol === 'admin_veterinaria') {
       return Boolean(
         (user.veterinariaId &&
           (consumo.veterinariaId === user.veterinariaId || consumo.scopeId === user.veterinariaId)) ||
           (user.accountId && consumo.scopeId === user.accountId) ||
-          (user.orgId && consumo.orgId === user.orgId),
+          (consumo.veterinarioId && veterinariosVisibles.has(consumo.veterinarioId)) ||
+          this.scopePerteneceAVeterinario(consumo.scopeId, veterinariosVisibles),
       );
     }
     return false;
+  }
+
+  private async veterinarioIdsVisiblesPara(user: AuthUser): Promise<Set<string>> {
+    const snap = await this.firebase.firestore.collection(COLLECTIONS.miembros).get();
+    const ids = snap.docs
+      .map((doc) => this.mapMiembro(doc))
+      .filter((m): m is BackofficeMiembro => m !== null)
+      .filter((m) => this.miembroVisiblePara(user, m))
+      .filter((m) => m.role === 'veterinario' || m.rol === 'vet')
+      .map((m) => m.uid)
+      .filter((uid): uid is string => typeof uid === 'string' && uid.trim().length > 0);
+    return new Set(ids);
+  }
+
+  private scopePerteneceAVeterinario(scopeId: string | undefined, veterinariosVisibles: Set<string>): boolean {
+    if (!scopeId) return false;
+    if (veterinariosVisibles.has(scopeId)) return true;
+    return scopeId.startsWith('vet_') && veterinariosVisibles.has(scopeId.slice(4));
   }
 
   private suscripcionVisiblePara(user: AuthUser, sub: Record<string, unknown>): boolean {
     const rol = this.rolCanonico(user);
     if (rol === 'superadmin') return true;
     if (rol === 'admin_entidad') {
-      return Boolean(
-        (user.entidadId && (sub.entidadId === user.entidadId || sub.planOwnerId === user.entidadId)) ||
-          (user.orgId && sub.orgId === user.orgId),
-      );
+      if (user.entidadId) {
+        return sub.entidadId === user.entidadId || sub.planOwnerId === user.entidadId;
+      }
+      return Boolean(user.orgId && sub.orgId === user.orgId);
     }
     if (rol === 'admin_veterinaria') {
       return Boolean(
@@ -435,6 +579,13 @@ export class BackofficeService {
     return {
       id: doc.id,
       nombre: str(data.nombre) ?? 'Entidad',
+      tipo: parseTipoEntidad(data.tipo) ?? null,
+      direccion: str(data.direccion) ?? null,
+      ciudad: str(data.ciudad) ?? null,
+      pais: str(data.pais) ?? null,
+      telefono: str(data.telefono) ?? null,
+      emailContacto: str(data.emailContacto) ?? str(data.email) ?? str(data.correo) ?? null,
+      logoUrl: str(data.logoUrl) ?? str(data.logo) ?? null,
       estado: data.estado === 'inactiva' ? 'inactiva' : 'activa',
       legacyOrgId: str(data.legacyOrgId) ?? null,
       planOwnerType: 'entidad',
@@ -452,6 +603,12 @@ export class BackofficeService {
     return {
       id: doc.id,
       nombre: str(data.nombre) ?? 'Veterinaria',
+      direccion: str(data.direccion) ?? null,
+      ciudad: str(data.ciudad) ?? null,
+      pais: str(data.pais) ?? null,
+      telefono: str(data.telefono) ?? null,
+      emailContacto: str(data.emailContacto) ?? str(data.email) ?? str(data.correo) ?? null,
+      logoUrl: str(data.logoUrl) ?? str(data.logo) ?? null,
       orgId: str(data.orgId) ?? str(data.legacyOrgId) ?? null,
       legacyOrgId: str(data.legacyOrgId) ?? str(data.orgId) ?? null,
       entidadId: str(data.entidadId) ?? null,
@@ -536,4 +693,10 @@ function parseVinculoTipo(value: unknown): BackofficeMiembro['vinculoTipo'] {
 
 function parseEstadoMembership(value: unknown): BackofficeMiembro['estado'] {
   return value === 'activo' || value === 'inactivo' || value === 'bloqueado' ? value : undefined;
+}
+
+function parseTipoEntidad(value: unknown): EntidadDoc['tipo'] | undefined {
+  return value === 'gobierno' || value === 'cadena' || value === 'ong' || value === 'entidad'
+    ? value
+    : undefined;
 }

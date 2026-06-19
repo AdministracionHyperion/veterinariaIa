@@ -37,6 +37,13 @@ export interface MiembroDoc {
 export interface EntidadDoc {
   id: string;
   nombre: string;
+  tipo?: 'gobierno' | 'cadena' | 'ong' | 'entidad' | null;
+  direccion?: string | null;
+  ciudad?: string | null;
+  pais?: string | null;
+  telefono?: string | null;
+  emailContacto?: string | null;
+  logoUrl?: string | null;
   estado: 'activa' | 'inactiva';
   legacyOrgId?: string | null;
   planOwnerType: 'entidad';
@@ -48,6 +55,12 @@ export interface EntidadDoc {
 export interface VeterinariaDoc {
   id: string;
   nombre: string;
+  direccion?: string | null;
+  ciudad?: string | null;
+  pais?: string | null;
+  telefono?: string | null;
+  emailContacto?: string | null;
+  logoUrl?: string | null;
   orgId?: string | null;
   legacyOrgId?: string | null;
   entidadId?: string | null;
@@ -63,6 +76,12 @@ export interface VeterinariaDoc {
 export interface UpsertVeterinariaInput {
   veterinariaId?: string;
   nombre: string;
+  direccion?: string | null;
+  ciudad?: string | null;
+  pais?: string | null;
+  telefono?: string | null;
+  emailContacto?: string | null;
+  logoUrl?: string | null;
   orgId?: string | null;
   legacyOrgId?: string | null;
   entidadId?: string | null;
@@ -298,6 +317,12 @@ export class TenantService {
 
     const doc: Omit<VeterinariaDoc, 'id'> = stripUndefinedFields({
       nombre: input.nombre,
+      direccion: input.direccion ?? undefined,
+      ciudad: input.ciudad ?? undefined,
+      pais: input.pais ?? undefined,
+      telefono: input.telefono ?? undefined,
+      emailContacto: input.emailContacto ?? undefined,
+      logoUrl: input.logoUrl ?? undefined,
       orgId: input.orgId ?? input.legacyOrgId ?? undefined,
       legacyOrgId: input.legacyOrgId ?? input.orgId ?? undefined,
       entidadId: input.entidadId ?? undefined,
@@ -440,6 +465,12 @@ export class TenantService {
     return stripUndefinedFields({
       id,
       nombre,
+      direccion: str(data.direccion) ?? null,
+      ciudad: str(data.ciudad) ?? null,
+      pais: str(data.pais) ?? null,
+      telefono: str(data.telefono) ?? null,
+      emailContacto: str(data.emailContacto) ?? str(data.email) ?? str(data.correo) ?? null,
+      logoUrl: str(data.logoUrl) ?? str(data.logo) ?? null,
       orgId: str(data.orgId) ?? str(data.legacyOrgId) ?? null,
       legacyOrgId: str(data.legacyOrgId) ?? str(data.orgId) ?? null,
       entidadId: str(data.entidadId) ?? null,

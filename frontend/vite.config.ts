@@ -2,23 +2,18 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { existsSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 
-function loadProdApiDefault(mode: string) {
-  if (mode !== 'production' || process.env.VITE_API_BASE_URL) return
-  const examplePath = resolve(process.cwd(), '.env.production.example')
-  if (!existsSync(examplePath)) return
-  const apiLine = readFileSync(examplePath, 'utf8')
-    .split(/\r?\n/)
-    .find((line) => line.startsWith('VITE_API_BASE_URL='))
-  const apiUrl = apiLine?.slice('VITE_API_BASE_URL='.length).trim()
-  if (apiUrl) process.env.VITE_API_BASE_URL = apiUrl
+const DEFAULT_PROD_API_BASE_URL = 'https://vetia-api-cwepwj6irq-uc.a.run.app'
+
+function loadPublicProdDefaults(mode: string) {
+  if (mode === 'production' && !process.env.VITE_API_BASE_URL) {
+    process.env.VITE_API_BASE_URL = DEFAULT_PROD_API_BASE_URL
+  }
 }
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  loadProdApiDefault(mode)
+  loadPublicProdDefaults(mode)
 
   return {
   plugins: [

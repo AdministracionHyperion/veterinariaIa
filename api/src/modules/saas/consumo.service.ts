@@ -80,7 +80,7 @@ export class ConsumoService {
     const nuevo = actual + 1;
     tx.set(
       ref,
-      { usados: nuevo, scopeId, orgId: user.orgId ?? null, periodo },
+      { usados: nuevo, limite, scopeId, orgId: user.orgId ?? null, periodo },
       { merge: true },
     );
     return this.armarEstado(scopeId, periodo, nuevo, limite);
@@ -98,7 +98,7 @@ export class ConsumoService {
       const snap = await tx.get(ref);
       const actual = snap.exists ? Number((snap.data() ?? {}).usados ?? 0) : 0;
       const nuevo = actual + 1;
-      tx.set(ref, { usados: nuevo, scopeId, orgId: user.orgId ?? null, periodo }, { merge: true });
+      tx.set(ref, { usados: nuevo, limite, scopeId, orgId: user.orgId ?? null, periodo }, { merge: true });
       return nuevo;
     });
 

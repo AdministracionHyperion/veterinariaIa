@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
-import { COLLECTIONS } from '../../common/firebase/collections';
+import { COLLECTIONS, consumoDocId } from '../../common/firebase/collections';
 import { ConsultasRepository } from './consultas.repository';
 import { ConsultaDoc } from './consulta.types';
 import { CrearConsultaDto } from './dto/crear-consulta.dto';
@@ -18,6 +18,7 @@ import { ConsumoService, EstadoConsumo } from '../saas/consumo.service';
 import { SuscripcionesService } from '../saas/suscripciones.service';
 import { AuditoriaService } from '../plataforma/auditoria.service';
 import { NotificacionesService } from '../plataforma/notificaciones.service';
+import { jobEventKey } from '../plataforma/system-jobs.service';
 import { CitasService } from '../citas/citas.service';
 import {
   DiagnosticoEstructuradoValidationError,
@@ -282,24 +283,54 @@ export class ConsultasService {
   private async notificarConsumo(user: AuthUser, c: EstadoConsumo): Promise<void> {
     if (c.limite <= 0) return;
     const umbral80 = Math.ceil(c.limite * 0.8);
+    const resourceId = consumoDocId(c.scopeId, c.periodo);
+    const resourcePath = `${COLLECTIONS.consumos}/${resourceId}`;
     if (c.usados === c.limite) {
+      const dedupeKey = jobEventKey('consumo_100', resourceId, c.periodo);
       await this.notificaciones.crear({
         destinatarioUid: user.uid,
         orgId: user.orgId ?? null,
+        entidadId: user.entidadId ?? null,
+        veterinariaId: user.veterinariaId ?? null,
         tipo: 'consumo_100',
         titulo: 'Limite de IA alcanzado',
         cuerpo: `Llegaste al 100% (${c.usados}/${c.limite}) de historias con IA este periodo.`,
+        resourceType: 'consumo',
+        resourceId,
+        resourcePath,
+        dedupeKey,
       });
-      await this.notificaciones.notificarAdminsEntidad(user.orgId, 'consumo_100', 'Entidad al 100% de consumo IA', `La entidad alcanzo el limite de IA (${c.usados}/${c.limite}).`);
+      await this.notificaciones.notificarAdminsEntidad(user.orgId, 'consumo_100', 'Entidad al 100% de consumo IA', `La entidad alcanzo el limite de IA (${c.usados}/${c.limite}).`, {
+        entidadId: user.entidadId ?? null,
+        veterinariaId: user.veterinariaId ?? null,
+        resourceType: 'consumo',
+        resourceId,
+        resourcePath,
+        dedupeKey,
+      });
     } else if (c.usados === umbral80) {
+      const dedupeKey = jobEventKey('consumo_80', resourceId, c.periodo);
       await this.notificaciones.crear({
         destinatarioUid: user.uid,
         orgId: user.orgId ?? null,
+        entidadId: user.entidadId ?? null,
+        veterinariaId: user.veterinariaId ?? null,
         tipo: 'consumo_80',
         titulo: 'Consumo de IA al 80%',
         cuerpo: `Vas en ${c.usados}/${c.limite} historias con IA este periodo.`,
+        resourceType: 'consumo',
+        resourceId,
+        resourcePath,
+        dedupeKey,
       });
-      await this.notificaciones.notificarAdminsEntidad(user.orgId, 'consumo_80', 'Entidad al 80% de consumo IA', `La entidad va en ${c.usados}/${c.limite} de IA.`);
+      await this.notificaciones.notificarAdminsEntidad(user.orgId, 'consumo_80', 'Entidad al 80% de consumo IA', `La entidad va en ${c.usados}/${c.limite} de IA.`, {
+        entidadId: user.entidadId ?? null,
+        veterinariaId: user.veterinariaId ?? null,
+        resourceType: 'consumo',
+        resourceId,
+        resourcePath,
+        dedupeKey,
+      });
     }
   }
 

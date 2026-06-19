@@ -14,10 +14,10 @@ export class CrearInvitacionV2Dto {
   @IsOptional() @IsString() @MinLength(1) entidadId?: string;
   @IsOptional() @IsString() @MinLength(1) veterinariaId?: string;
   @IsOptional() @IsString() @MinLength(1) accountId?: string;
-  @IsOptional() @IsIn(['veterinaria']) accountType?: 'veterinaria';
+  @IsOptional() @IsIn(['veterinaria', 'entidad']) accountType?: 'veterinaria' | 'entidad';
   @IsOptional() @IsIn(['veterinaria', 'entidad']) planOwnerType?: 'veterinaria' | 'entidad';
   @IsOptional() @IsString() @MinLength(1) planOwnerId?: string;
-  @IsOptional() @IsIn(['staff', 'owner']) vinculoTipo?: 'staff' | 'owner';
+  @IsOptional() @IsIn(['staff', 'owner', 'freelance']) vinculoTipo?: 'staff' | 'owner' | 'freelance';
 }
 
 export class AceptarInvitacionDto {

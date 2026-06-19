@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS, consumoDocId, periodoActual } from '../../common/firebase/collections';
-import { EstadoSuscripcion } from '../saas/suscripcion.state';
+import { EstadoSuscripcion, puedeTransicionarSuscripcion } from '../saas/suscripcion.state';
 import { NotificacionesService, TipoNotificacion } from './notificaciones.service';
 import { AuditoriaService } from './auditoria.service';
 import { calcularEstadoVacuna, EstadoVacuna } from '../vacunas/vacuna.types';
@@ -30,6 +30,8 @@ export interface SystemJobEvent {
   resourceId: string;
   period: string;
   orgId?: string | null;
+  entidadId?: string | null;
+  veterinariaId?: string | null;
   destinatarioUid?: string | null;
   targetEstado?: EstadoSuscripcion | 'no_asistio';
   meta?: Record<string, unknown>;
@@ -39,6 +41,8 @@ interface SubscriptionLike {
   id: string;
   estado?: EstadoSuscripcion;
   orgId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
   veterinarioId?: string;
   planOwnerId?: string;
   limiteHistoriasMes?: number;
@@ -51,6 +55,8 @@ interface CitaLike {
   estado?: string;
   fecha?: string;
   orgId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
   veterinarioId?: string;
   pacienteNombre?: string;
   pacienteId?: string;
@@ -60,6 +66,8 @@ interface CitaLike {
 interface VacunaLike {
   id: string;
   orgId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
   veterinarioId?: string;
   accountId?: string;
   pacienteId?: string;
@@ -72,6 +80,8 @@ interface VacunaLike {
 interface ConsumoLike {
   id: string;
   orgId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
   veterinarioId?: string;
   scopeId?: string;
   periodo?: string;
@@ -84,9 +94,12 @@ interface ConsumoLike {
 interface InvitacionLike {
   id: string;
   orgId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
   email?: string;
   rol?: string;
   role?: string;
+  estado?: string;
   exp?: number;
   creadoPor?: string;
   usadaEn?: unknown;
@@ -129,6 +142,8 @@ export function planificarSuscripcionJobs(
     const base = {
       resourceId: sub.id,
       orgId: sub.orgId ?? null,
+      entidadId: sub.entidadId ?? null,
+      veterinariaId: sub.veterinariaId ?? null,
       destinatarioUid: sub.veterinarioId ?? null,
     };
     const vigente = parseDate(sub.vigenteHasta);
@@ -161,15 +176,21 @@ export function planificarSuscripcionJobs(
   return eventos;
 }
 
-export function planificarCitaJobs(citas: CitaLike[], hoy = new Date()): SystemJobEvent[] {
+export function planificarCitaJobs(
+  citas: CitaLike[],
+  hoy = new Date(),
+  config: SystemConfig = SYSTEM_CONFIG,
+): SystemJobEvent[] {
   const eventos: SystemJobEvent[] = [];
   for (const cita of citas) {
-    if (cita.estado && cita.estado !== 'programada') continue;
+    if (cita.estado !== 'programada') continue;
     const fecha = parseDate(cita.fecha);
     if (!fecha) continue;
     const base = {
       resourceId: cita.id,
       orgId: cita.orgId ?? null,
+      entidadId: cita.entidadId ?? null,
+      veterinariaId: cita.veterinariaId ?? null,
       destinatarioUid: cita.veterinarioId ?? null,
       meta: {
         pacienteNombre: cita.pacienteNombre,
@@ -179,12 +200,12 @@ export function planificarCitaJobs(citas: CitaLike[], hoy = new Date()): SystemJ
       },
     };
     const diff = fecha.getTime() - hoy.getTime();
-    if (diff <= -MS_DIA) {
+    if (diff <= -config.citaDiaAnteriorHoras * MS_HORA) {
       eventos.push(evento('cita_no_asistio', base, dayPeriod(hoy), 'no_asistio'));
       continue;
     }
     if (diff <= 0) continue;
-    if (diff <= 2 * MS_HORA) {
+    if (diff <= config.citaProximaHoras * MS_HORA) {
       eventos.push(
         evento(
           'cita_proximas_2h',
@@ -205,7 +226,16 @@ export function planificarVacunaJobs(
   config: SystemConfig = SYSTEM_CONFIG,
 ): SystemJobEvent[] {
   const eventos: SystemJobEvent[] = [];
-  const resumen = new Map<string, { orgId?: string | null; destinatarioUid?: string | null; total: number }>();
+  const resumen = new Map<
+    string,
+    {
+      orgId?: string | null;
+      entidadId?: string | null;
+      veterinariaId?: string | null;
+      destinatarioUid?: string | null;
+      total: number;
+    }
+  >();
   for (const vacuna of vacunas) {
     if (vacuna.eliminadaEn) continue;
     const estado = calcularEstadoVacuna(vacuna.proximaDosis, hoy, config.vacunasVentanaProximaDias);
@@ -214,13 +244,21 @@ export function planificarVacunaJobs(
     const base = {
       resourceId: vacuna.id,
       orgId: vacuna.orgId ?? null,
+      entidadId: vacuna.entidadId ?? null,
+      veterinariaId: vacuna.veterinariaId ?? null,
       destinatarioUid: vacuna.veterinarioId ?? null,
       meta: { nombre: vacuna.nombre, pacienteId: vacuna.pacienteId, proximaDosis: vacuna.proximaDosis, estado },
     };
     eventos.push(evento(kind, base, dayPeriod(hoy)));
-    const scope = `${vacuna.orgId ?? vacuna.accountId ?? 'sin_scope'}:${vacuna.veterinarioId ?? 'sin_vet'}`;
+    const scope = [
+      vacuna.entidadId ?? vacuna.orgId ?? vacuna.accountId ?? 'sin_scope',
+      vacuna.veterinariaId ?? 'sin_veterinaria',
+      vacuna.veterinarioId ?? 'sin_vet',
+    ].join(':');
     const prev = resumen.get(scope) ?? {
       orgId: vacuna.orgId ?? null,
+      entidadId: vacuna.entidadId ?? null,
+      veterinariaId: vacuna.veterinariaId ?? null,
       destinatarioUid: vacuna.veterinarioId ?? null,
       total: 0,
     };
@@ -235,6 +273,8 @@ export function planificarVacunaJobs(
         {
           resourceId: scope,
           orgId: data.orgId ?? null,
+          entidadId: data.entidadId ?? null,
+          veterinariaId: data.veterinariaId ?? null,
           destinatarioUid: data.destinatarioUid ?? null,
           meta: { total: data.total },
         },
@@ -263,6 +303,8 @@ export function planificarConsumoJobs(
     const base = {
       resourceId: consumo.id,
       orgId: consumo.orgId ?? null,
+      entidadId: consumo.entidadId ?? null,
+      veterinariaId: consumo.veterinariaId ?? null,
       destinatarioUid,
       meta: { scopeId, periodo: docPeriodo, usados, limite },
     };
@@ -295,6 +337,7 @@ export function planificarInvitacionJobs(
 ): SystemJobEvent[] {
   const eventos: SystemJobEvent[] = [];
   for (const invitacion of invitaciones) {
+    if (invitacion.estado && invitacion.estado !== 'pendiente') continue;
     if (invitacion.usadaEn || invitacion.revocadaEn || invitacion.expiradaEn) continue;
     if (!invitacion.exp || invitacion.exp > hoy.getTime()) continue;
     eventos.push(
@@ -303,6 +346,8 @@ export function planificarInvitacionJobs(
         {
           resourceId: invitacion.id,
           orgId: invitacion.orgId ?? null,
+          entidadId: invitacion.entidadId ?? null,
+          veterinariaId: invitacion.veterinariaId ?? null,
           destinatarioUid: invitacion.creadoPor ?? null,
           meta: { email: invitacion.email, rol: invitacion.rol, role: invitacion.role },
         },
@@ -416,9 +461,11 @@ export class SystemJobsService {
       if (consumo.limite !== undefined || consumo.limiteHistoriasMes !== undefined) return consumo;
       const sub = subs.find(
         (s) =>
-          (consumo.orgId && s.orgId === consumo.orgId) ||
+          (consumo.scopeId && (s.planOwnerId === consumo.scopeId || s.orgId === consumo.scopeId)) ||
+          (consumo.entidadId && s.entidadId === consumo.entidadId) ||
+          (consumo.veterinariaId && s.veterinariaId === consumo.veterinariaId) ||
           (consumo.veterinarioId && s.veterinarioId === consumo.veterinarioId) ||
-          (consumo.scopeId && (s.planOwnerId === consumo.scopeId || s.orgId === consumo.scopeId)),
+          (!consumo.entidadId && !consumo.veterinariaId && consumo.orgId && s.orgId === consumo.orgId),
       );
       return sub?.limiteHistoriasMes ? { ...consumo, limiteHistoriasMes: sub.limiteHistoriasMes } : consumo;
     });
@@ -448,16 +495,10 @@ export class SystemJobsService {
 
   private async aplicarEvento(event: SystemJobEvent): Promise<void> {
     if (event.targetEstado && this.esEstadoSuscripcion(event.targetEstado)) {
-      await this.firebase.firestore
-        .collection(COLLECTIONS.suscripciones)
-        .doc(event.resourceId)
-        .set({ estado: event.targetEstado }, { merge: true });
+      await this.aplicarCambioSuscripcion(event, event.targetEstado);
     }
     if (event.kind === 'cita_no_asistio') {
-      await this.firebase.firestore
-        .collection(COLLECTIONS.citas)
-        .doc(event.resourceId)
-        .set({ estado: 'no_asistio' }, { merge: true });
+      await this.marcarCitaNoAsistio(event);
     }
     if (event.kind === 'consumo_100') {
       await this.firebase.firestore
@@ -471,29 +512,29 @@ export class SystemJobsService {
       const scopeId = typeof event.meta?.scopeId === 'string' ? event.meta.scopeId : event.resourceId;
       if (nuevoDocId) {
         const limite = typeof event.meta?.limite === 'number' ? event.meta.limite : undefined;
-        await this.firebase.firestore
-          .collection(COLLECTIONS.consumos)
-          .doc(nuevoDocId)
-          .set(
+        const ref = this.firebase.firestore.collection(COLLECTIONS.consumos).doc(nuevoDocId);
+        const snap = await ref.get();
+        if (!snap.exists) {
+          await ref.set(
             {
               scopeId,
               periodo: nuevoPeriodo,
               usados: 0,
               bloqueado: false,
               orgId: event.orgId ?? null,
+              entidadId: event.entidadId ?? null,
+              veterinariaId: event.veterinariaId ?? null,
               veterinarioId: event.destinatarioUid ?? null,
               ...(limite !== undefined ? { limite } : {}),
               creadoPorJob: true,
             },
             { merge: true },
           );
+        }
       }
     }
     if (event.kind === 'invitacion_expirada') {
-      await this.firebase.firestore
-        .collection(COLLECTIONS.invitaciones)
-        .doc(event.resourceId)
-        .set({ expiradaEn: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      await this.expirarInvitacion(event);
     }
 
     const notification = this.notificacionPara(event);
@@ -505,6 +546,8 @@ export class SystemJobsService {
       await this.notificaciones.crear({
         destinatarioUid: event.destinatarioUid,
         orgId: event.orgId ?? null,
+        entidadId: event.entidadId ?? null,
+        veterinariaId: event.veterinariaId ?? null,
         ...notification,
         resourceType,
         resourceId: event.resourceId,
@@ -514,16 +557,65 @@ export class SystemJobsService {
         dedupeKey: event.id,
       });
     }
-    if (notification && event.orgId && this.notificarAdminsPara(event.kind)) {
+    const adminScope = event.orgId || event.entidadId || event.veterinariaId;
+    if (notification && adminScope && this.notificarAdminsPara(event.kind)) {
       await this.notificaciones.notificarAdminsEntidad(
-        event.orgId,
+        event.orgId ?? null,
         notification.tipo,
         notification.titulo,
         notification.cuerpo,
-        { dedupeKey: event.id, resourceType, resourceId: event.resourceId, resourcePath, pacienteId, consultaId },
+        {
+          entidadId: event.entidadId ?? null,
+          veterinariaId: event.veterinariaId ?? null,
+          dedupeKey: event.id,
+          resourceType,
+          resourceId: event.resourceId,
+          resourcePath,
+          pacienteId,
+          consultaId,
+        },
       );
     }
     await this.auditarEvento(event);
+  }
+
+  private async aplicarCambioSuscripcion(event: SystemJobEvent, targetEstado: EstadoSuscripcion): Promise<void> {
+    const ref = this.firebase.firestore.collection(COLLECTIONS.suscripciones).doc(event.resourceId);
+    const snap = await ref.get();
+    if (!snap.exists) throw new Error(`Suscripcion ${event.resourceId} no existe.`);
+    const actual = snap.data() as Record<string, unknown>;
+    const estadoActual = typeof actual.estado === 'string' ? actual.estado as EstadoSuscripcion : undefined;
+    if (!estadoActual) throw new Error(`Suscripcion ${event.resourceId} sin estado valido.`);
+    if (estadoActual === targetEstado) return;
+    if (!puedeTransicionarSuscripcion(estadoActual, targetEstado)) {
+      throw new Error(`Transicion de suscripcion invalida: ${estadoActual} -> ${targetEstado}.`);
+    }
+    await ref.set({ estado: targetEstado }, { merge: true });
+  }
+
+  private async marcarCitaNoAsistio(event: SystemJobEvent): Promise<void> {
+    const ref = this.firebase.firestore.collection(COLLECTIONS.citas).doc(event.resourceId);
+    const snap = await ref.get();
+    if (!snap.exists) throw new Error(`Cita ${event.resourceId} no existe.`);
+    const data = snap.data() as Record<string, unknown>;
+    if (data.estado !== 'programada') {
+      throw new Error(`Cita ${event.resourceId} no esta programada.`);
+    }
+    await ref.set({ estado: 'no_asistio' }, { merge: true });
+  }
+
+  private async expirarInvitacion(event: SystemJobEvent): Promise<void> {
+    const ref = this.firebase.firestore.collection(COLLECTIONS.invitaciones).doc(event.resourceId);
+    const snap = await ref.get();
+    if (!snap.exists) throw new Error(`Invitacion ${event.resourceId} no existe.`);
+    const data = snap.data() as Record<string, unknown>;
+    if (data.usadaEn || data.revocadaEn || data.expiradaEn) {
+      throw new Error(`Invitacion ${event.resourceId} ya no esta pendiente.`);
+    }
+    if (typeof data.estado === 'string' && data.estado !== 'pendiente') {
+      throw new Error(`Invitacion ${event.resourceId} no esta pendiente.`);
+    }
+    await ref.set({ expiradaEn: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
   }
 
   private async auditarEvento(event: SystemJobEvent): Promise<void> {

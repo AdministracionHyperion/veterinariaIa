@@ -9,7 +9,8 @@ export function rutaNotificacion(
   if (pacienteId && (n.resourceType === 'consulta' || n.resourceType === 'paciente')) return `/pacientes/${pacienteId}`;
 
   const raw = n.resourcePath?.trim();
-  if (raw?.startsWith('/')) return raw;
+  const rutaDirecta = rutaDirectaSegura(raw);
+  if (rutaDirecta) return rutaDirecta;
   if (raw) {
     const [collection, id, nestedCollection, nestedId] = raw.split('/');
     if (collection === 'pacientes' && id && nestedCollection === 'consultas' && nestedId) {
@@ -42,7 +43,59 @@ export function rutaNotificacion(
   }
 }
 
+export function etiquetaNotificacion(tipo: string | null | undefined, resourceType?: string | null): string {
+  switch (tipo) {
+    case 'cita_recordatorio':
+      return 'Cita';
+    case 'vacunas_pendientes':
+      return 'Vacuna';
+    case 'consumo_80':
+    case 'consumo_100':
+      return 'Consumo';
+    case 'suscripcion_por_vencer':
+    case 'suscripcion_vencida':
+    case 'suscripcion_bloqueada':
+    case 'cuenta_bloqueada':
+      return 'Suscripcion';
+    case 'invitacion_expirada':
+      return 'Invitacion';
+    default:
+      switch (resourceType) {
+        case 'cita':
+          return 'Cita';
+        case 'vacuna':
+          return 'Vacuna';
+        case 'consumo':
+          return 'Consumo';
+        case 'suscripcion':
+          return 'Suscripcion';
+        case 'invitacion':
+          return 'Invitacion';
+        default:
+          return 'Sistema';
+      }
+  }
+}
+
 function cleanId(value: string | null | undefined): string | null {
   const clean = value?.trim();
   return clean ? clean : null;
+}
+
+function rutaDirectaSegura(raw: string | null | undefined): string | null {
+  if (!raw?.startsWith('/')) return null;
+  const rutas = [
+    '/agenda',
+    '/vacunas',
+    '/suscripcion',
+    '/mi-plan',
+    '/plan',
+    '/pacientes',
+    '/entidad',
+    '/veterinaria',
+    '/admin',
+    '/brigadas',
+    '/notificaciones',
+  ];
+  return rutas.some((ruta) => raw === ruta || raw.startsWith(`${ruta}/`)) ? raw : null;
 }

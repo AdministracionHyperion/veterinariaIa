@@ -4,6 +4,10 @@ import { COLLECTIONS, periodoActual } from '../../common/firebase/collections';
 import { AuthUser, Rol, RolV2 } from '../../common/auth/auth-user.interface';
 import { normalizarDiagnosticosEstructurados } from '../consultas/diagnostico-estructurado';
 import { calcularEstadoVacuna } from '../vacunas/vacuna.types';
+import {
+  resolverLimiteHistoriasGlobal,
+  resolverLimiteHistoriasMes,
+} from '../saas/plan-limits';
 
 export interface TopDiagnostico {
   nombre: string;
@@ -109,7 +113,7 @@ export class MetricasService {
     ).size;
     const vacunasResumen = this.resumenVacunas(vacunas, periodo.hoy);
     const citasResumen = this.resumenCitas(citas);
-    const consumoResumen = this.resumenConsumo(consumos, soapGenerados);
+    const consumoResumen = await this.resumenConsumo(user, alcance, consumos, soapGenerados);
 
     return {
       alcance,
@@ -167,10 +171,8 @@ export class MetricasService {
   private visiblePara(user: AuthUser, alcance: Metricas['alcance'], data: Record<string, unknown>): boolean {
     if (alcance === 'global') return true;
     if (alcance === 'entidad') {
-      return Boolean(
-        (user.entidadId && this.str(data.entidadId) === user.entidadId) ||
-          (user.orgId && (this.str(data.orgId) === user.orgId || this.str(data.legacyOrgId) === user.orgId)),
-      );
+      if (user.entidadId) return this.str(data.entidadId) === user.entidadId;
+      return Boolean(user.orgId && (this.str(data.orgId) === user.orgId || this.str(data.legacyOrgId) === user.orgId));
     }
     if (alcance === 'veterinaria') {
       if (user.veterinariaId || user.accountId) {
@@ -192,10 +194,10 @@ export class MetricasService {
   private visibleConsumo(user: AuthUser, alcance: Metricas['alcance'], data: Record<string, unknown>): boolean {
     if (alcance === 'global') return true;
     if (alcance === 'entidad') {
-      return Boolean(
-        (user.entidadId && (this.str(data.entidadId) === user.entidadId || this.str(data.scopeId) === user.entidadId)) ||
-          (user.orgId && this.str(data.orgId) === user.orgId),
-      );
+      if (user.entidadId) {
+        return this.str(data.entidadId) === user.entidadId || this.str(data.scopeId) === user.entidadId;
+      }
+      return Boolean(user.orgId && this.str(data.orgId) === user.orgId);
     }
     if (alcance === 'veterinaria') {
       return Boolean(
@@ -277,19 +279,48 @@ export class MetricasService {
     };
   }
 
-  private resumenConsumo(consumos: Registro[], soapGenerados: number): {
+  private async resumenConsumo(
+    user: AuthUser,
+    alcance: Metricas['alcance'],
+    consumos: Registro[],
+    soapGenerados: number,
+  ): Promise<{
     usados: number;
     limite: number;
     porcentaje: number;
-  } {
-    const usados = consumos.reduce((acc, r) => acc + (this.num(r.data.usados) ?? 0), 0);
-    const limite = consumos.reduce((acc, r) => acc + (this.num(r.data.limite) ?? 0), 0);
+  }> {
+    const consumosResumen = this.consumosParaResumen(user, alcance, consumos);
+    const usados = consumosResumen.reduce((acc, r) => acc + (this.num(r.data.usados) ?? 0), 0);
+    const limitePersistido = consumosResumen.reduce((acc, r) => acc + (this.num(r.data.limite) ?? 0), 0);
+    const limite =
+      limitePersistido > 0
+        ? limitePersistido
+        : alcance === 'global'
+          ? await resolverLimiteHistoriasGlobal(this.firebase)
+          : await resolverLimiteHistoriasMes(this.firebase, user);
     const fallbackUsados = usados > 0 ? usados : soapGenerados;
     return {
       usados: fallbackUsados,
       limite,
       porcentaje: limite > 0 ? Math.min(100, Math.round((fallbackUsados / limite) * 100)) : 0,
     };
+  }
+
+  private consumosParaResumen(user: AuthUser, alcance: Metricas['alcance'], consumos: Registro[]): Registro[] {
+    const planOwnerId =
+      alcance === 'entidad'
+        ? user.entidadId
+        : alcance === 'veterinaria'
+          ? user.veterinariaId ?? user.accountId
+          : undefined;
+    if (!planOwnerId) return consumos;
+    const maestro = consumos.filter(
+      (r) =>
+        this.str(r.data.scopeId) === planOwnerId &&
+        !this.str(r.data.veterinariaId) &&
+        !this.str(r.data.veterinarioId),
+    );
+    return maestro.length > 0 ? maestro : consumos;
   }
 
   private topDiagnosticos(consultasAprobadas: Registro[]): TopDiagnostico[] {

@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck } from 'lucide-react';
 import { useNotificaciones } from '../features/notificaciones/hooks';
-import { rutaNotificacion } from '../features/notificaciones/routing';
+import { etiquetaNotificacion, rutaNotificacion } from '../features/notificaciones/routing';
 import { Button, Card, EmptyState } from '../components/ui/Primitives';
 
 const Notificaciones: React.FC = () => {
@@ -45,6 +45,7 @@ const Notificaciones: React.FC = () => {
         <ul className="grid gap-2">
           {notificaciones.map((n) => {
             const ruta = rutaNotificacion(n);
+            const etiqueta = etiquetaNotificacion(n.tipo, n.resourceType);
             return (
               <li key={n.id}>
                 <button
@@ -58,6 +59,9 @@ const Notificaciones: React.FC = () => {
                     <Bell className="h-4 w-4" />
                   </span>
                   <span className="min-w-0 flex-1">
+                    <span className="mb-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold uppercase text-slate-500">
+                      {etiqueta}
+                    </span>
                     <span className="block text-sm font-bold text-slate-900">{n.titulo}</span>
                     <span className="mt-1 block text-sm leading-5 text-slate-500">{n.cuerpo}</span>
                     <span className="mt-2 block text-xs font-semibold text-slate-400">

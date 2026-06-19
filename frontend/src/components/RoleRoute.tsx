@@ -24,6 +24,9 @@ const RoleRoute: React.FC<{ min: Rol }> = ({ min }) => {
   if (rol === 'superadmin' && minimo !== 'superadmin') {
     return <Navigate to="/" replace />;
   }
+  if (minimo === 'admin_veterinaria' && rol !== 'admin_veterinaria') {
+    return <Navigate to="/" replace />;
+  }
   if (!rol || !minimo || NIVEL[rol] < NIVEL[minimo]) {
     return <Navigate to="/" replace />;
   }

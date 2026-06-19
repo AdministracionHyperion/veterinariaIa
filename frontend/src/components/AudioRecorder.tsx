@@ -1,14 +1,19 @@
 import React, { useCallback, useState, useRef, useEffect } from 'react';
-import { Mic, Square, AlertCircle, RefreshCw } from 'lucide-react';
+import { Mic, Square, AlertCircle, RefreshCw, FileText } from 'lucide-react';
 import { pickSupportedAudioMime } from '../lib/audioMime';
 import { getErrorMessage } from '../lib/errors';
 
 interface AudioRecorderProps {
   onAudioRecorded: (blob: Blob) => void;
   isProcessing?: boolean;
+  onManualFallback?: () => void;
 }
 
-const AudioRecorder: React.FC<AudioRecorderProps> = ({ onAudioRecorded, isProcessing = false }) => {
+const AudioRecorder: React.FC<AudioRecorderProps> = ({
+  onAudioRecorded,
+  isProcessing = false,
+  onManualFallback,
+}) => {
   const [isRecording, setIsRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +84,7 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({ onAudioRecorded, isProces
       startTimer();
     } catch (err: unknown) {
       console.error('Microphone error:', err);
+      onManualFallback?.();
       setError(getErrorMessage(err, 'No se pudo acceder al micrófono. Por favor otorga los permisos necesarios.'));
     }
   };
@@ -99,9 +105,21 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({ onAudioRecorded, isProces
       </p>
 
       {error && (
-        <div className="flex items-start gap-2 bg-red-50 text-red-700 text-xs p-3 rounded-lg w-full mb-4">
-          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-          <span>{error}</span>
+        <div className="mb-4 flex w-full flex-col gap-3 rounded-lg bg-red-50 p-3 text-xs text-red-700">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+          {onManualFallback && (
+            <button
+              type="button"
+              onClick={onManualFallback}
+              className="inline-flex w-fit items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-bold text-red-700 ring-1 ring-red-100 transition hover:bg-red-100"
+            >
+              <FileText className="h-4 w-4" />
+              Usar consulta manual
+            </button>
+          )}
         </div>
       )}
 
@@ -149,9 +167,21 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({ onAudioRecorded, isProces
       )}
 
       {!isRecording && !isProcessing && (
-        <span className="text-xs font-semibold text-slate-400 uppercase tracking-widest mt-4">
-          Hacer clic para iniciar
-        </span>
+        <div className="mt-4 flex flex-col items-center gap-3">
+          <span className="text-xs font-semibold text-slate-400 uppercase tracking-widest">
+            Hacer clic para iniciar
+          </span>
+          {onManualFallback && (
+            <button
+              type="button"
+              onClick={onManualFallback}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 transition hover:border-[#0F6E56] hover:text-[#0F6E56]"
+            >
+              <FileText className="h-4 w-4" />
+              Consulta manual
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
