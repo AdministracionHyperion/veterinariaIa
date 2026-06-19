@@ -5,8 +5,11 @@ import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
 import { TenantService } from './tenant.service';
 import { SuscripcionesService } from '../saas/suscripciones.service';
+import { suscripcionPermiteIa } from '../saas/suscripcion.state';
 import { NotificacionesService } from '../plataforma/notificaciones.service';
 import { AuditoriaService } from '../plataforma/auditoria.service';
+import { SolicitudesTecnicasService } from './solicitudes-tecnicas.service';
+import { DEV_INVITE_SECRET, MIN_INVITE_SECRET_LENGTH } from '../../common/config/env.schema';
 import {
   AccountTypeV2,
   AuthUser,
@@ -45,6 +48,9 @@ interface InvitacionDoc {
   usadaPor?: string;
   revocadaEn?: admin.firestore.Timestamp;
   revocadaPor?: string;
+  expiradaEn?: admin.firestore.Timestamp;
+  estado?: 'pendiente' | 'aceptada' | 'rechazada' | 'revision_tecnica';
+  solicitudTecnicaId?: string;
 }
 
 interface AceptarInvitacionClienteNoConfiable {
@@ -69,6 +75,17 @@ interface InvitacionAceptada {
   vinculoTipo?: VinculoTipoV2;
 }
 
+interface InvitacionPendienteRevisionTecnica {
+  estado: 'pendiente_revision_tecnica';
+  solicitudTecnicaId: string;
+  mensaje: string;
+  orgId: string;
+  rol: Rol;
+  role?: RolInvitacionV2;
+}
+
+export type AceptarInvitacionResultado = InvitacionAceptada | InvitacionPendienteRevisionTecnica;
+
 export interface CrearInvitacionV2Input {
   email: string;
   role: RolInvitacionV2;
@@ -90,12 +107,25 @@ export class InvitacionesService {
     private readonly firebase: FirebaseService,
     private readonly tenant: TenantService,
     private readonly subs: SuscripcionesService,
+    private readonly solicitudesTecnicas: SolicitudesTecnicasService,
     private readonly notificaciones: NotificacionesService,
     private readonly auditoria: AuditoriaService,
   ) {}
 
   private get secret(): string {
-    return process.env.INVITE_SECRET ?? 'vetia-dev-invite-secret-cambiar-en-prod';
+    const configured = process.env.INVITE_SECRET;
+    if (process.env.NODE_ENV === 'production') {
+      if (!configured || configured.trim().length === 0) {
+        throw new Error('INVITE_SECRET obligatorio en produccion.');
+      }
+      if (configured === DEV_INVITE_SECRET) {
+        throw new Error('INVITE_SECRET no puede usar el valor default de desarrollo en produccion.');
+      }
+      if (configured.length < MIN_INVITE_SECRET_LENGTH) {
+        throw new Error('INVITE_SECRET demasiado corto en produccion (min 32 chars).');
+      }
+    }
+    return configured && configured.length > 0 ? configured : DEV_INVITE_SECRET;
   }
 
   private get ttlMs(): number {
@@ -133,6 +163,7 @@ export class InvitacionesService {
     rol: Rol,
     invitador: AuthUser,
   ): Promise<{ token: string; expiraEn: string; invitacionId: string }> {
+    void this.secret;
     this.assertRolLegacyInvitable(rol);
     if (invitador.orgId !== orgId && invitador.rol !== 'superadmin') {
       throw new ForbiddenException('Solo puedes invitar a tu propia organizacion.');
@@ -154,6 +185,7 @@ export class InvitacionesService {
     };
     await ref.set({
       ...doc,
+      estado: 'pendiente',
       creadoEn: admin.firestore.FieldValue.serverTimestamp(),
     });
 
@@ -165,6 +197,18 @@ export class InvitacionesService {
       recurso: ref.id,
       meta: { email: emailNorm, rol },
     });
+    await this.notificaciones.notificarAdminsEntidad(
+      orgId,
+      'miembro_invitado',
+      'Invitacion creada',
+      `Se creo una invitacion para ${emailNorm}.`,
+      {
+        dedupeKey: `miembro_invitado:${ref.id}`,
+        resourceType: 'invitacion',
+        resourceId: ref.id,
+        resourcePath: `${COLLECTIONS.invitaciones}/${ref.id}`,
+      },
+    );
     return { token, expiraEn: new Date(exp).toISOString(), invitacionId: ref.id };
   }
 
@@ -172,6 +216,7 @@ export class InvitacionesService {
     input: CrearInvitacionV2Input,
     invitador: AuthUser,
   ): Promise<{ token: string; expiraEn: string; invitacionId: string }> {
+    void this.secret;
     const scope = this.scopeInvitacionV2(input, invitador);
     const disponibles = await this.subs.asientosDisponibles({ ...invitador, orgId: scope.orgId } as AuthUser);
     if (disponibles.libres <= 0) {
@@ -198,6 +243,7 @@ export class InvitacionesService {
     };
     await ref.set({
       ...doc,
+      estado: 'pendiente',
       creadoEn: admin.firestore.FieldValue.serverTimestamp(),
     });
 
@@ -215,6 +261,18 @@ export class InvitacionesService {
       recurso: ref.id,
       meta: { email: emailNorm, rol: doc.rol, role: doc.role, veterinariaId: doc.veterinariaId },
     });
+    await this.notificaciones.notificarAdminsEntidad(
+      doc.orgId,
+      'miembro_invitado',
+      'Invitacion creada',
+      `Se creo una invitacion para ${emailNorm}.`,
+      {
+        dedupeKey: `miembro_invitado:${ref.id}`,
+        resourceType: 'invitacion',
+        resourceId: ref.id,
+        resourcePath: `${COLLECTIONS.invitaciones}/${ref.id}`,
+      },
+    );
     return { token, expiraEn: new Date(exp).toISOString(), invitacionId: ref.id };
   }
 
@@ -234,7 +292,11 @@ export class InvitacionesService {
       return { revocada: true };
     }
     await ref.set(
-      { revocadaEn: admin.firestore.FieldValue.serverTimestamp(), revocadaPor: invitador.uid },
+      {
+        estado: 'rechazada',
+        revocadaEn: admin.firestore.FieldValue.serverTimestamp(),
+        revocadaPor: invitador.uid,
+      },
       { merge: true },
     );
     await this.auditoria.registrar({
@@ -258,54 +320,54 @@ export class InvitacionesService {
     token: string,
     user: AuthUser,
     _cliente?: AceptarInvitacionClienteNoConfiable,
-  ): Promise<InvitacionAceptada> {
+  ): Promise<AceptarInvitacionResultado> {
     const payload = this.verificar(token);
     const emailUsuario = user.email ? this.normalizarEmail(user.email) : null;
     if (!emailUsuario || emailUsuario !== payload.email) {
       throw new ForbiddenException('El email de tu cuenta no coincide con la invitacion.');
     }
 
-    const ref = this.firebase.firestore.collection(COLLECTIONS.invitaciones).doc(payload.id);
-    const invitacion = await this.firebase.firestore.runTransaction(async (tx) => {
-      const snap = await tx.get(ref);
-      if (!snap.exists) throw new ForbiddenException('Invitacion no encontrada.');
-      const data = snap.data() as InvitacionDoc;
-      const rol = this.validarRolLegacyPersistido(data.rol);
-      const role = this.validarRoleV2Persistido((data as { role?: unknown }).role);
-      if (data.orgId !== payload.orgId || data.email !== payload.email || rol !== payload.rol) {
-        throw new ForbiddenException('Invitacion manipulada.');
-      }
-      if (data.revocadaEn) {
-        throw new ForbiddenException('La invitacion fue revocada.');
-      }
-      if (data.usadaEn) {
-        throw new BadRequestException('La invitacion ya fue utilizada.');
-      }
-      if (Date.now() > data.exp) {
-        throw new ForbiddenException('La invitacion expiro.');
-      }
-      const trusted: InvitacionAceptada = {
-        orgId: data.orgId,
-        rol,
-        role,
-        accountType: data.accountType,
-        accountId: data.accountId,
-        entidadId: data.entidadId,
-        veterinariaId: data.veterinariaId,
-        planOwnerType: data.planOwnerType,
-        planOwnerId: data.planOwnerId,
-        vinculoTipo: data.vinculoTipo,
-      };
-      tx.set(
-        ref,
+    const { invitacion, doc } = await this.leerInvitacionValida(payload);
+    if (doc.estado === 'revision_tecnica' && doc.solicitudTecnicaId) {
+      return this.respuestaRevisionTecnica(invitacion, doc.solicitudTecnicaId);
+    }
+
+    const conflicto = await this.detectarConflictoVinculacion(user);
+    if (conflicto) {
+      const solicitud = await this.solicitudesTecnicas.crearVinculacion({
+        tipo: 'vinculacion_veterinario',
+        emailInvitado: payload.email,
+        uidExistente: user.uid,
+        orgSolicitante: invitacion.orgId,
+        orgActual: conflicto.orgActual,
+        rolSolicitado: invitacion.rol === 'admin' ? 'admin' : 'vet',
+        roleSolicitado: invitacion.role,
+        accountType: invitacion.accountType,
+        accountId: invitacion.accountId,
+        entidadId: invitacion.entidadId,
+        veterinariaId: invitacion.veterinariaId,
+        planOwnerType: invitacion.planOwnerType,
+        planOwnerId: invitacion.planOwnerId,
+        vinculoTipo: invitacion.vinculoTipo,
+        planActual: conflicto.planActual,
+        motivo: conflicto.motivo,
+        conflicto: conflicto.conflicto,
+        creadoPor: doc.creadoPor,
+        invitacionId: payload.id,
+      });
+      await this.firebase.firestore.collection(COLLECTIONS.invitaciones).doc(payload.id).set(
         {
-          usadaEn: admin.firestore.FieldValue.serverTimestamp(),
-          usadaPor: user.uid,
+          estado: 'revision_tecnica',
+          solicitudTecnicaId: solicitud.id,
+          revisionTecnicaEn: admin.firestore.FieldValue.serverTimestamp(),
+          revisionTecnicaUid: user.uid,
         },
         { merge: true },
       );
-      return trusted;
-    });
+      return this.respuestaRevisionTecnica(invitacion, solicitud.id);
+    }
+
+    await this.marcarInvitacionUsada(payload, user.uid);
 
     const miembro = invitacion.role
       ? await this.tenant.asignarMiembroV2({
@@ -334,11 +396,138 @@ export class InvitacionesService {
       'invitacion_aceptada',
       'Nuevo veterinario activo',
       `${user.email ?? user.uid} acepto la invitacion y se unio a la entidad.`,
+      {
+        dedupeKey: `invitacion_aceptada:${payload.id}`,
+        resourceType: 'invitacion',
+        resourceId: payload.id,
+        resourcePath: `${COLLECTIONS.invitaciones}/${payload.id}`,
+      },
     );
     return {
       ...invitacion,
       orgId: miembro.orgId,
       rol: miembro.rol,
+    };
+  }
+
+  private async leerInvitacionValida(
+    payload: PayloadInvitacion,
+  ): Promise<{ invitacion: InvitacionAceptada; doc: InvitacionDoc }> {
+    const snap = await this.firebase.firestore.collection(COLLECTIONS.invitaciones).doc(payload.id).get();
+    if (!snap.exists) throw new ForbiddenException('Invitacion no encontrada.');
+    const doc = snap.data() as InvitacionDoc;
+    const invitacion = this.validarInvitacionPersistida(payload, doc);
+    return { invitacion, doc };
+  }
+
+  private async marcarInvitacionUsada(payload: PayloadInvitacion, uid: string): Promise<void> {
+    const ref = this.firebase.firestore.collection(COLLECTIONS.invitaciones).doc(payload.id);
+    await this.firebase.firestore.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw new ForbiddenException('Invitacion no encontrada.');
+      this.validarInvitacionPersistida(payload, snap.data() as InvitacionDoc);
+      tx.set(
+        ref,
+        {
+          estado: 'aceptada',
+          usadaEn: admin.firestore.FieldValue.serverTimestamp(),
+          usadaPor: uid,
+        },
+        { merge: true },
+      );
+    });
+  }
+
+  private validarInvitacionPersistida(payload: PayloadInvitacion, data: InvitacionDoc): InvitacionAceptada {
+    const rol = this.validarRolLegacyPersistido(data.rol);
+    const role = this.validarRoleV2Persistido((data as { role?: unknown }).role);
+    if (data.orgId !== payload.orgId || data.email !== payload.email || rol !== payload.rol) {
+      throw new ForbiddenException('Invitacion manipulada.');
+    }
+    if (data.revocadaEn || data.estado === 'rechazada') {
+      throw new ForbiddenException('La invitacion fue revocada.');
+    }
+    if (data.usadaEn || data.estado === 'aceptada') {
+      throw new BadRequestException('La invitacion ya fue utilizada.');
+    }
+    if (data.expiradaEn || Date.now() > data.exp) {
+      throw new ForbiddenException('La invitacion expiro.');
+    }
+    return {
+      orgId: data.orgId,
+      rol,
+      role,
+      accountType: data.accountType,
+      accountId: data.accountId,
+      entidadId: data.entidadId,
+      veterinariaId: data.veterinariaId,
+      planOwnerType: data.planOwnerType,
+      planOwnerId: data.planOwnerId,
+      vinculoTipo: data.vinculoTipo,
+    };
+  }
+
+  private respuestaRevisionTecnica(
+    invitacion: InvitacionAceptada,
+    solicitudTecnicaId: string,
+  ): InvitacionPendienteRevisionTecnica {
+    return {
+      estado: 'pendiente_revision_tecnica',
+      solicitudTecnicaId,
+      mensaje: 'La vinculacion quedo pendiente de revision por Area Tecnica.',
+      orgId: invitacion.orgId,
+      rol: invitacion.rol,
+      role: invitacion.role,
+    };
+  }
+
+  private async detectarConflictoVinculacion(user: AuthUser): Promise<{
+    orgActual?: string;
+    planActual?: Record<string, unknown>;
+    motivo: string;
+    conflicto: string;
+  } | null> {
+    const [legacy, membership, suscripcion] = await Promise.all([
+      this.tenant.obtenerMiembro(user.uid).catch(() => null),
+      this.tenant.obtenerMembershipV2(user.uid, user.membershipId).catch(() => null),
+      this.subs.obtenerDeUsuario(user).catch(() => null),
+    ]);
+    const orgActual =
+      membership?.orgId ??
+      legacy?.orgId ??
+      user.orgId ??
+      membership?.accountId ??
+      legacy?.accountId ??
+      user.accountId ??
+      user.planOwnerId;
+    const tieneOrganizacion = Boolean(orgActual);
+    const tienePlanActivo = Boolean(suscripcion?.estado && suscripcionPermiteIa(suscripcion.estado));
+    if (!tieneOrganizacion && !tienePlanActivo) return null;
+
+    const motivos = [
+      tieneOrganizacion ? 'usuario_con_organizacion' : null,
+      tienePlanActivo ? 'usuario_con_plan_activo' : null,
+    ].filter(Boolean);
+    return {
+      orgActual,
+      planActual: suscripcion
+        ? {
+            id: suscripcion.id,
+            planId: suscripcion.planId,
+            estado: suscripcion.estado,
+            orgId: suscripcion.orgId,
+            veterinarioId: suscripcion.veterinarioId,
+            planOwnerType: suscripcion.planOwnerType,
+            planOwnerId: suscripcion.planOwnerId,
+          }
+        : undefined,
+      motivo: motivos.join(','),
+      conflicto:
+        tieneOrganizacion && tienePlanActivo
+          ? 'El usuario ya pertenece a una organizacion y tiene un plan activo.'
+          : tieneOrganizacion
+            ? 'El usuario ya pertenece a una organizacion.'
+            : 'El usuario tiene un plan activo.',
     };
   }
 

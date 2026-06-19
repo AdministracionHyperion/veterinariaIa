@@ -1,4 +1,7 @@
-import { validateEnv } from '../../src/common/config/env.schema';
+import { DEV_INVITE_SECRET, validateEnv } from '../../src/common/config/env.schema';
+
+const STRONG_INVITE_SECRET = 'invite-secret-produccion-valido-test-only-48-chars';
+const STRONG_WORKER_SECRET = 'worker-secret-produccion-min-32-chars';
 
 // Validacion de entorno: defaults sanos en dev, coercion de tipos y fail-fast en prod.
 describe('validateEnv', () => {
@@ -10,6 +13,7 @@ describe('validateEnv', () => {
     expect(env.STT_PROVIDER).toBe('openai');
     expect(env.LLM_PROVIDER).toBe('anthropic');
     expect(env.SESSION_INACTIVITY_HOURS).toBe(8);
+    expect(env.INVITE_SECRET).toBe(DEV_INVITE_SECRET);
   });
 
   it('coerce PORT string a number', () => {
@@ -27,9 +31,62 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ PORT: 'abc' } as unknown as NodeJS.ProcessEnv)).toThrow(/PORT/);
   });
 
+  it('en produccion exige INVITE_SECRET', () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: 'production',
+        LLM_PROVIDER: 'anthropic',
+        STT_PROVIDER: 'openai',
+        ANTHROPIC_API_KEY: 'k',
+        OPENAI_API_KEY: 'k',
+        IA_WORKER_SECRET: STRONG_WORKER_SECRET,
+      } as NodeJS.ProcessEnv),
+    ).toThrow(/INVITE_SECRET/);
+  });
+
+  it('en produccion rechaza INVITE_SECRET corto', () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: 'production',
+        LLM_PROVIDER: 'anthropic',
+        STT_PROVIDER: 'openai',
+        ANTHROPIC_API_KEY: 'k',
+        OPENAI_API_KEY: 'k',
+        IA_WORKER_SECRET: STRONG_WORKER_SECRET,
+        INVITE_SECRET: 'corto',
+      } as NodeJS.ProcessEnv),
+    ).toThrow(/INVITE_SECRET/);
+  });
+
+  it('en produccion rechaza el default dev de INVITE_SECRET', () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: 'production',
+        LLM_PROVIDER: 'anthropic',
+        STT_PROVIDER: 'openai',
+        ANTHROPIC_API_KEY: 'k',
+        OPENAI_API_KEY: 'k',
+        IA_WORKER_SECRET: STRONG_WORKER_SECRET,
+        INVITE_SECRET: DEV_INVITE_SECRET,
+      } as NodeJS.ProcessEnv),
+    ).toThrow(/INVITE_SECRET/);
+  });
+
+  it('en test permite el default dev de INVITE_SECRET', () => {
+    const env = validateEnv({ NODE_ENV: 'test' } as NodeJS.ProcessEnv);
+    expect(env.INVITE_SECRET).toBe(DEV_INVITE_SECRET);
+  });
+
   it('en produccion exige ANTHROPIC_API_KEY si LLM_PROVIDER=anthropic', () => {
     expect(() =>
-      validateEnv({ NODE_ENV: 'production', LLM_PROVIDER: 'anthropic', STT_PROVIDER: 'gemini', GEMINI_API_KEY: 'g' } as unknown as NodeJS.ProcessEnv),
+      validateEnv({
+        NODE_ENV: 'production',
+        LLM_PROVIDER: 'anthropic',
+        STT_PROVIDER: 'gemini',
+        GEMINI_API_KEY: 'g',
+        IA_WORKER_SECRET: STRONG_WORKER_SECRET,
+        INVITE_SECRET: STRONG_INVITE_SECRET,
+      } as unknown as NodeJS.ProcessEnv),
     ).toThrow(/ANTHROPIC_API_KEY/);
   });
 
@@ -41,14 +98,17 @@ describe('validateEnv', () => {
         STT_PROVIDER: 'gemini',
         GEMINI_API_KEY: 'g',
         QUEUE_DRIVER: 'cloudtasks',
+        IA_WORKER_SECRET: STRONG_WORKER_SECRET,
+        INVITE_SECRET: STRONG_INVITE_SECRET,
       } as unknown as NodeJS.ProcessEnv),
     ).toThrow(/IA_WORKER_URL/);
   });
 
-  it('produccion contra emulador es permisiva (no exige claves)', () => {
+  it('produccion contra emulador es permisiva con proveedores, pero exige INVITE_SECRET fuerte', () => {
     const env = validateEnv({
       NODE_ENV: 'production',
       FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
+      INVITE_SECRET: STRONG_INVITE_SECRET,
     } as unknown as NodeJS.ProcessEnv);
     expect(env.NODE_ENV).toBe('production');
   });
@@ -61,6 +121,7 @@ describe('validateEnv', () => {
         STT_PROVIDER: 'openai',
         ANTHROPIC_API_KEY: 'k',
         OPENAI_API_KEY: 'k',
+        INVITE_SECRET: STRONG_INVITE_SECRET,
       } as NodeJS.ProcessEnv),
     ).toThrow(/IA_WORKER_SECRET/);
   });
@@ -74,7 +135,8 @@ describe('validateEnv', () => {
       OPENAI_API_KEY: 'sk-openai-x',
       QUEUE_DRIVER: 'cloudtasks',
       IA_WORKER_URL: 'https://run.app/v1/ia/procesar',
-      IA_WORKER_SECRET: 'secreto-worker-produccion-min-32-chars',
+      IA_WORKER_SECRET: STRONG_WORKER_SECRET,
+      INVITE_SECRET: STRONG_INVITE_SECRET,
     } as unknown as NodeJS.ProcessEnv);
     expect(env.LLM_PROVIDER).toBe('anthropic');
   });

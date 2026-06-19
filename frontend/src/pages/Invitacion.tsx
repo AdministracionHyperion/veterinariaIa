@@ -9,13 +9,18 @@ const Invitacion: React.FC = () => {
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
   const navigate = useNavigate();
-  const [estado, setEstado] = useState<'idle' | 'cargando' | 'ok' | 'error'>('idle');
+  const [estado, setEstado] = useState<'idle' | 'cargando' | 'ok' | 'pendiente' | 'error'>('idle');
   const [mensaje, setMensaje] = useState('');
 
   const aceptar = async () => {
     setEstado('cargando');
     try {
       const res = await aceptarInvitacion(token);
+      if ('estado' in res && res.estado === 'pendiente_revision_tecnica') {
+        setEstado('pendiente');
+        setMensaje(res.mensaje || 'La vinculacion quedo pendiente de revision tecnica.');
+        return;
+      }
       setEstado('ok');
       setMensaje(`Te uniste a la organizacion ${res.orgId} como ${res.rol}.`);
       setTimeout(() => navigate('/'), 1500);
@@ -32,7 +37,7 @@ const Invitacion: React.FC = () => {
           Invitacion a Vethos AI
         </h1>
         {!token && <p style={{ color: 'var(--danger)' }}>Falta el token de invitacion en el enlace.</p>}
-        {token && estado !== 'ok' && (
+        {token && estado !== 'ok' && estado !== 'pendiente' && (
           <>
             <p style={{ color: 'var(--muted)', marginBottom: 16 }}>
               Acepta la invitacion para unirte a la entidad. El enlace es valido por 48 horas.
@@ -45,7 +50,15 @@ const Invitacion: React.FC = () => {
         {mensaje && (
           <p
             role="alert"
-            style={{ marginTop: 16, color: estado === 'error' ? 'var(--danger)' : 'var(--success)' }}
+            style={{
+              marginTop: 16,
+              color:
+                estado === 'error'
+                  ? 'var(--danger)'
+                  : estado === 'pendiente'
+                    ? '#92400e'
+                    : 'var(--success)',
+            }}
           >
             {mensaje}
           </p>

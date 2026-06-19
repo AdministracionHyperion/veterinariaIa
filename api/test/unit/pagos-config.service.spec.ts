@@ -214,6 +214,7 @@ describe('validateEnv — Wompi global opcional', () => {
         OPENAI_API_KEY: 'sk-test',
         ANTHROPIC_API_KEY: 'sk-ant-test',
         IA_WORKER_SECRET: 'x'.repeat(32),
+        INVITE_SECRET: 'invite-secret-produccion-valido-test-only-48-chars',
       }),
     ).not.toThrow();
   });

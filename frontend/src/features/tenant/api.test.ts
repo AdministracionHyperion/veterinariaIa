@@ -3,12 +3,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../lib/apiClient', () => ({
   apiClient: {
     get: vi.fn(),
+    post: vi.fn(),
     patch: vi.fn(),
   },
 }));
 
 import { apiClient } from '../../lib/apiClient';
-import { actualizarMe, obtenerMe } from './api';
+import {
+  aceptarInvitacion,
+  actualizarMe,
+  aprobarSolicitudTecnica,
+  listarSolicitudesTecnicas,
+  obtenerMe,
+  rechazarSolicitudTecnica,
+} from './api';
 
 describe('tenant/api me', () => {
   beforeEach(() => {
@@ -44,5 +52,38 @@ describe('tenant/api me', () => {
     });
     await actualizarMe({ telefono: '999' });
     expect(apiClient.patch).toHaveBeenCalledWith('/v1/me', { telefono: '999' });
+  });
+
+  it('aceptarInvitacion soporta estado pendiente de revision tecnica', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({
+      data: {
+        estado: 'pendiente_revision_tecnica',
+        solicitudTecnicaId: 'sol1',
+        mensaje: 'Revision pendiente.',
+        orgId: 'orgA',
+        rol: 'vet',
+      },
+    });
+    const res = await aceptarInvitacion('tok');
+    expect(apiClient.post).toHaveBeenCalledWith('/v1/invitaciones/aceptar', { token: 'tok' });
+    expect('estado' in res ? res.estado : null).toBe('pendiente_revision_tecnica');
+  });
+
+  it('solicitudes tecnicas lista y resuelve por /v1', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: [{ id: 'sol1', estado: 'pendiente' }] });
+    await listarSolicitudesTecnicas('pendiente');
+    expect(apiClient.get).toHaveBeenCalledWith('/v1/solicitudes-tecnicas', {
+      params: { estado: 'pendiente' },
+    });
+
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { id: 'sol1', estado: 'aprobada' } });
+    await aprobarSolicitudTecnica('sol1', 'ok');
+    expect(apiClient.post).toHaveBeenCalledWith('/v1/solicitudes-tecnicas/sol1/aprobar', {
+      decisionTecnica: 'ok',
+    });
+    await rechazarSolicitudTecnica('sol1', 'no');
+    expect(apiClient.post).toHaveBeenCalledWith('/v1/solicitudes-tecnicas/sol1/rechazar', {
+      decisionTecnica: 'no',
+    });
   });
 });

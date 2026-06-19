@@ -19,6 +19,40 @@ export interface Miembro {
   bloqueado: boolean;
 }
 
+export type EstadoSolicitudTecnica = 'pendiente' | 'aprobada' | 'rechazada' | 'resuelta';
+
+export interface SolicitudTecnica {
+  id: string;
+  tipo: 'vinculacion_veterinario';
+  estado: EstadoSolicitudTecnica;
+  emailInvitado: string;
+  uidExistente?: string;
+  orgSolicitante: string;
+  orgActual?: string;
+  rolSolicitado: MiembroRol;
+  roleSolicitado?: PerfilRolV2;
+  motivo?: string;
+  conflicto?: string;
+  decisionTecnica?: string;
+  creadoPor: string;
+  resueltoPor?: string;
+  invitacionId?: string;
+  creadoEn?: unknown;
+  actualizadoEn?: unknown;
+  resueltoEn?: unknown;
+}
+
+export type AceptarInvitacionResponse =
+  | { orgId: string; rol: string; role?: PerfilRolV2 }
+  | {
+      estado: 'pendiente_revision_tecnica';
+      solicitudTecnicaId: string;
+      mensaje: string;
+      orgId: string;
+      rol: string;
+      role?: PerfilRolV2;
+    };
+
 export interface MeProfile {
   uid: string;
   email: string | null;
@@ -93,9 +127,48 @@ export const crearInvitacionVeterinaria = async (
   return res.data;
 };
 
-export const aceptarInvitacion = async (token: string): Promise<{ orgId: string; rol: string }> => {
-  const res = await apiClient.post<{ orgId: string; rol: string }>('/v1/invitaciones/aceptar', {
+export const aceptarInvitacion = async (token: string): Promise<AceptarInvitacionResponse> => {
+  const res = await apiClient.post<AceptarInvitacionResponse>('/v1/invitaciones/aceptar', {
     token,
+  });
+  return res.data;
+};
+
+export const listarSolicitudesTecnicas = async (
+  estado?: EstadoSolicitudTecnica,
+): Promise<SolicitudTecnica[]> => {
+  const res = estado
+    ? await apiClient.get<SolicitudTecnica[]>('/v1/solicitudes-tecnicas', { params: { estado } })
+    : await apiClient.get<SolicitudTecnica[]>('/v1/solicitudes-tecnicas');
+  return res.data ?? [];
+};
+
+export const aprobarSolicitudTecnica = async (
+  id: string,
+  decisionTecnica?: string,
+): Promise<SolicitudTecnica> => {
+  const res = await apiClient.post<SolicitudTecnica>(`/v1/solicitudes-tecnicas/${id}/aprobar`, {
+    decisionTecnica,
+  });
+  return res.data;
+};
+
+export const rechazarSolicitudTecnica = async (
+  id: string,
+  decisionTecnica?: string,
+): Promise<SolicitudTecnica> => {
+  const res = await apiClient.post<SolicitudTecnica>(`/v1/solicitudes-tecnicas/${id}/rechazar`, {
+    decisionTecnica,
+  });
+  return res.data;
+};
+
+export const resolverSolicitudTecnica = async (
+  id: string,
+  decisionTecnica?: string,
+): Promise<SolicitudTecnica> => {
+  const res = await apiClient.post<SolicitudTecnica>(`/v1/solicitudes-tecnicas/${id}/resolver`, {
+    decisionTecnica,
   });
   return res.data;
 };

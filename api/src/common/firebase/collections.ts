@@ -20,6 +20,7 @@ export const COLLECTIONS = {
   notificaciones: 'notificaciones',
   auditoria: 'auditoria',
   invitaciones: 'invitaciones',
+  solicitudesTecnicas: 'solicitudesTecnicas',
   jobEventos: 'jobEventos',
   configuracion: 'configuracion',
 } as const;

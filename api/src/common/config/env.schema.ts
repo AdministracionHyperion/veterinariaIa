@@ -8,6 +8,9 @@
 // de una consulta clinica.
 import { z } from 'zod';
 
+export const DEV_INVITE_SECRET = 'vetia-dev-invite-secret-cambiar-en-prod';
+export const MIN_INVITE_SECRET_LENGTH = 32;
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -77,20 +80,38 @@ export const envSchema = z
     SESSION_INACTIVITY_HOURS: z.coerce.number().positive().default(8),
 
     // Secreto para firmar tokens de invitacion (enlace unico 48h). En prod, secreto fuerte.
-    INVITE_SECRET: z.string().default('vetia-dev-invite-secret-cambiar-en-prod'),
+    INVITE_SECRET: z.string().default(DEV_INVITE_SECRET),
     INVITE_TTL_HORAS: z.coerce.number().positive().default(48),
   })
   .superRefine((env, ctx) => {
-    // En produccion real (no emulador) exigimos las claves de los proveedores elegidos.
-    const usaEmulador = !!env.FIRESTORE_EMULATOR_HOST;
-    const esProd = env.NODE_ENV === 'production' && !usaEmulador;
-    if (!esProd) return;
-
     const requerir = (cond: boolean, campo: string, motivo: string): void => {
       if (cond) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: [campo], message: motivo });
       }
     };
+
+    if (env.NODE_ENV === 'production') {
+      requerir(
+        !env.INVITE_SECRET || env.INVITE_SECRET.trim().length === 0,
+        'INVITE_SECRET',
+        'obligatorio en produccion (min 32 chars; recomendado 48+).',
+      );
+      requerir(
+        env.INVITE_SECRET === DEV_INVITE_SECRET,
+        'INVITE_SECRET',
+        'no puede usar el valor default de desarrollo en produccion.',
+      );
+      requerir(
+        !!env.INVITE_SECRET && env.INVITE_SECRET.length < MIN_INVITE_SECRET_LENGTH,
+        'INVITE_SECRET',
+        'demasiado corto en produccion (min 32 chars; recomendado 48+).',
+      );
+    }
+
+    // En produccion real (no emulador) exigimos las claves de los proveedores elegidos.
+    const usaEmulador = !!env.FIRESTORE_EMULATOR_HOST;
+    const esProd = env.NODE_ENV === 'production' && !usaEmulador;
+    if (!esProd) return;
 
     requerir(env.IA_MOCK, 'IA_MOCK', 'no permitido en produccion (solo dev/test)');
     requerir(env.EMAIL_MOCK, 'EMAIL_MOCK', 'no permitido en produccion (solo dev/test)');

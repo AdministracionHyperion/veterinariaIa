@@ -4,10 +4,13 @@ import { TenantService } from '../../src/modules/tenant/tenant.service';
 import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
 import { NotificacionesService } from '../../src/modules/plataforma/notificaciones.service';
 import { AuditoriaService } from '../../src/modules/plataforma/auditoria.service';
+import { SolicitudesTecnicasService } from '../../src/modules/tenant/solicitudes-tecnicas.service';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
+import { DEV_INVITE_SECRET } from '../../src/common/config/env.schema';
 import { fakeFirebase } from './saas.fakes';
 
 const admin: AuthUser = { uid: 'admin1', orgId: 'orgA', rol: 'admin', email: 'admin@x.com' };
+const STRONG_INVITE_SECRET = 'invite-secret-produccion-valido-test-only-48-chars';
 
 function build(libres = 3) {
   const { fb, fs } = fakeFirebase();
@@ -26,14 +29,24 @@ function build(libres = 3) {
       planOwnerId: input.planOwnerId,
       vinculoTipo: input.vinculoTipo,
     })),
+    obtenerMiembro: jest.fn(async () => null),
+    obtenerMembershipV2: jest.fn(async () => null),
   } as unknown as TenantService;
   const subs = {
     asientosDisponibles: jest.fn(async () => ({ usados: 1, max: 1 + libres, libres })),
+    obtenerDeUsuario: jest.fn(async () => null),
   } as unknown as SuscripcionesService;
+  const solicitudes = {
+    crearVinculacion: jest.fn(async (input: Record<string, unknown>) => ({
+      id: 'solicitud_1',
+      estado: 'pendiente',
+      ...input,
+    })),
+  } as unknown as SolicitudesTecnicasService;
   const notis = { notificarAdminsEntidad: jest.fn(async () => undefined) } as unknown as NotificacionesService;
   const auditoria = { registrar: jest.fn(async () => ({ id: 'log' })) } as unknown as AuditoriaService;
-  const svc = new InvitacionesService(fb, tenant, subs, notis, auditoria);
-  return { svc, tenant, notis, auditoria, fs };
+  const svc = new InvitacionesService(fb, tenant, subs, solicitudes, notis, auditoria);
+  return { svc, tenant, subs, solicitudes, notis, auditoria, fs };
 }
 
 async function crearInvitacionConScopeV2() {
@@ -101,6 +114,40 @@ describe('InvitacionesService', () => {
     expect(() => svc.verificar(`${b64}.firmamala`)).toThrow(ForbiddenException);
   });
 
+  it('en produccion no firma ni persiste invitacion sin INVITE_SECRET fuerte', async () => {
+    process.env = { ...OLD, NODE_ENV: 'production', INVITE_SECRET: '', INVITE_TTL_HORAS: '48' };
+    const { svc, fs } = build();
+
+    await expect(svc.crear('orgA', 'vet@x.com', 'vet', admin)).rejects.toThrow(/INVITE_SECRET/);
+    expect([...fs.store.keys()].filter((key) => key.startsWith('invitaciones/'))).toHaveLength(0);
+  });
+
+  it('en produccion rechaza el default dev de INVITE_SECRET', async () => {
+    process.env = {
+      ...OLD,
+      NODE_ENV: 'production',
+      INVITE_SECRET: DEV_INVITE_SECRET,
+      INVITE_TTL_HORAS: '48',
+    };
+    const { svc } = build();
+
+    await expect(svc.crear('orgA', 'vet@x.com', 'vet', admin)).rejects.toThrow(/INVITE_SECRET/);
+  });
+
+  it('en produccion firma y verifica tokens con INVITE_SECRET fuerte', async () => {
+    process.env = {
+      ...OLD,
+      NODE_ENV: 'production',
+      INVITE_SECRET: STRONG_INVITE_SECRET,
+      INVITE_TTL_HORAS: '48',
+    };
+    const { svc } = build();
+
+    const { token } = await svc.crear('orgA', 'vet@x.com', 'vet', admin);
+
+    expect(svc.verificar(token)).toMatchObject({ orgId: 'orgA', email: 'vet@x.com', rol: 'vet' });
+  });
+
   it('rechaza token expirado (TTL negativo)', async () => {
     process.env.INVITE_TTL_HORAS = '-1';
     const { svc } = build();
@@ -109,12 +156,70 @@ describe('InvitacionesService', () => {
   });
 
   it('aceptar crea el miembro cuando el email coincide', async () => {
-    const { svc, tenant, notis } = build();
+    const { svc, tenant, solicitudes, notis } = build();
     const { token } = await svc.crear('orgA', 'vet@x.com', 'vet', admin);
     const res = await svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' });
     expect(res.orgId).toBe('orgA');
     expect(tenant.asignarMiembro).toHaveBeenCalledWith('orgA', 'nuevoVet', 'vet');
+    expect(solicitudes.crearVinculacion).not.toHaveBeenCalled();
     expect(notis.notificarAdminsEntidad).toHaveBeenCalled();
+  });
+
+  it('usuario existente sin organizacion ni plan se vincula normalmente', async () => {
+    const { svc, tenant, subs, solicitudes } = build();
+    const { token } = await svc.crear('orgA', 'vet@x.com', 'vet', admin);
+    await svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' });
+
+    expect(tenant.obtenerMiembro).toHaveBeenCalledWith('nuevoVet');
+    expect(subs.obtenerDeUsuario).toHaveBeenCalled();
+    expect(tenant.asignarMiembro).toHaveBeenCalled();
+    expect(solicitudes.crearVinculacion).not.toHaveBeenCalled();
+  });
+
+  it('usuario existente con organizacion crea solicitud tecnica y no aplica claims', async () => {
+    const { svc, tenant, solicitudes, fs } = build();
+    (tenant.obtenerMiembro as jest.Mock).mockResolvedValueOnce({ orgId: 'orgB', rol: 'vet' });
+    const { token, invitacionId } = await svc.crear('orgA', 'vet@x.com', 'vet', admin);
+
+    const res = await svc.aceptar(token, { uid: 'vetExistente', email: 'vet@x.com' });
+
+    expect('estado' in res ? res.estado : null).toBe('pendiente_revision_tecnica');
+    expect(solicitudes.crearVinculacion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        uidExistente: 'vetExistente',
+        orgSolicitante: 'orgA',
+        orgActual: 'orgB',
+        conflicto: expect.stringMatching(/organizacion/i),
+      }),
+    );
+    expect(tenant.asignarMiembro).not.toHaveBeenCalled();
+    expect(fs.store.get(`invitaciones/${invitacionId}`)).toMatchObject({
+      estado: 'revision_tecnica',
+      solicitudTecnicaId: 'solicitud_1',
+    });
+  });
+
+  it('usuario existente con plan activo crea solicitud tecnica', async () => {
+    const { svc, tenant, subs, solicitudes } = build();
+    (subs.obtenerDeUsuario as jest.Mock).mockResolvedValueOnce({
+      id: 'sub1',
+      planId: 'pro',
+      estado: 'activa',
+      veterinarioId: 'vetExistente',
+    });
+    const { token } = await svc.crear('orgA', 'vet@x.com', 'vet', admin);
+
+    const res = await svc.aceptar(token, { uid: 'vetExistente', email: 'vet@x.com' });
+
+    expect('estado' in res ? res.estado : null).toBe('pendiente_revision_tecnica');
+    expect(solicitudes.crearVinculacion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        uidExistente: 'vetExistente',
+        planActual: expect.objectContaining({ id: 'sub1', estado: 'activa' }),
+        conflicto: expect.stringMatching(/plan activo/i),
+      }),
+    );
+    expect(tenant.asignarMiembro).not.toHaveBeenCalled();
   });
 
   it('aceptar ignora role=superadmin enviado por cliente y conserva el rol de la invitacion', async () => {

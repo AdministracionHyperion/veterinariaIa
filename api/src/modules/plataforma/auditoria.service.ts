@@ -30,6 +30,16 @@ export type AccionAuditada =
   | 'invitacion.aceptar'
   | 'invitacion.revocar'
   | 'invitacion.expirada'
+  | 'solicitud_tecnica.crear'
+  | 'solicitud_tecnica.aprobar'
+  | 'solicitud_tecnica.rechazar'
+  | 'solicitud_tecnica.resolver'
+  | 'claims.aplicar'
+  | 'organizacion.editar'
+  | 'veterinaria.crear'
+  | 'veterinaria.editar'
+  | 'miembro.activar'
+  | 'miembro.desactivar'
   | 'email.historial';
 
 export interface RegistroAuditoria {
