@@ -4,9 +4,24 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AdminVeterinaria from './AdminVeterinaria';
 
-const { mockUseMe, mockCrearInvitacionVeterinaria } = vi.hoisted(() => ({
+const {
+  mockUseMe,
+  mockCrearInvitacionVeterinaria,
+  mockListarSolicitudesTecnicas,
+  mockObtenerVeterinariaBackoffice,
+  mockActualizarVeterinariaBackoffice,
+  mockListarMiembrosBackoffice,
+  mockListarConsumosBackoffice,
+  mockSetBloqueoMiembroBackoffice,
+} = vi.hoisted(() => ({
   mockUseMe: vi.fn(),
   mockCrearInvitacionVeterinaria: vi.fn(),
+  mockListarSolicitudesTecnicas: vi.fn(),
+  mockObtenerVeterinariaBackoffice: vi.fn(),
+  mockActualizarVeterinariaBackoffice: vi.fn(),
+  mockListarMiembrosBackoffice: vi.fn(),
+  mockListarConsumosBackoffice: vi.fn(),
+  mockSetBloqueoMiembroBackoffice: vi.fn(),
 }));
 
 vi.mock('../features/tenant/hooks', () => ({
@@ -15,6 +30,15 @@ vi.mock('../features/tenant/hooks', () => ({
 
 vi.mock('../features/tenant/api', () => ({
   crearInvitacionVeterinaria: mockCrearInvitacionVeterinaria,
+  listarSolicitudesTecnicas: mockListarSolicitudesTecnicas,
+}));
+
+vi.mock('../features/backoffice/api', () => ({
+  obtenerVeterinariaBackoffice: mockObtenerVeterinariaBackoffice,
+  actualizarVeterinariaBackoffice: mockActualizarVeterinariaBackoffice,
+  listarMiembrosBackoffice: mockListarMiembrosBackoffice,
+  listarConsumosBackoffice: mockListarConsumosBackoffice,
+  setBloqueoMiembroBackoffice: mockSetBloqueoMiembroBackoffice,
 }));
 
 vi.mock('../features/metricas/MetricsPanel', () => ({
@@ -56,6 +80,40 @@ describe('AdminVeterinaria', () => {
       token: 'tok_vet',
       expiraEn: '2026-06-19T00:00:00.000Z',
     });
+    mockListarSolicitudesTecnicas.mockResolvedValue([]);
+    mockObtenerVeterinariaBackoffice.mockResolvedValue({
+      id: 'vetclin_1',
+      nombre: 'Clinica Norte',
+      estado: 'activa',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+      accountType: 'veterinaria',
+      accountId: 'vetclin_1',
+    });
+    mockActualizarVeterinariaBackoffice.mockResolvedValue({ id: 'vetclin_1', nombre: 'Clinica Norte' });
+    mockListarMiembrosBackoffice.mockResolvedValue([
+      {
+        id: 'm_vet1',
+        uid: 'vet1',
+        email: 'vet1@clinica.com',
+        rol: 'vet',
+        role: 'veterinario',
+        veterinariaId: 'vetclin_1',
+        bloqueado: false,
+      },
+    ]);
+    mockListarConsumosBackoffice.mockResolvedValue([
+      {
+        id: 'vet_vet1_2026-06',
+        scopeId: 'vet_vet1',
+        veterinarioId: 'vet1',
+        periodo: '2026-06',
+        usados: 4,
+        limite: 10,
+        bloqueado: false,
+      },
+    ]);
+    mockSetBloqueoMiembroBackoffice.mockResolvedValue({ id: 'm_vet1', uid: 'vet1', bloqueado: true });
   });
 
   it('muestra modulos de veterinaria sin Vista Entidad ni soporte', () => {
@@ -64,7 +122,7 @@ describe('AdminVeterinaria', () => {
     expect(screen.getByText('Mi veterinaria')).toBeInTheDocument();
     expect(screen.getByText('Pacientes de la veterinaria')).toBeInTheDocument();
     expect(screen.getByText('Agenda operativa')).toBeInTheDocument();
-    expect(screen.getByText('Equipo clinico')).toBeInTheDocument();
+    expect(screen.getAllByText('Equipo clinico').length).toBeGreaterThan(0);
     expect(screen.queryByText(/Vista Entidad/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Soporte Plataforma/i)).not.toBeInTheDocument();
   });
@@ -88,5 +146,18 @@ describe('AdminVeterinaria', () => {
       });
     });
     expect(await screen.findByText(/tok_vet/)).toBeInTheDocument();
+  });
+
+  it('muestra datos, miembros y consumo filtrados de la clinica', async () => {
+    renderAdminVeterinaria();
+
+    expect(await screen.findByDisplayValue('Clinica Norte')).toBeInTheDocument();
+    expect(await screen.findByText(/vet1@clinica\.com/)).toBeInTheDocument();
+    expect(await screen.findByText(/vet1 - 2026-06/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /desactivar/i }));
+    await waitFor(() => {
+      expect(mockSetBloqueoMiembroBackoffice).toHaveBeenCalledWith('m_vet1', true);
+    });
   });
 });

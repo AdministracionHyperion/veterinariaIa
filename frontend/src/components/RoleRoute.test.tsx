@@ -53,6 +53,12 @@ describe('RoleRoute /entidad', () => {
     expect(screen.getByText('Inicio')).toBeInTheDocument();
   });
 
+  it('muestra spinner mientras carga permisos', () => {
+    renderGuard({ rol: 'admin_entidad', loading: true });
+    expect(screen.getByText('Cargando permisos...')).toBeInTheDocument();
+    expect(screen.queryByText('Panel Entidad')).not.toBeInTheDocument();
+  });
+
   it('permite admin legacy como admin_entidad', () => {
     renderGuard({ rol: 'admin' });
     expect(screen.getByText('Panel Entidad')).toBeInTheDocument();

@@ -3,6 +3,7 @@ import { Navigate, Outlet } from 'react-router-dom';
 import { useMe } from '../features/tenant/hooks';
 import { normalizarRol } from '../lib/rbac';
 import type { Rol, RolCanonico } from '../lib/rbac';
+import RouteLoadingSpinner from './RouteLoadingSpinner';
 
 // Guard de ruta por rol. Superadmin es soporte/plataforma explicito, no
 // fallback tenant. Legacy: admin => admin_entidad, vet => veterinario.
@@ -16,7 +17,7 @@ const NIVEL: Record<RolCanonico, number> = {
 const RoleRoute: React.FC<{ min: Rol }> = ({ min }) => {
   const { data, isLoading } = useMe();
   if (isLoading) {
-    return <div style={{ padding: 24, color: 'var(--muted)' }}>Cargando permisos...</div>;
+    return <RouteLoadingSpinner />;
   }
   const rol = normalizarRol(data?.role ?? data?.rol ?? null);
   const minimo = normalizarRol(min);

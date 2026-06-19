@@ -16,6 +16,7 @@ import {
   LayoutDashboard,
   Users,
   Calendar,
+  Syringe,
   Activity,
   Building2,
   ShieldCheck,
@@ -27,6 +28,7 @@ const NAV_ICON: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard,
   pacientes: Users,
   agenda: Calendar,
+  vacunas: Syringe,
   brigadas: Activity,
   nuevo: PlusCircle,
   entidad: Building2,
@@ -188,8 +190,9 @@ const Navbar: React.FC = () => {
             )}
           </div>
 
-          {/* Mobile menu button */}
-          <div className="flex md:hidden items-center">
+          {/* Mobile: notificaciones + menú */}
+          <div className="flex md:hidden items-center gap-1">
+            {showSession && <NotificationBell />}
             <button
               onClick={() => setIsOpen(!isOpen)}
               className="inline-flex items-center justify-center rounded-xl p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"

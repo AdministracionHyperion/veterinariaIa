@@ -220,13 +220,31 @@ describe('rbac (matriz de modulos por rol)', () => {
     expect(modulosInicioPorProfile(adminVetHeredado).map((i) => i.id)).not.toContain('entidad');
   });
 
+  it('admin_entidad no ve enlaces clinicos operativos en navbar', () => {
+    const ids = navItemsForRole('admin_entidad').map((i) => i.id);
+    expect(ids).toEqual(expect.arrayContaining(['dashboard', 'entidad', 'veterinarias', 'suscripcion']));
+    expect(ids).not.toContain('agenda');
+    expect(ids).not.toContain('vacunas');
+    expect(ids).not.toContain('brigadas');
+    expect(ids).not.toContain('pacientes');
+  });
+
   it('modulosInicioPorRol separa dashboards por rol', () => {
     expect(modulosInicioPorRol('admin_entidad').map((i) => i.id)).toEqual(
       expect.arrayContaining(['entidad', 'veterinarias', 'suscripcion']),
     );
+    expect(modulosInicioPorRol('admin_entidad').map((i) => i.id)).not.toContain('agenda');
+    expect(modulosInicioPorRol('admin_entidad').map((i) => i.id)).not.toContain('vacunas');
+    expect(modulosInicioPorRol('admin_entidad').map((i) => i.id)).not.toContain('brigadas');
     expect(modulosInicioPorRol('admin_veterinaria').map((i) => i.id)).toEqual(
       expect.arrayContaining(['veterinarias', 'pacientes', 'nueva-consulta', 'suscripcion']),
     );
     expect(modulosInicioPorRol('asistente')).toEqual([]);
+  });
+
+  it('nueva-consulta describe flujo desde listado de pacientes', () => {
+    const modulo = modulosInicioPorRol('admin_veterinaria').find((m) => m.id === 'nueva-consulta');
+    expect(modulo?.label).toBe('Crear consulta desde paciente');
+    expect(modulo?.path).toBe('/pacientes');
   });
 });

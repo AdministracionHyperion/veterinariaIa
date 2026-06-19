@@ -36,6 +36,20 @@ function renderGuard(profile: Record<string, unknown> | null, path = '/pacientes
 }
 
 describe('ClinicalRoute', () => {
+  it('muestra spinner mientras carga permisos', () => {
+    mockUseMe.mockReturnValue({ data: null, isLoading: true });
+    render(
+      <MemoryRouter initialEntries={['/pacientes']}>
+        <Routes>
+          <Route element={<ClinicalRoute />}>
+            <Route path="/pacientes" element={<div>Pacientes Clinicos</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Cargando permisos...')).toBeInTheDocument();
+  });
+
   it.each(['/pacientes', '/agenda', '/brigadas'])(
     'superadmin no abre %s por URL directa y vuelve a plataforma',
     (path) => {

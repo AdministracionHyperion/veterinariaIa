@@ -42,6 +42,7 @@ export type NavIcon =
   | 'dashboard'
   | 'pacientes'
   | 'agenda'
+  | 'vacunas'
   | 'brigadas'
   | 'nuevo'
   | 'entidad'
@@ -352,7 +353,16 @@ const ROLE_MODULES: RoleModule[] = [
     path: '/agenda',
     modulo: 'agenda',
     icon: 'agenda',
-    roles: ['admin_entidad', 'admin_veterinaria', 'veterinario'],
+    roles: ['admin_veterinaria', 'veterinario'],
+  },
+  {
+    id: 'vacunas',
+    label: 'Vacunas',
+    description: 'Proximas dosis, vencimientos y seguimiento por paciente.',
+    path: '/vacunas',
+    modulo: 'vacunas',
+    icon: 'vacunas',
+    roles: ['admin_veterinaria', 'veterinario'],
   },
   {
     id: 'brigadas',
@@ -361,12 +371,12 @@ const ROLE_MODULES: RoleModule[] = [
     path: '/brigadas',
     modulo: 'agenda',
     icon: 'brigadas',
-    roles: ['admin_entidad', 'admin_veterinaria', 'veterinario'],
+    roles: ['admin_veterinaria', 'veterinario'],
   },
   {
     id: 'nueva-consulta',
-    label: 'Nueva consulta',
-    description: 'Flujo clinico con audio, SOAP e historia medica.',
+    label: 'Crear consulta desde paciente',
+    description: 'Elige un paciente en el listado para iniciar audio, SOAP e historia medica.',
     path: '/pacientes',
     modulo: 'consultaIA',
     icon: 'nuevo',
@@ -410,6 +420,7 @@ const NAV_VISIBLE_IDS = [
   'veterinarias',
   'pacientes',
   'agenda',
+  'vacunas',
   'brigadas',
   'nuevo-paciente',
   'suscripcion',

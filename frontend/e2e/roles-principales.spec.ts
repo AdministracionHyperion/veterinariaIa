@@ -94,11 +94,11 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
     await expect(navbar.getByRole('link', { name: /Suscripcion/i })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: /Soporte plataforma/i })).toHaveCount(0);
 
-    await expect(page.getByText('Rol legacy')).toBeVisible();
+    await expect(page.getByText('Rol legacy', { exact: true })).toBeVisible();
 
-    // Deep-link permitido, pero sin acciones criticas (aprobar/eliminar/PDF).
+    // Deep-link clinico fail-closed: asistente legacy vuelve al dashboard sin acciones criticas.
     await page.goto('/pacientes/pac-e2e/consultas/cons-e2e-asistente');
-    await expect(page.getByText(/Nota M[eé]dica SOAP/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
     await expect(page.getByRole('button', { name: /Aprobar Consulta/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Eliminar/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Descargar PDF/i })).toHaveCount(0);

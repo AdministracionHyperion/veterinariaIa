@@ -1,9 +1,16 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, CreditCard, Stethoscope, Users } from 'lucide-react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMe } from '../features/tenant/hooks';
-import { crearInvitacionVeterinaria } from '../features/tenant/api';
+import { crearInvitacionVeterinaria, listarSolicitudesTecnicas } from '../features/tenant/api';
+import {
+  actualizarVeterinariaBackoffice,
+  listarConsumosBackoffice,
+  listarMiembrosBackoffice,
+  obtenerVeterinariaBackoffice,
+  setBloqueoMiembroBackoffice,
+} from '../features/backoffice/api';
 import { MetricsPanel } from '../features/metricas/MetricsPanel';
 import { BusinessOverview } from '../features/saas/BusinessOverview';
 import { Button, Card } from '../components/ui/Primitives';
@@ -39,11 +46,55 @@ const acciones = [
 
 const AdminVeterinaria: React.FC = () => {
   const { data: me } = useMe();
+  const qc = useQueryClient();
   const accionesVisibles = acciones.filter((accion) => accion.to !== '/suscripcion' || puedeVerSuscripcion(me ?? null));
   const rol = me?.role ?? me?.rol ?? null;
   const [email, setEmail] = useState('');
   const [enlace, setEnlace] = useState('');
   const [error, setError] = useState('');
+  const [nombreVeterinaria, setNombreVeterinaria] = useState('');
+
+  const veterinaria = useQuery({
+    queryKey: ['backoffice-veterinaria', me?.veterinariaId ?? me?.accountId],
+    queryFn: obtenerVeterinariaBackoffice,
+    enabled: !!me?.orgId,
+  });
+  const miembros = useQuery({
+    queryKey: ['backoffice-miembros', me?.veterinariaId ?? me?.accountId],
+    queryFn: listarMiembrosBackoffice,
+    enabled: !!me?.orgId,
+  });
+  const consumos = useQuery({
+    queryKey: ['backoffice-consumos', me?.veterinariaId ?? me?.accountId],
+    queryFn: listarConsumosBackoffice,
+    enabled: !!me?.orgId,
+  });
+  const solicitudes = useQuery({
+    queryKey: ['solicitudes-tecnicas', me?.orgId, me?.veterinariaId],
+    queryFn: () => listarSolicitudesTecnicas(),
+    enabled: !!me?.orgId,
+  });
+
+  React.useEffect(() => {
+    if (veterinaria.data?.nombre) setNombreVeterinaria(veterinaria.data.nombre);
+  }, [veterinaria.data?.nombre]);
+
+  const actualizarVeterinaria = useMutation({
+    mutationFn: () => {
+      if (!veterinaria.data?.id) {
+        throw new Error('No hay veterinaria activa para actualizar.');
+      }
+      return actualizarVeterinariaBackoffice(veterinaria.data.id, { nombre: nombreVeterinaria });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['backoffice-veterinaria'] }),
+    onError: (e) => setError(getErrorMessage(e, 'No se pudo actualizar la veterinaria.')),
+  });
+
+  const bloqueo = useMutation({
+    mutationFn: (v: { id: string; bloqueado: boolean }) => setBloqueoMiembroBackoffice(v.id, v.bloqueado),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['backoffice-miembros'] }),
+    onError: (e) => setError(getErrorMessage(e, 'No se pudo cambiar el estado del miembro.')),
+  });
 
   const invitarVeterinario = useMutation({
     mutationFn: () => {
@@ -83,6 +134,36 @@ const AdminVeterinaria: React.FC = () => {
       <BusinessOverview rol={rol} profile={me ?? null} />
 
       <Card className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
+        <h2 className="text-base font-bold text-slate-900">Datos de clinica</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Informacion basica de la veterinaria asociada a tu cuenta.
+        </p>
+        {veterinaria.isError && (
+          <p role="alert" className="mt-2 text-sm text-red-600">No se pudo cargar la veterinaria.</p>
+        )}
+        {!veterinaria.isLoading && !veterinaria.data && !veterinaria.isError && (
+          <p className="mt-3 text-sm text-slate-500">No hay veterinaria configurada para esta cuenta.</p>
+        )}
+        {veterinaria.data && (
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              aria-label="Nombre de la clinica"
+              value={nombreVeterinaria}
+              onChange={(e) => setNombreVeterinaria(e.target.value)}
+              className="min-h-10 flex-1 rounded-lg border border-slate-200 px-3 text-sm outline-none transition focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
+            />
+            <Button
+              onClick={() => actualizarVeterinaria.mutate()}
+              disabled={!nombreVeterinaria || actualizarVeterinaria.isPending}
+            >
+              Guardar
+            </Button>
+            <span className="text-sm text-slate-500">Estado: {veterinaria.data.estado}</span>
+          </div>
+        )}
+      </Card>
+
+      <Card className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
         <h2 className="text-base font-bold text-slate-900">Invitar veterinario a la clinica</h2>
         <p className="mt-1 text-sm text-slate-500">
           Genera un enlace temporal para vincular un veterinario operativo solo a esta veterinaria.
@@ -115,6 +196,80 @@ const AdminVeterinaria: React.FC = () => {
             <code className="mt-1 block break-all text-xs text-slate-700">{enlace}</code>
           </div>
         )}
+      </Card>
+
+      <Card className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
+        <h2 className="text-base font-bold text-slate-900">Equipo clinico</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Miembros visibles dentro de esta veterinaria y acciones seguras de activacion.
+        </p>
+        {miembros.isLoading && <p className="mt-3 text-sm text-slate-500">Cargando...</p>}
+        {(miembros.data ?? []).length === 0 && !miembros.isLoading && (
+          <p className="mt-3 text-sm text-slate-500">Aun no hay miembros vinculados.</p>
+        )}
+        <ul className="mt-3 grid gap-2">
+          {(miembros.data ?? []).map((m) => {
+            const id = m.id ?? m.uid;
+            return (
+              <li key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
+                <span className="text-sm text-slate-700">
+                  {m.email ?? m.uid} - <strong>{m.role ?? m.rol}</strong> {m.bloqueado && '(bloqueado)'}
+                </span>
+                <Button
+                  variant="ghost"
+                  onClick={() => bloqueo.mutate({ id, bloqueado: !m.bloqueado })}
+                  disabled={bloqueo.isPending}
+                >
+                  {m.bloqueado ? 'Activar' : 'Desactivar'}
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+
+      <Card className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
+        <h2 className="text-base font-bold text-slate-900">Consumo por veterinario</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Uso de IA dentro del alcance de esta veterinaria.
+        </p>
+        {(consumos.data ?? []).length === 0 && !consumos.isLoading && (
+          <p className="mt-3 text-sm text-slate-500">Sin consumo registrado para esta clinica.</p>
+        )}
+        <ul className="mt-3 grid gap-2">
+          {(consumos.data ?? []).map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
+              <span className="text-sm text-slate-700">{c.veterinarioId ?? c.scopeId ?? c.id} - {c.periodo}</span>
+              <strong className={c.bloqueado ? 'text-red-700' : 'text-slate-900'}>
+                {c.usados}{typeof c.limite === 'number' ? `/${c.limite}` : ''}
+              </strong>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <Card className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
+        <h2 className="text-base font-bold text-slate-900">Solicitudes tecnicas</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Vinculaciones con conflicto quedan visibles para seguimiento mientras Area Tecnica las resuelve.
+        </p>
+        <div className="mt-3 grid gap-2">
+          {solicitudes.isLoading && <p className="text-sm text-slate-500">Cargando...</p>}
+          {(solicitudes.data ?? []).length === 0 && !solicitudes.isLoading && (
+            <p className="text-sm text-slate-500">Sin solicitudes tecnicas.</p>
+          )}
+          {(solicitudes.data ?? []).map((s) => (
+            <div key={s.id} className="rounded-xl border border-slate-200 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-sm text-slate-900">{s.emailInvitado}</strong>
+                <span className={s.estado === 'pendiente' ? 'text-sm font-bold text-amber-700' : 'text-sm font-bold text-slate-500'}>
+                  {s.estado}
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-slate-500">{s.conflicto ?? s.motivo ?? 'Revision pendiente.'}</p>
+            </div>
+          ))}
+        </div>
       </Card>
 
       <section aria-label="Gestion de veterinaria" className="grid grid-cols-1 gap-4 md:grid-cols-2">
