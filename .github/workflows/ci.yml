@@ -71,9 +71,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      # npm install (no ci) porque el package.json gano optionalDependencies y el lock se
-      # regenera aca; funciona sin pelear con sincronia del lockfile.
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       # functions es JS plano: validamos sintaxis de los modulos principales.
       - run: node --check index.js
       - run: node --check email.js
@@ -81,6 +79,21 @@ jobs:
   frontend:
     name: Frontend (lint + typecheck + build)
     runs-on: ubuntu-latest
+    env:
+      VITE_FIREBASE_API_KEY: ""
+      VITE_FIREBASE_AUTH_DOMAIN: vethosia-production.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: vethosia-production
+      VITE_FIREBASE_STORAGE_BUCKET: vethosia-production.firebasestorage.app
+      VITE_FIREBASE_MESSAGING_SENDER_ID: ""
+      VITE_FIREBASE_APP_ID: ""
+      VITE_FIREBASE_MEASUREMENT_ID: ""
+      VITE_USE_FIREBASE_EMULATORS: "false"
+      VITE_API_BASE_URL: https://vetia-api-cwepwj6irq-uc.a.run.app
+      VITE_USE_API_HC: "true"
+      VITE_USE_API_IA: "true"
+      VITE_USE_API_DOCS: "true"
+      VITE_USE_API_CRUD: "true"
+      VITE_WHATSAPP_COUNTRY_CODE: "57"
     defaults:
       run:
         working-directory: frontend

@@ -59,6 +59,18 @@ npm run dev                # http://localhost:5173
 Pasos detallados (migración, seed, deploy a Cloud Run, troubleshooting) en el
 [RUNBOOK](./docs/RUNBOOK.md).
 
+## Instalacion limpia Linux/CI
+
+No reutilices `node_modules/` empaquetados ni artefactos locales. Para reconstruir dependencias desde
+los lockfiles en Linux/CI:
+
+```bash
+rm -rf api/node_modules frontend/node_modules functions/node_modules api/dist frontend/dist functions/lib api/coverage frontend/coverage functions/coverage
+npm ci --prefix api
+npm ci --prefix frontend
+npm ci --prefix functions
+```
+
 ## Documentación
 
 Toda la documentación vive en [`docs/`](./docs/README.md). Atajos:
