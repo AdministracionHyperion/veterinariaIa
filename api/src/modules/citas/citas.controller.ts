@@ -24,6 +24,11 @@ export class CitasController {
     return this.citas.crear(dto, user);
   }
 
+  @Get('proximas-2h')
+  proximas2h(@CurrentUser() user: AuthUser): Promise<CitaDoc[]> {
+    return this.citas.proximasHoras(user, 2);
+  }
+
   @Get(':id')
   obtener(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<CitaDoc> {
     return this.citas.obtener(id, user);

@@ -75,6 +75,20 @@ export class CitasService {
     return this.repo.listar(filtroTenantRuntime(user));
   }
 
+  async proximasHoras(user: AuthUser, horas = 2, ahora = new Date()): Promise<CitaDoc[]> {
+    const limiteMs = Math.max(1, horas) * 60 * 60 * 1000;
+    const citas = await this.listar(user);
+    return citas
+      .filter((cita) => {
+        if (cita.estado !== 'programada') return false;
+        const fecha = new Date(cita.fecha);
+        if (Number.isNaN(fecha.getTime())) return false;
+        const diff = fecha.getTime() - ahora.getTime();
+        return diff > 0 && diff <= limiteMs;
+      })
+      .sort((a, b) => a.fecha.localeCompare(b.fecha));
+  }
+
   async obtener(id: string, user: AuthUser): Promise<CitaDoc> {
     const cita = await this.repo.getById(id);
     assertAcceso(user, cita);

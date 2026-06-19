@@ -267,14 +267,46 @@ firebase deploy --only functions
 
 ---
 
+## Jobs Sistema Fase 1
+
+El codigo de jobs internos queda disponible en `POST /v1/sistema/jobs/run`. Es un endpoint
+`@Public()` protegido por el mismo `WorkerGuard` del worker IA: si `IA_WORKER_SECRET` esta seteado,
+exige header `x-worker-secret`. No usa Firebase ID token de usuario.
+
+Jobs incluidos:
+
+- Vacunas: recalcula `al_dia` / `proxima_a_vencer` / `vencida`, genera notificaciones internas
+  deduplicadas y prepara resumen semanal los lunes.
+- Citas: recordatorio interno del dia anterior, alerta de proximas 2 horas y cierre a
+  `no_asistio` solo para citas `programada` con mas de 24h vencidas.
+- Consumo: notifica 80%, marca bloqueo al 100% y reinicia doc mensual el dia 1 cuando aplica.
+- Suscripciones: `por_vencer` a 5 dias, `vencida` al corte y `bloqueada_mora` tras 5 dias de gracia.
+- Invitaciones: expira invitaciones pendientes cuyo `exp` supera 48h.
+
+Activacion sugerida en produccion (NO ejecutar desde este repo sin ventana de cambio):
+
+```bash
+# 1) Confirmar que Cloud Run tiene IA_WORKER_SECRET montado desde Secret Manager.
+# 2) Crear un Cloud Scheduler HTTP POST diario contra:
+#    https://<cloud-run-url>/v1/sistema/jobs/run
+# 3) Agregar header x-worker-secret con el valor gestionado en Secret Manager.
+# 4) Frecuencia sugerida: 06:00 America/Bogota todos los dias.
+# 5) El mismo job diario genera el resumen semanal de vacunas solo cuando corresponde lunes.
+```
+
+No configurar WhatsApp/SMS para estos jobs en Fase 1; las salidas son notificaciones internas y
+auditoria (`jobEventos` + `auditoria`).
+
+---
+
 ## Deploy a Cloud Run (API)
 
 > Pendiente de ejecutar en un entorno con credenciales GCP. Comandos listos:
 
 ```bash
 gcloud run deploy vetia-api --source api --region us-central1 \
-  --set-env-vars QUEUE_DRIVER=cloudtasks,IA_WORKER_URL=https://<url>/v1/ia/procesar \
-  --set-secrets GEMINI_API_KEY=GEMINI_API_KEY:latest,EMAIL_PASS=EMAIL_PASS:latest
+  --set-env-vars NODE_ENV=production,QUEUE_DRIVER=cloudtasks,IA_WORKER_URL=https://vetia-api-cwepwj6irq-uc.a.run.app/v1/ia/procesar \
+  --set-secrets ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,IA_WORKER_SECRET=IA_WORKER_SECRET:latest,INVITE_SECRET=INVITE_SECRET:latest
 ```
 
 Crear la cola de Cloud Tasks (solo una vez):
@@ -285,19 +317,23 @@ gcloud tasks queues create vetia-ia --location us-central1
 
 Pasos recomendados:
 
-1. Subí los secrets a Secret Manager (`GEMINI_API_KEY`, `EMAIL_PASS`, opcional `SENDGRID_API_KEY`).
+1. Subí los secrets a Secret Manager (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `IA_WORKER_SECRET`, `INVITE_SECRET`; email solo si se habilita envio real).
 2. Creá la cola `vetia-ia`.
 3. `gcloud run deploy` con `QUEUE_DRIVER=cloudtasks` e `IA_WORKER_URL` apuntando a tu propia URL
    (`/v1/ia/procesar`).
 4. Seteá `IA_WORKER_SECRET` (o configurá OIDC con `CLOUD_TASKS_INVOKER_SA`) para proteger el worker.
-5. Restringí `CORS_ORIGIN` al dominio real del frontend.
-6. Apuntá el front (`VITE_API_BASE_URL`) a la URL de Cloud Run y prendé flags de a uno.
+5. Seteá `INVITE_SECRET` fuerte (minimo 32 caracteres; recomendado 48+) y no uses el default dev.
+6. Restringí `CORS_ORIGIN` al dominio real del frontend.
+7. Apuntá el front (`VITE_API_BASE_URL`) a la URL de Cloud Run y prendé flags de a uno.
+
+Artefactos locales como `vetia-api-run-config-backup-*.yaml` y `vetia-local-fixes.patch` estan
+ignorados y no deben entrar a commit ni al ZIP de entrega.
 
 ---
 
 ## Variables de entorno (API)
 
-De `api/src/common/config/env.ts` y `main.ts`:
+De `api/src/common/config/env.schema.ts` y `main.ts`:
 
 | Var | Default | Notas |
 |---|---|---|
@@ -328,6 +364,7 @@ De `api/src/common/config/env.ts` y `main.ts`:
 | `IA_WORKER_URL` | `''` | URL de `/v1/ia/procesar` |
 | `CLOUD_TASKS_INVOKER_SA` | (vacío) | service account OIDC opcional |
 | `IA_WORKER_SECRET` | (vacío) | si está → exige header `x-worker-secret` en el worker |
+| `INVITE_SECRET` | dev/test default interno | obligatorio en `NODE_ENV=production`; min 32 chars, recomendado 48+ |
 
 ### Variables del frontend (`VITE_`)
 
@@ -347,9 +384,12 @@ De `api/src/common/config/env.ts` y `main.ts`:
 | Secret | Dónde | Cómo |
 |---|---|---|
 | `GEMINI_API_KEY` | API (Cloud Run) | Secret Manager → `--set-secrets` |
+| `ANTHROPIC_API_KEY` | API (Cloud Run) | Secret Manager → `--set-secrets` |
+| `OPENAI_API_KEY` | API (Cloud Run) | Secret Manager → `--set-secrets` |
 | `EMAIL_PASS` | API + Functions | `firebase functions:secrets:set EMAIL_PASS` / Secret Manager |
 | `SENDGRID_API_KEY` | API + Functions (opcional) | íd. |
-| `IA_WORKER_SECRET` | API | env var en Cloud Run |
+| `IA_WORKER_SECRET` | API | Secret Manager → `--set-secrets` |
+| `INVITE_SECRET` | API | Secret Manager → `--set-secrets`; min 32 chars, recomendado 48+ |
 
 ---
 

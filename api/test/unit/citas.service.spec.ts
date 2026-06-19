@@ -204,6 +204,40 @@ describe('CitasService', () => {
     expect(upd.estado).toBe('en_atencion');
   });
 
+  it('lista citas programadas de las proximas 2 horas ordenadas', async () => {
+    const { svc, repo } = build();
+    repo.store.set('c1', {
+      id: 'c1',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+      pacienteId: 'p1',
+      titulo: 'Dentro',
+      fecha: '2026-06-18T13:00:00Z',
+      estado: 'programada',
+    });
+    repo.store.set('c2', {
+      id: 'c2',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+      pacienteId: 'p1',
+      titulo: 'Despues',
+      fecha: '2026-06-18T16:30:00Z',
+      estado: 'programada',
+    });
+    repo.store.set('c3', {
+      id: 'c3',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+      pacienteId: 'p1',
+      titulo: 'Cancelada',
+      fecha: '2026-06-18T13:30:00Z',
+      estado: 'cancelada',
+    });
+
+    const res = await svc.proximasHoras(user, 2, new Date('2026-06-18T12:00:00Z'));
+    expect(res.map((c) => c.id)).toEqual(['c1']);
+  });
+
   it('permite transicion valida en_atencion -> realizada con consulta', async () => {
     const { svc } = build();
     const c = await svc.crear(

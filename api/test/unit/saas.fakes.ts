@@ -3,7 +3,7 @@ import { FirebaseService } from '../../src/common/firebase/firebase.service';
 
 interface Ref {
   path: string;
-  get: () => Promise<{ exists: boolean; data: () => Record<string, unknown> | undefined }>;
+  get: () => Promise<{ id: string; exists: boolean; data: () => Record<string, unknown> | undefined }>;
   set: (data: Record<string, unknown>, opts?: { merge?: boolean }) => Promise<void>;
   delete?: () => Promise<void>;
   id: string;
@@ -51,7 +51,7 @@ export class FakeFirestore {
     return {
       path,
       id,
-      get: async () => ({ exists: this.store.has(path), data: () => this.store.get(path) }),
+      get: async () => ({ id, exists: this.store.has(path), data: () => this.store.get(path) }),
       set: async (data, opts) => {
         const prev = opts?.merge ? (this.store.get(path) ?? {}) : {};
         this.store.set(path, { ...prev, ...data });
@@ -65,7 +65,7 @@ export class FakeFirestore {
   async runTransaction<T>(fn: (tx: TxLike) => Promise<T>): Promise<T> {
     const tx: TxLike = {
       get: (ref: Ref) =>
-        Promise.resolve({ exists: this.store.has(ref.path), data: () => this.store.get(ref.path) }),
+        Promise.resolve({ id: ref.id, exists: this.store.has(ref.path), data: () => this.store.get(ref.path) }),
       set: (ref: Ref, data: Record<string, unknown>, opts?: { merge?: boolean }) => {
         const prev = opts?.merge ? (this.store.get(ref.path) ?? {}) : {};
         this.store.set(ref.path, { ...prev, ...data });
