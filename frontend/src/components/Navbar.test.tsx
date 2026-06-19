@@ -178,6 +178,38 @@ describe('Navbar (roles y entidad)', () => {
     expect(screen.queryByRole('link', { name: /soporte plataforma/i })).not.toBeInTheDocument();
   });
 
+  it('admin_veterinaria con nombre y organizacion largos queda en contenedor truncable', () => {
+    mockUseMe.mockReturnValue({
+      data: {
+        ...meAdmin,
+        nombre: 'Admin Veterinaria Vethosia',
+        rol: 'admin',
+        role: 'admin_veterinaria',
+        organizacionNombre: 'Vethosia Operaciones Regional Centro y Norte',
+        veterinariaId: 'vetclin_1',
+        entidadId: 'ent_1',
+        membershipId: 'mem_1',
+      },
+      isLoading: false,
+      isFetching: false,
+    });
+
+    renderNavbar();
+
+    const profile = screen.getByTestId('navbar-user-profile');
+    const details = screen.getByTestId('navbar-user-details');
+    const name = screen.getByText('Admin Veterinaria Vethosia');
+    const org = screen.getByText('Vethosia Operaciones Regional Centro y Norte');
+
+    expect(profile.className).toContain('overflow-hidden');
+    expect(profile.className).toContain('max-w-[12rem]');
+    expect(details.className).toContain('min-w-0');
+    expect(name.className).toContain('truncate');
+    expect(org.className).toContain('truncate');
+    expect(screen.getAllByRole('button', { name: /notificaciones/i }).length).toBeGreaterThan(0);
+    expect(screen.getByTitle(/cerrar sesi/i)).toBeInTheDocument();
+  });
+
   it('superadmin ve soporte/plataforma', () => {
     mockUseMe.mockReturnValue({
       data: { ...meAdmin, rol: 'superadmin' },

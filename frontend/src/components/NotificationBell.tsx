@@ -21,7 +21,7 @@ const NotificationBell: React.FC = () => {
   };
 
   return (
-    <div style={{ position: 'relative' }}>
+    <div className="shrink-0" style={{ position: 'relative' }}>
       <button
         aria-label={`Notificaciones (${noLeidas} sin leer)`}
         onClick={() => setAbierto((v) => !v)}
@@ -46,7 +46,10 @@ const NotificationBell: React.FC = () => {
         )}
       </button>
       {abierto && (
-        <div style={{ position: 'absolute', right: 0, top: 32, width: 320, zIndex: 50 }}>
+        <div
+          data-testid="notification-panel"
+          style={{ position: 'absolute', right: 0, top: 32, width: 320, maxWidth: 'calc(100vw - 2rem)', zIndex: 50 }}
+        >
           <Card>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
               <div style={{ fontWeight: 700 }}>Notificaciones</div>

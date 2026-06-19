@@ -64,4 +64,13 @@ describe('NotificationBell', () => {
     expect(mockMarcarLeida.mutate).toHaveBeenCalledWith('n1');
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/vacunas'));
   });
+
+  it('limita el ancho del panel para no generar overflow en mobile', () => {
+    renderBell();
+
+    fireEvent.click(screen.getByRole('button', { name: /notificaciones \(1 sin leer\)/i }));
+
+    const panel = screen.getByTestId('notification-panel');
+    expect(panel).toHaveStyle({ width: '320px', maxWidth: 'calc(100vw - 2rem)' });
+  });
 });

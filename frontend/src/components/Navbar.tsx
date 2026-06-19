@@ -44,24 +44,28 @@ function NavbarUserProfile({
   onNavigatePerfil,
   avatarClassName = 'h-9 w-9',
   iconClassName = 'h-4 w-4',
-  nameClassName = 'text-sm font-semibold text-slate-800 leading-none group-hover:text-[#0F6E56] transition-colors',
-  metaClassName = 'text-xs text-slate-500 mt-0.5',
-  orgClassName = 'text-xs text-slate-400 mt-0.5 truncate max-w-[220px]',
+  profileClassName = 'min-w-0 max-w-[12rem] lg:max-w-[14rem] xl:max-w-[16rem] 2xl:max-w-[18rem]',
+  detailsClassName = 'hidden min-w-0 flex-col lg:flex',
+  nameClassName = 'block truncate text-sm font-semibold leading-tight text-slate-800 transition-colors group-hover:text-[#0F6E56]',
+  metaClassName = 'mt-0.5 block truncate text-xs text-slate-500',
+  orgClassName = 'mt-0.5 hidden truncate text-xs text-slate-400 2xl:block',
 }: {
   me: MeProfile | undefined;
   loading: boolean;
   onNavigatePerfil: () => void;
   avatarClassName?: string;
   iconClassName?: string;
+  profileClassName?: string;
+  detailsClassName?: string;
   nameClassName?: string;
   metaClassName?: string;
   orgClassName?: string;
 }) {
   if (loading) {
     return (
-      <div className="flex items-center gap-2">
+      <div className={`flex items-center gap-2 overflow-hidden ${profileClassName}`} data-testid="navbar-user-profile-loading">
         <div className={`flex ${avatarClassName} items-center justify-center rounded-full bg-slate-100 animate-pulse`} />
-        <div className="flex flex-col gap-1">
+        <div className={`gap-1 ${detailsClassName}`}>
           <span className={`${nameClassName} text-slate-400`}>Cargando perfil…</span>
         </div>
       </div>
@@ -75,22 +79,27 @@ function NavbarUserProfile({
   const orgLine = me.organizacionNombre?.trim() || null;
 
   return (
-    <div className="flex items-center gap-2 cursor-pointer group" onClick={onNavigatePerfil}>
+    <div
+      className={`group flex cursor-pointer items-center gap-2 overflow-hidden ${profileClassName}`}
+      onClick={onNavigatePerfil}
+      title={`${label} - ${rolLabel(rol)}${orgLine ? ` - ${orgLine}` : ''}`}
+      data-testid="navbar-user-profile"
+    >
       {me.foto ? (
         <img
           src={me.foto}
           alt={label}
-          className={`${avatarClassName} rounded-full object-cover ring-2 ring-[#0F6E56]/20 group-hover:ring-[#0F6E56]/60 transition-all`}
+          className={`${avatarClassName} shrink-0 rounded-full object-cover ring-2 ring-[#0F6E56]/20 transition-all group-hover:ring-[#0F6E56]/60`}
           referrerPolicy="no-referrer"
         />
       ) : (
         <div
-          className={`flex ${avatarClassName} items-center justify-center rounded-full bg-slate-100 text-slate-700 group-hover:bg-slate-200 transition-colors`}
+          className={`flex ${avatarClassName} shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 transition-colors group-hover:bg-slate-200`}
         >
           <User className={iconClassName} />
         </div>
       )}
-      <div className="flex flex-col min-w-0">
+      <div className={detailsClassName} data-testid="navbar-user-details">
         <span className={nameClassName}>{label}</span>
         <span className={metaClassName}>{rolLabel(rol)}</span>
         {orgLine ? <span className={orgClassName}>{orgLine}</span> : null}
@@ -124,36 +133,38 @@ const Navbar: React.FC = () => {
   const showSession = !!firebaseUser;
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-slate-200/70 bg-white/85 shadow-[0_8px_30px_-26px_rgba(15,23,42,0.5)] backdrop-blur-xl">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 justify-between items-center">
-          <div className="flex items-center gap-8">
-            <Link to="/" className="flex items-center gap-2">
+    <nav className="sticky top-0 z-50 overflow-x-clip border-b border-slate-200/70 bg-white/85 shadow-[0_8px_30px_-26px_rgba(15,23,42,0.5)] backdrop-blur-xl">
+      <div className="mx-auto max-w-[1920px] px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 min-w-0 items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-4 lg:gap-6 xl:gap-8">
+            <Link to="/" className="flex shrink-0 items-center gap-2">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F6E56] text-xl font-bold text-white shadow-sm shadow-[#0F6E56]/20 ring-1 ring-[#0F6E56]/20">
                 V
               </span>
-              <span className="text-xl font-black tracking-tight text-slate-900">
+              <span className="hidden text-xl font-black tracking-tight text-slate-900 sm:inline">
                 Vethos<span className="text-[#0F6E56]"> AI</span>
               </span>
             </Link>
             
             {/* Desktop Navigation */}
             {showSession && (
-              <div className="hidden md:flex items-center gap-1">
+              <div className="hidden min-w-0 flex-1 items-center gap-1 overflow-hidden lg:flex">
                 {navItems.map((item) => {
                   const Icon = NAV_ICON[item.icon];
                   return (
                     <Link
                       key={item.id}
                       to={item.path}
-                      className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-all ${
+                      aria-label={item.label}
+                      title={item.label}
+                      className={`flex min-w-0 shrink-0 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold transition-all 2xl:max-w-[9rem] 2xl:px-3 ${
                         isNavActive(item.path)
                           ? 'bg-[#0F6E56]/10 text-[#0F6E56] ring-1 ring-[#0F6E56]/10'
                           : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'
                       }`}
                     >
-                      <Icon className="h-4 w-4" />
-                      {item.label}
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="hidden min-w-0 truncate 2xl:inline">{item.label}</span>
                     </Link>
                   );
                 })}
@@ -162,9 +173,9 @@ const Navbar: React.FC = () => {
           </div>
 
           {/* User profile / actions */}
-          <div className="hidden md:flex items-center gap-4">
+          <div className="hidden shrink-0 items-center gap-2 lg:flex">
             {showSession ? (
-              <div className="flex items-center gap-3 border-l border-slate-200/80 pl-4">
+              <div className="flex min-w-0 items-center gap-2 border-l border-slate-200/80 pl-3 lg:gap-3 lg:pl-4">
                 <NotificationBell />
                 <NavbarUserProfile
                   me={sessionMe}
@@ -174,7 +185,7 @@ const Navbar: React.FC = () => {
                 
                 <button
                   onClick={handleLogout}
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"
                   title="Cerrar sesión"
                 >
                   <LogOut className="h-5 w-5" />
@@ -191,7 +202,7 @@ const Navbar: React.FC = () => {
           </div>
 
           {/* Mobile: notificaciones + menú */}
-          <div className="flex md:hidden items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1 lg:hidden">
             {showSession && <NotificationBell />}
             <button
               onClick={() => setIsOpen(!isOpen)}
@@ -205,7 +216,7 @@ const Navbar: React.FC = () => {
 
       {/* Mobile menu */}
       {isOpen && showSession && (
-        <div className="md:hidden border-t border-slate-100 bg-white px-4 py-3 space-y-1">
+        <div className="border-t border-slate-100 bg-white px-4 py-3 space-y-1 lg:hidden">
           {navItems.map((item) => {
             const Icon = NAV_ICON[item.icon];
             return (
@@ -233,9 +244,11 @@ const Navbar: React.FC = () => {
                 onNavigatePerfil={() => { setIsOpen(false); navigate('/perfil'); }}
                 avatarClassName="h-10 w-10"
                 iconClassName="h-5 w-5"
-                nameClassName="text-sm font-semibold text-slate-800"
-                metaClassName="text-xs text-slate-500"
-                orgClassName="text-xs text-slate-400 mt-0.5"
+                profileClassName="w-full max-w-full"
+                detailsClassName="flex min-w-0 flex-col"
+                nameClassName="block truncate text-sm font-semibold text-slate-800"
+                metaClassName="block truncate text-xs text-slate-500"
+                orgClassName="mt-0.5 block truncate text-xs text-slate-400"
               />
             </div>
             <button
