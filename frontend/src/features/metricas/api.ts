@@ -1,15 +1,49 @@
 import { apiClient } from '../../lib/apiClient';
 
 export interface Metricas {
-  alcance: 'global' | 'entidad' | 'individual';
+  alcance: 'global' | 'entidad' | 'veterinaria' | 'individual';
+  periodo?: { desde?: string; hasta?: string; consumo: string };
   pacientes: number;
+  pacientesAtendidos?: number;
   consultas: number;
+  consultasAprobadas?: number;
+  soapGenerados?: number;
+  soapUsados?: number;
+  soapLimite?: number;
+  soapRestante?: number;
+  soapPorcentaje?: number;
+  tiempoAhorradoMinutos?: number;
   citas: number;
+  citasProgramadas?: number;
+  citasRealizadas?: number;
+  citasNoAsistio?: number;
+  citasCanceladas?: number;
   vacunas: number;
+  vacunasAlDia?: number;
+  vacunasProximas: number;
+  vacunasVencidas: number;
+  cumplimientoVacunacion: number;
+  topDiagnosticos: Array<{ nombre: string; total: number }>;
+  distribucionEspecies?: Array<{ clave: string; total: number }>;
+  consumoIaPorVeterinario?: Array<{
+    veterinarioId: string;
+    usados: number;
+    limite: number;
+    porcentaje: number;
+    bloqueado: boolean;
+  }>;
+  consolidadoVeterinarias?: Array<{
+    veterinariaId: string;
+    pacientes: number;
+    consultas: number;
+    soapGenerados: number;
+    vacunasVencidas: number;
+    citasProgramadas: number;
+  }>;
 }
 
-export const obtenerMetricas = async (): Promise<Metricas> => {
-  const res = await apiClient.get<Metricas>('/v1/metricas');
+export const obtenerMetricas = async (params?: { desde?: string; hasta?: string }): Promise<Metricas> => {
+  const res = await apiClient.get<Metricas>('/v1/metricas', { params });
   return res.data;
 };
 

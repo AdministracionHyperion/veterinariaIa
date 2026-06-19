@@ -1,10 +1,20 @@
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiClient } from '../../lib/apiClient';
 import {
   etiquetaPacienteCita,
+  listarCitasProximas2h,
   motivoCita,
   sugerirPacientePorTitulo,
   type Cita,
 } from './api';
+
+vi.mock('../../lib/apiClient', () => ({
+  apiClient: {
+    get: vi.fn(),
+    post: vi.fn(),
+    patch: vi.fn(),
+  },
+}));
 
 const base: Cita = {
   id: 'c1',
@@ -14,6 +24,16 @@ const base: Cita = {
 };
 
 describe('citas api helpers', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('lista citas proximas a 2h desde API', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: [base] });
+    await expect(listarCitasProximas2h()).resolves.toEqual([base]);
+    expect(apiClient.get).toHaveBeenCalledWith('/v1/citas/proximas-2h');
+  });
+
   it('etiquetaPacienteCita prioriza pacienteNombre', () => {
     expect(etiquetaPacienteCita({ ...base, pacienteNombre: 'Firulais' })).toBe('Firulais');
   });

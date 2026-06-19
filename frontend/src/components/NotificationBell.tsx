@@ -1,12 +1,24 @@
 import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { useNotificaciones } from '../features/notificaciones/hooks';
+import { rutaNotificacion } from '../features/notificaciones/routing';
 import { Card } from './ui/Primitives';
 
 // Centro de notificaciones in-app: campana con contador de no leidas + panel.
 const NotificationBell: React.FC = () => {
   const [abierto, setAbierto] = useState(false);
-  const { data, noLeidas, marcarLeida } = useNotificaciones();
+  const navigate = useNavigate();
+  const { data, noLeidas, marcarLeida, marcarTodas } = useNotificaciones();
+
+  const abrirNotificacion = (n: NonNullable<typeof data>[number]) => {
+    const ruta = rutaNotificacion(n);
+    if (!n.leida) marcarLeida.mutate(n.id);
+    if (ruta) {
+      setAbierto(false);
+      navigate(ruta);
+    }
+  };
 
   return (
     <div style={{ position: 'relative' }}>
@@ -36,7 +48,19 @@ const NotificationBell: React.FC = () => {
       {abierto && (
         <div style={{ position: 'absolute', right: 0, top: 32, width: 320, zIndex: 50 }}>
           <Card>
-            <div style={{ fontWeight: 700, marginBottom: 8 }}>Notificaciones</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+              <div style={{ fontWeight: 700 }}>Notificaciones</div>
+              {noLeidas > 0 && (
+                <button
+                  type="button"
+                  onClick={() => marcarTodas.mutate()}
+                  disabled={marcarTodas.isPending}
+                  style={{ border: 'none', background: 'transparent', color: 'var(--accent)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                >
+                  Marcar todas
+                </button>
+              )}
+            </div>
             {(data ?? []).length === 0 ? (
               <div style={{ color: 'var(--muted)', fontSize: 14 }}>Sin notificaciones.</div>
             ) : (
@@ -44,20 +68,32 @@ const NotificationBell: React.FC = () => {
                 {(data ?? []).map((n) => (
                   <li
                     key={n.id}
-                    onClick={() => !n.leida && marcarLeida.mutate(n.id)}
+                    onClick={() => abrirNotificacion(n)}
                     style={{
                       padding: 8,
                       borderRadius: 8,
-                      cursor: n.leida ? 'default' : 'pointer',
+                      cursor: 'pointer',
                       background: n.leida ? 'transparent' : 'var(--surface-2)',
                     }}
                   >
                     <div style={{ fontWeight: 600, fontSize: 13 }}>{n.titulo}</div>
                     <div style={{ fontSize: 12, color: 'var(--muted)' }}>{n.cuerpo}</div>
+                    {!rutaNotificacion(n) && (
+                      <div style={{ marginTop: 4, fontSize: 11, color: 'var(--muted)' }}>
+                        Recurso no disponible
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
             )}
+            <Link
+              to="/notificaciones"
+              onClick={() => setAbierto(false)}
+              style={{ display: 'inline-flex', marginTop: 10, color: 'var(--accent)', fontSize: 12, fontWeight: 700 }}
+            >
+              Ver centro de notificaciones
+            </Link>
           </Card>
         </div>
       )}

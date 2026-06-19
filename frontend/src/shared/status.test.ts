@@ -12,7 +12,7 @@ describe('estadoBadgeVariant (colores del PDF)', () => {
     }
   });
   it('warn: proxima/borrador/por_vencer', () => {
-    for (const e of ['proxima', 'borrador', 'por_vencer']) {
+    for (const e of ['proxima', 'proxima_a_vencer', 'borrador', 'por_vencer']) {
       expect(estadoBadgeVariant(e)).toBe('warn');
     }
   });

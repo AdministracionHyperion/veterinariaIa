@@ -24,6 +24,7 @@ import NuevaConsulta from './pages/NuevaConsulta';
 import DetalleConsulta from './pages/DetalleConsulta';
 import Perfil from './pages/Perfil';
 import Agenda from './pages/Agenda';
+import Vacunas from './pages/Vacunas';
 import Brigadas from './pages/Brigadas';
 import ComoFunciona from './pages/ComoFunciona';
 import Invitacion from './pages/Invitacion';
@@ -31,6 +32,7 @@ import AdminEntidad from './pages/AdminEntidad';
 import SuperAdmin from './pages/SuperAdmin';
 import Suscripcion from './pages/Suscripcion';
 import AdminVeterinaria from './pages/AdminVeterinaria';
+import Notificaciones from './pages/Notificaciones';
 
 function App() {
   return (
@@ -52,9 +54,11 @@ function App() {
                 <Route path="/pacientes/:pacienteId/consultas/nueva" element={<NuevaConsulta />} />
                 <Route path="/pacientes/:pacienteId/consultas/:consultaId" element={<DetalleConsulta />} />
                 <Route path="/agenda" element={<Agenda />} />
+                <Route path="/vacunas" element={<Vacunas />} />
                 <Route path="/brigadas" element={<Brigadas />} />
               </Route>
               <Route path="/perfil" element={<Perfil />} />
+              <Route path="/notificaciones" element={<Notificaciones />} />
               <Route path="/como-funciona" element={<ComoFunciona />} />
               <Route path="/invitacion" element={<Invitacion />} />
               <Route element={<SubscriptionRoute />}>

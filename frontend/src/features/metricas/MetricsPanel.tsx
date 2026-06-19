@@ -7,13 +7,14 @@ import { rolLabel, type Rol } from '../../lib/rbac';
 const ALCANCE_LABEL: Record<string, string> = {
   global: 'Toda la plataforma',
   entidad: 'Tu entidad',
+  veterinaria: 'Tu veterinaria',
   individual: 'Tu actividad',
 };
 
 // Panel de metricas + consumo, alcance segun rol (Super Admin: global; Admin: entidad;
 // Vet: individual). Los datos vienen de /v1/metricas y /v1/consumo (server-side).
 const MetricsPanel: React.FC<{ rol?: Rol | null }> = ({ rol }) => {
-  const metricas = useQuery({ queryKey: ['metricas'], queryFn: obtenerMetricas });
+  const metricas = useQuery({ queryKey: ['metricas'], queryFn: () => obtenerMetricas() });
   const consumo = useQuery({ queryKey: ['consumo'], queryFn: obtenerConsumo });
 
   if (metricas.isLoading) {
@@ -33,11 +34,22 @@ const MetricsPanel: React.FC<{ rol?: Rol | null }> = ({ rol }) => {
 
   const m = metricas.data;
   const c = consumo.data;
+  const topDiagnosticos = m.topDiagnosticos ?? [];
+  const especies = m.distribucionEspecies ?? [];
+  const consumoPorVet = m.consumoIaPorVeterinario ?? [];
+  const consolidadoVeterinarias = m.consolidadoVeterinarias ?? [];
   const tarjetas = [
     { label: 'Pacientes', valor: m.pacientes },
-    { label: 'Consultas', valor: m.consultas },
-    { label: 'Citas', valor: m.citas },
-    { label: 'Vacunas', valor: m.vacunas },
+    { label: 'Pacientes atendidos', valor: m.pacientesAtendidos ?? 0 },
+    { label: 'Consultas/SOAP', valor: `${m.consultas}/${m.soapGenerados ?? 0}` },
+    { label: 'SOAP usados', valor: `${m.soapUsados ?? c?.usados ?? 0}/${m.soapLimite ?? c?.limite ?? 0}` },
+    { label: 'Ahorro IA', valor: `${m.tiempoAhorradoMinutos ?? 0} min` },
+    { label: 'Citas programadas', valor: m.citasProgramadas ?? 0 },
+    { label: 'Citas realizadas', valor: m.citasRealizadas ?? 0 },
+    { label: 'No asistio', valor: m.citasNoAsistio ?? 0 },
+    { label: 'Vacunas vencidas', valor: m.vacunasVencidas ?? 0 },
+    { label: 'Vacunas proximas', valor: m.vacunasProximas ?? 0 },
+    { label: 'Cumplimiento vacunas', valor: `${m.cumplimientoVacunacion ?? 100}%` },
   ];
 
   return (
@@ -82,6 +94,69 @@ const MetricsPanel: React.FC<{ rol?: Rol | null }> = ({ rol }) => {
             </div>
           )}
         </Card>
+      )}
+
+      {topDiagnosticos.length > 0 && (
+        <Card>
+          <div style={{ fontWeight: 700, marginBottom: 10 }}>Top diagnosticos</div>
+          <div style={{ display: 'grid', gap: 8 }}>
+            {topDiagnosticos.map((d) => (
+              <div
+                key={d.nombre}
+                style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13 }}
+              >
+                <span style={{ color: 'var(--text)' }}>{d.nombre}</span>
+                <span style={{ color: 'var(--muted)', fontWeight: 700 }}>{d.total}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {(especies.length > 0 || consumoPorVet.length > 0 || consolidadoVeterinarias.length > 0) && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+          {especies.length > 0 && (
+            <Card>
+              <div style={{ fontWeight: 700, marginBottom: 10 }}>Distribucion por especie</div>
+              <div style={{ display: 'grid', gap: 8 }}>
+                {especies.map((e) => (
+                  <div key={e.clave} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                    <span style={{ color: 'var(--text)' }}>{e.clave}</span>
+                    <strong>{e.total}</strong>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+          {consumoPorVet.length > 0 && (
+            <Card>
+              <div style={{ fontWeight: 700, marginBottom: 10 }}>Consumo por veterinario</div>
+              <div style={{ display: 'grid', gap: 8 }}>
+                {consumoPorVet.slice(0, 6).map((v) => (
+                  <div key={v.veterinarioId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                    <span style={{ color: 'var(--text)' }}>{v.veterinarioId}</span>
+                    <strong>{v.usados}/{v.limite}</strong>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+          {consolidadoVeterinarias.length > 0 && (
+            <Card>
+              <div style={{ fontWeight: 700, marginBottom: 10 }}>Consolidado por sede</div>
+              <div style={{ display: 'grid', gap: 8 }}>
+                {consolidadoVeterinarias.slice(0, 6).map((v) => (
+                  <div key={v.veterinariaId} style={{ display: 'grid', gap: 2, fontSize: 13 }}>
+                    <strong style={{ color: 'var(--text)' }}>{v.veterinariaId}</strong>
+                    <span style={{ color: 'var(--muted)' }}>
+                      {v.pacientes} pacientes · {v.consultas} consultas · {v.vacunasVencidas} vacunas vencidas
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
       )}
     </div>
   );

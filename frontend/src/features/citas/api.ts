@@ -27,6 +27,11 @@ export const listarCitas = async (): Promise<Cita[]> => {
   return res.data ?? [];
 };
 
+export const listarCitasProximas2h = async (): Promise<Cita[]> => {
+  const res = await apiClient.get<Cita[]>('/v1/citas/proximas-2h');
+  return res.data ?? [];
+};
+
 export const crearCita = async (input: {
   motivo: string;
   fecha: string;

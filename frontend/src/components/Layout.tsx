@@ -1,5 +1,5 @@
 import React from 'react';
-import { Outlet } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
 import Navbar from './Navbar';
 import CommandPalette from './CommandPalette';
 import OfflineIndicator from './OfflineIndicator';
@@ -29,8 +29,13 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             &copy; {new Date().getFullYear()} <span className="font-semibold text-slate-600">Vethos AI</span>. Diseñado para veterinarios del futuro.
           </div>
           <div className="flex gap-4">
-            <a href="#" className="hover:text-slate-600 transition-colors">Soporte</a>
-            <a href="#" className="hover:text-slate-600 transition-colors">Privacidad</a>
+            <Link to="/como-funciona" className="hover:text-slate-600 transition-colors">
+              Ayuda
+            </Link>
+            <span className="text-slate-300" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-slate-400">Privacidad (próximamente)</span>
           </div>
         </div>
       </footer>

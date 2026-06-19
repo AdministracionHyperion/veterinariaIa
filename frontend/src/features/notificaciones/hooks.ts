@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { listarNotificaciones, marcarNotificacionLeida } from './api';
+import { listarNotificaciones, marcarNotificacionLeida, marcarTodasNotificacionesLeidas } from './api';
 
 // Centro de notificaciones in-app (canal Fase 1 junto al email). Usa TanStack Query.
 export function useNotificaciones() {
@@ -14,6 +14,11 @@ export function useNotificaciones() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notificaciones'] }),
   });
 
+  const marcarTodas = useMutation({
+    mutationFn: marcarTodasNotificacionesLeidas,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notificaciones'] }),
+  });
+
   const noLeidas = (query.data ?? []).filter((n) => !n.leida).length;
-  return { ...query, noLeidas, marcarLeida };
+  return { ...query, noLeidas, marcarLeida, marcarTodas };
 }

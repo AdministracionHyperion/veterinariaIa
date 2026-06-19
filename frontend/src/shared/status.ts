@@ -16,6 +16,7 @@ export function estadoBadgeVariant(estado: string | undefined | null): BadgeVari
     case 'trial_activa':
       return 'success';
     case 'proxima':
+    case 'proxima_a_vencer':
     case 'borrador':
     case 'por_vencer':
       return 'warn';
