@@ -27,6 +27,20 @@ function ctx(headers: Record<string, string>): ExecutionContext {
   } as unknown as ExecutionContext;
 }
 
+function hasUndefinedDeep(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (Array.isArray(value)) return value.some(hasUndefinedDeep);
+  if (value && typeof value === 'object' && isPlainRecord(value)) {
+    return Object.values(value).some(hasUndefinedDeep);
+  }
+  return false;
+}
+
+function isPlainRecord(value: object): value is Record<string, unknown> {
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
 describe('AuditoriaService', () => {
   it('registra un evento con actor/orgId/recurso y retencion', async () => {
     const { fb, fs } = fakeFirebase();
@@ -608,6 +622,55 @@ describe('SystemJobsService', () => {
     expect(auditorias.length).toBeGreaterThanOrEqual(first.events.length);
     expect([...fs.store.values()].some((v) => v.accion === 'cuenta.bloquear')).toBe(true);
     expect([...fs.store.values()].some((v) => v.accion === 'invitacion.expirada')).toBe(true);
+  });
+
+  it('guarda evento vacuna proxima sin campos undefined y deduplica al reintentar', async () => {
+    const { fb, fs } = fakeFirebase();
+    const jobs = new SystemJobsService(fb, new NotificacionesService(fb), new AuditoriaService(fb));
+
+    fs.store.set('vacunas/vacuna-proxima', {
+      nombre: 'Rabia',
+      proximaDosis: '2026-06-25',
+      orgId: 'orgA',
+      veterinarioId: 'vet1',
+    });
+
+    const first = await jobs.ejecutar(hoy);
+
+    expect(first).toMatchObject({
+      created: 1,
+      skipped: 0,
+      updated: 1,
+      errors: 0,
+      errorDetails: [],
+    });
+
+    const eventEntry = [...fs.store.entries()].find(([key]) => key.startsWith('jobEventos/vacuna_proxima'));
+    expect(eventEntry).toBeDefined();
+    const eventDoc = eventEntry![1];
+    expect(eventDoc).toMatchObject({
+      kind: 'vacuna_proxima',
+      resourceType: 'vacuna',
+      resourcePath: 'vacunas/vacuna-proxima',
+    });
+    expect(eventDoc).not.toHaveProperty('targetEstado');
+    expect(eventDoc.meta).not.toHaveProperty('pacienteId');
+    expect(hasUndefinedDeep(eventDoc)).toBe(false);
+
+    const notificaciones = [...fs.store.values()].filter((v) => v.tipo === 'vacunas_pendientes');
+    expect(notificaciones).toHaveLength(1);
+    expect(notificaciones[0]).toMatchObject({
+      destinatarioUid: 'vet1',
+      resourceType: 'vacuna',
+      resourceId: 'vacuna-proxima',
+      dedupeKey: eventDoc.id,
+    });
+
+    const second = await jobs.ejecutar(hoy);
+
+    expect(second).toMatchObject({ created: 0, skipped: 1, updated: 0, errors: 0 });
+    expect([...fs.store.keys()].filter((k) => k.startsWith('jobEventos/vacuna_proxima'))).toHaveLength(1);
+    expect([...fs.store.values()].filter((v) => v.tipo === 'vacunas_pendientes')).toHaveLength(1);
   });
 
   it('reinicia contador mensual en dia 1 sin duplicar el nuevo periodo', async () => {

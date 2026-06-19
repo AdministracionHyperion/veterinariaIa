@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS, consumoDocId, periodoActual } from '../../common/firebase/collections';
@@ -315,6 +315,8 @@ export function planificarInvitacionJobs(
 
 @Injectable()
 export class SystemJobsService {
+  private readonly logger = new Logger(SystemJobsService.name);
+
   constructor(
     private readonly firebase: FirebaseService,
     private readonly notificaciones: NotificacionesService,
@@ -323,7 +325,14 @@ export class SystemJobsService {
 
   async ejecutar(
     hoy = new Date(),
-  ): Promise<{ created: number; skipped: number; updated: number; errors: number; events: SystemJobEvent[] }> {
+  ): Promise<{
+    created: number;
+    skipped: number;
+    updated: number;
+    errors: number;
+    events: SystemJobEvent[];
+    errorDetails: Array<{ kind: SystemJobKind; resourceType: string; error: string }>;
+  }> {
     const [subs, citas, vacunas, consumos, invitaciones] = await Promise.all([
       this.listarColeccion<SubscriptionLike>(COLLECTIONS.suscripciones),
       this.listarColeccion<CitaLike>(COLLECTIONS.citas),
@@ -343,6 +352,7 @@ export class SystemJobsService {
     let created = 0;
     let skipped = 0;
     let errors = 0;
+    const errorDetails: Array<{ kind: SystemJobKind; resourceType: string; error: string }> = [];
     for (const event of events) {
       try {
         if (await this.registrarEvento(event)) {
@@ -354,6 +364,13 @@ export class SystemJobsService {
         }
       } catch (err) {
         errors += 1;
+        const detail = {
+          kind: event.kind,
+          resourceType: this.resourceTypeFor(event.kind),
+          error: err instanceof Error ? err.message : 'unknown_error',
+        };
+        errorDetails.push(detail);
+        this.logger.warn(`Job interno fallo: kind=${detail.kind} resourceType=${detail.resourceType} error=${detail.error}`);
         await this.auditarError(event, err);
       }
     }
@@ -364,7 +381,7 @@ export class SystemJobsService {
       recurso: `system-jobs:${dayPeriod(hoy)}`,
       meta: { created, skipped, updated, errors, events: events.length },
     });
-    return { created, skipped, updated, errors, events };
+    return { created, skipped, updated, errors, events, errorDetails };
   }
 
   private async listarColeccion<T extends { id: string }>(collection: string): Promise<T[]> {
@@ -412,12 +429,12 @@ export class SystemJobsService {
     return this.firebase.firestore.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       if (snap.exists) return false;
-      tx.set(ref, {
+      tx.set(ref, sanitizeFirestorePayload({
         ...event,
         resourceType: this.resourceTypeFor(event.kind),
         resourcePath: this.resourcePathFor(event),
         creadoEn: admin.firestore.FieldValue.serverTimestamp(),
-      });
+      }));
       return true;
     });
   }
@@ -635,13 +652,40 @@ function evento(
   period: string,
   targetEstado?: EstadoSuscripcion | 'no_asistio',
 ): SystemJobEvent {
-  return {
+  const event: SystemJobEvent = {
     ...base,
     kind,
     period,
-    targetEstado,
     id: jobEventKey(kind, base.resourceId, period),
   };
+  if (targetEstado !== undefined) event.targetEstado = targetEstado;
+  return event;
+}
+
+function sanitizeFirestorePayload<T extends Record<string, unknown>>(payload: T): T {
+  return omitUndefinedDeep(payload) as T;
+}
+
+function omitUndefinedDeep(value: unknown): unknown {
+  if (value === undefined) return undefined;
+  if (Array.isArray(value)) {
+    return value.map(omitUndefinedDeep).filter((item) => item !== undefined);
+  }
+  if (isPlainObject(value)) {
+    const result: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      const sanitized = omitUndefinedDeep(item);
+      if (sanitized !== undefined) result[key] = sanitized;
+    }
+    return result;
+  }
+  return value;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object') return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }
 
 function parseDate(value: string | undefined): Date | null {
