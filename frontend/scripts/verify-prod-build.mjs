@@ -9,6 +9,12 @@ const DIST_DIR = join(process.cwd(), 'dist');
 const PROJECT_ID = 'vethosia-production';
 const ALLOWED_API_BASE_URL = 'https://vetia-api-cwepwj6irq-uc.a.run.app';
 const ALLOWED_API_ORIGIN = new URL(ALLOWED_API_BASE_URL).origin;
+const PREVIEW_BUILD_TARGET = 'preview';
+const LIVE_BUILD_TARGET = 'live';
+const BUILD_TARGET = process.env.VETIA_BUILD_TARGET || LIVE_BUILD_TARGET;
+const TAGGED_API_ORIGIN_REGEX =
+  /^https:\/\/[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?---vetia-api-cwepwj6irq-uc\.a\.run\.app$/;
+const TAGGED_API_HOST_SUFFIX = '---vetia-api-cwepwj6irq-uc.a.run.app';
 
 const BLOCKED_TOKENS = [
   '127.0.0.1',
@@ -57,10 +63,31 @@ function collectTextFiles(dir) {
 function isApiUrl(rawUrl) {
   try {
     const { hostname } = new URL(rawUrl);
-    return hostname === 'api.vethosia.com' || hostname.startsWith('vetia-api-');
+    return (
+      hostname === 'api.vethosia.com' ||
+      hostname.startsWith('vetia-api-') ||
+      hostname.endsWith(TAGGED_API_HOST_SUFFIX)
+    );
   } catch {
     return false;
   }
+}
+
+function isAllowedApiBaseUrl(rawUrl) {
+  try {
+    const url = new URL(rawUrl);
+    const isOriginOnly = url.origin === rawUrl && url.pathname === '/' && !url.search && !url.hash;
+    if (!isOriginOnly) return false;
+    if (BUILD_TARGET === LIVE_BUILD_TARGET) return url.origin === ALLOWED_API_ORIGIN;
+    if (BUILD_TARGET === PREVIEW_BUILD_TARGET) return TAGGED_API_ORIGIN_REGEX.test(url.origin);
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function buildTargetLabel() {
+  return BUILD_TARGET === PREVIEW_BUILD_TARGET ? PREVIEW_BUILD_TARGET : LIVE_BUILD_TARGET;
 }
 
 function isLocalUrl(rawUrl) {
@@ -96,13 +123,24 @@ if (files.length === 0) {
 
 const bundle = files.map((file) => readFileSync(file, 'utf8')).join('\n');
 const failures = [];
+const urls = new Set(bundle.match(/https?:\/\/[^\s"'`\\)<]+/g) ?? []);
+const baseUrlMatches = bundle.matchAll(/baseURL\s*:\s*[`"'](https?:\/\/[^`"']+)[`"']/g);
+const baseUrlUrls = new Set([...baseUrlMatches].map((match) => match[1]));
+
+if (![LIVE_BUILD_TARGET, PREVIEW_BUILD_TARGET].includes(BUILD_TARGET)) {
+  failures.push(`unsupported VETIA_BUILD_TARGET "${BUILD_TARGET}"`);
+}
 
 if (!bundle.includes(PROJECT_ID)) {
   failures.push(`missing Firebase projectId "${PROJECT_ID}"`);
 }
 
-if (!bundle.includes(ALLOWED_API_BASE_URL)) {
+if (BUILD_TARGET === LIVE_BUILD_TARGET && !bundle.includes(ALLOWED_API_BASE_URL)) {
   failures.push(`missing allowed production API "${ALLOWED_API_BASE_URL}"`);
+}
+
+if (BUILD_TARGET === PREVIEW_BUILD_TARGET && ![...urls, ...baseUrlUrls].some(isAllowedApiBaseUrl)) {
+  failures.push('missing allowed preview tagged API for service "vetia-api"');
 }
 
 for (const token of BLOCKED_TOKENS) {
@@ -117,7 +155,6 @@ for (const pattern of BLOCKED_PATTERNS) {
   }
 }
 
-const urls = new Set(bundle.match(/https?:\/\/[^\s"'`\\)<]+/g) ?? []);
 for (const rawUrl of urls) {
   if (isLocalUrl(rawUrl)) {
     if (!isKnownVendorLocalFallback(rawUrl)) {
@@ -128,9 +165,14 @@ for (const rawUrl of urls) {
 
   if (!isApiUrl(rawUrl)) continue;
 
-  const apiOrigin = new URL(rawUrl).origin;
-  if (apiOrigin !== ALLOWED_API_ORIGIN) {
+  if (!isAllowedApiBaseUrl(rawUrl)) {
     failures.push(`unexpected API URL found: ${rawUrl}`);
+  }
+}
+
+for (const rawUrl of baseUrlUrls) {
+  if (!isAllowedApiBaseUrl(rawUrl)) {
+    failures.push(`unexpected API baseURL found: ${rawUrl}`);
   }
 }
 
@@ -143,5 +185,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `[verify-prod-build] OK - Firebase project is ${PROJECT_ID} and API is ${ALLOWED_API_BASE_URL}.`,
+  `[verify-prod-build] OK (${buildTargetLabel()}) - Firebase project is ${PROJECT_ID}.`,
 );

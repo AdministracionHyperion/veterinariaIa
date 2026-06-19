@@ -102,6 +102,7 @@ Estos puntos no se clasifican como bloqueantes P1 para el checkpoint local.
 - Ejecutar P1.9 solo con preview/revision controlada y smoke, no directo a usuarios reales.
 - Confirmar variables reales de deploy sin escribir `.env` reales ni imprimir secretos.
 - Configurar variables publicas `VITE_*` desde CI, Hosting o la shell de build aprobada; el build local conserva solo un fallback publico de API permitido y no versiona archivos `.env.*` con valores reales ni ejemplos productivos.
+- Para Hosting preview contra una revision tagged de Cloud Run, usar `VETIA_BUILD_TARGET=preview`; ese modo solo permite hosts tagged del servicio `vetia-api` (`https://<tag>---vetia-api-cwepwj6irq-uc.a.run.app`). No usar ese flag para Hosting live: el build live sigue limitado a `https://vetia-api-cwepwj6irq-uc.a.run.app`.
 - Validar que el bundle frontend apunta a la API prevista antes de publicar Hosting.
 - Mantener email/WhatsApp reales deshabilitados hasta configuracion explicita.
 - No ejecutar scheduler productivo ni jobs sobre datos reales sin plan operativo.
