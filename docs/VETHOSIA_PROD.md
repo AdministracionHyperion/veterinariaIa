@@ -3,6 +3,9 @@
 Proyecto Firebase/GCP **nuevo** para producción. Marca visible de la app: **Vethos AI**.
 El ID histórico `vetia-dd652` queda **obsoleto** (no se usa en deploy ni en nuevos entornos).
 
+> Nota RC actual: este documento conserva evidencia historica/bootstrap de prod. No afirma que el
+> release candidato local actual haya sido desplegado.
+
 ## ID de proyecto (activo)
 
 **Project ID en uso:** `vethosia-production`  
@@ -77,7 +80,7 @@ firebase deploy --only firestore:rules,firestore:indexes,storage --project vetho
 - [x] Invocación HTTP pública vía **`--no-invoker-iam-check`** (**2026-06-16**) — org policy bloquea `allUsers`; auth en app (Firebase Bearer).
 - [ ] Domain mapping: `api.vethosia.com` (registros DNS desde consola).
 
-**URL temporal:** `https://vetia-api-306398232425.us-central1.run.app`  
+**URL temporal:** `https://vetia-api-cwepwj6irq-uc.a.run.app`
 **Health:** `GET /v1/health` → `{ "status": "ok" }` (público, sin token)  
 **Acceso HTTP:** Cloud Run con `--no-invoker-iam-check` (sin binding `allUsers`). Endpoints de negocio exigen `Authorization: Bearer <Firebase ID token>` (`AuthGuard` global).
 
@@ -103,15 +106,13 @@ gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-pr
 |--------|-----|---------|
 | `GEMINI_API_KEY` | Fallback / live tests | v1 **enabled** → montado en Run |
 | `IA_WORKER_SECRET` | Header worker `/v1/ia/procesar` | v2 **enabled** → montado en Run |
-| `OPENAI_API_KEY` | STT (prod) | v1 **enabled** → montado en Run |
-| `ANTHROPIC_API_KEY` | LLM SOAP (prod) | v1 **enabled** → montado en Run |
-| `ANTHROPIC_API_KEY` | LLM SOAP (no usado en deploy actual) | pendiente |
-| `OPENAI_API_KEY` | STT (no usado en deploy actual) | pendiente |
+| `OPENAI_API_KEY` | STT prod cuando `STT_PROVIDER=openai` | v1 **enabled** → montado en Run |
+| `ANTHROPIC_API_KEY` | LLM prod cuando `LLM_PROVIDER=anthropic` | v1 **enabled** → montado en Run |
 | `EMAIL_PASS` | SMTP | pendiente |
 | `SENDGRID_API_KEY` | Email opcional | pendiente |
 | `WOMPI_PRIVATE_KEY` | Pagos | pendiente |
 | `WOMPI_EVENTS_SECRET` | Webhook Wompi | pendiente |
-| `INVITE_SECRET` | Tokens de invitación | pendiente |
+| `INVITE_SECRET` | Tokens de invitación; requerido en `NODE_ENV=production`, min 32 chars, recomendado 48+ | requerido |
 
 ### 7. Frontend Hosting
 
@@ -121,7 +122,7 @@ gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-pr
 - [ ] Custom domains: `vethosia.com`, `www.vethosia.com` (DNS según consola Firebase).
 
 **URLs activas:** `https://vethosia-production.web.app`, `https://vethosia-production.firebaseapp.com`  
-**API temporal en build:** `https://vetia-api-306398232425.us-central1.run.app`  
+**API temporal en build:** `https://vetia-api-cwepwj6irq-uc.a.run.app`
 **Smoke:** index 200, bundle incluye Cloud Run URL, sin `localhost` en assets.
 
 ### 8. Smoke tests
@@ -139,7 +140,7 @@ gcloud tasks queues create vetia-ia --location=us-central1 --project=vethosia-pr
 - [ ] WhatsApp / email con PDF en prod
 
 ```bash
-cd api && SMOKE_BASE_URL=https://vetia-api-306398232425.us-central1.run.app npm run smoke
+cd api && SMOKE_BASE_URL=https://vetia-api-cwepwj6irq-uc.a.run.app npm run smoke
 ```
 
 ---
@@ -165,7 +166,7 @@ LLM_PROVIDER=anthropic
 QUEUE_DRIVER=cloudtasks
 CLOUD_TASKS_LOCATION=us-central1
 CLOUD_TASKS_QUEUE=vetia-ia
-IA_WORKER_URL=https://vetia-api-306398232425.us-central1.run.app/v1/ia/procesar
+IA_WORKER_URL=https://vetia-api-cwepwj6irq-uc.a.run.app/v1/ia/procesar
 CLOUD_TASKS_INVOKER_SA=vetia-api-sa@vethosia-production.iam.gserviceaccount.com
 CORS_ORIGIN=https://vethosia.com,https://www.vethosia.com,https://vethosia-production.web.app,https://vethosia-production.firebaseapp.com
 
@@ -183,16 +184,17 @@ GEMINI_API_KEY=GEMINI_API_KEY:latest
 IA_WORKER_SECRET=IA_WORKER_SECRET:latest
 OPENAI_API_KEY=OPENAI_API_KEY:latest
 ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest
+INVITE_SECRET=INVITE_SECRET:latest
 ```
 
 **Nota IA (2026-06-16):** el smoke falló con `413 PayloadTooLarge` en `POST /v1/ia/transcribir` porque el frontend envía `audioBase64` inline. La API acepta JSON hasta **50mb** (`api/src/main.ts`). Mejora futura: pasar `audioPath` desde el frontend tras subir a Storage.
 
 ### Frontend (build-time `VITE_*`)
 
-**Deploy actual (temporal):** `VITE_API_BASE_URL` apunta a Cloud Run directo. Tras domain mapping, cambiar a `https://api.vethosia.com` y rebuild + redeploy hosting.
+**Config productiva esperada:** `VITE_API_BASE_URL` apunta a Cloud Run directo. El verificador de build solo permite `https://vetia-api-cwepwj6irq-uc.a.run.app`; si cambia el dominio productivo, actualizar primero `frontend/scripts/verify-prod-build.mjs`.
 
 ```env
-VITE_FIREBASE_API_KEY=AIzaSyAU2qA1IGPyYGxmVEtU3HbT8dvkFk6YSyc
+VITE_FIREBASE_API_KEY=<FIREBASE_WEB_API_KEY_FROM_CI>
 VITE_FIREBASE_AUTH_DOMAIN=vethosia-production.firebaseapp.com
 VITE_FIREBASE_PROJECT_ID=vethosia-production
 VITE_FIREBASE_STORAGE_BUCKET=vethosia-production.firebasestorage.app
@@ -201,7 +203,7 @@ VITE_FIREBASE_APP_ID=1:306398232425:web:3d5edaa1dda496e4f2c7f8
 VITE_FIREBASE_MEASUREMENT_ID=G-620ZZP7F69
 
 VITE_USE_FIREBASE_EMULATORS=false
-VITE_API_BASE_URL=https://vetia-api-306398232425.us-central1.run.app
+VITE_API_BASE_URL=https://vetia-api-cwepwj6irq-uc.a.run.app
 VITE_USE_API_HC=true
 VITE_USE_API_IA=true
 VITE_USE_API_DOCS=true

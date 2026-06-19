@@ -7,13 +7,20 @@
 import { execSync } from 'child_process';
 import axios from 'axios';
 
-const API_BASE = process.env.SMOKE_BASE_URL ?? 'https://vetia-api-306398232425.us-central1.run.app';
-const FIREBASE_API_KEY = process.env.FIREBASE_WEB_API_KEY ?? 'AIzaSyAU2qA1IGPyYGxmVEtU3HbT8dvkFk6YSyc';
-const UID = process.env.SMOKE_UID ?? 'tjrGMNAJM3PJs9S3V6vo0VTfIdI3';
-const ORG_ID = process.env.SMOKE_ORG_ID ?? 'GT1BZbIdWWS7fANv3EUW';
-const PACIENTE_ID = process.env.SMOKE_PACIENTE_ID ?? '0m1p9pi9N1S1IkldsE4z';
-const SA_EMAIL =
-  process.env.SMOKE_SA_EMAIL ?? 'firebase-adminsdk-fbsvc@vethosia-production.iam.gserviceaccount.com';
+function requiredEnv(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    throw new Error(`${name} es requerido para smoke prod; no usar defaults contra datos reales.`);
+  }
+  return value;
+}
+
+const API_BASE = process.env.SMOKE_BASE_URL ?? 'https://vetia-api-cwepwj6irq-uc.a.run.app';
+const FIREBASE_API_KEY = requiredEnv('FIREBASE_WEB_API_KEY');
+const UID = requiredEnv('SMOKE_UID');
+const ORG_ID = requiredEnv('SMOKE_ORG_ID');
+const PACIENTE_ID = requiredEnv('SMOKE_PACIENTE_ID');
+const SA_EMAIL = requiredEnv('SMOKE_SA_EMAIL');
 const FIREBASE_AUDIENCE =
   'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit';
 

@@ -1,12 +1,14 @@
 # Final Deploy Checklist - Vethos AI
 
-Objetivo: operar y validar de forma controlada el release desplegado, sin migraciones reales, sin retirar legacy y con rollback claro.
+Objetivo: operar y validar de forma controlada un release candidato, sin migraciones reales, sin retirar legacy y con rollback claro.
 
-HEAD final de release desplegado: `c06d908818f31db8ad85e310ceab494a68a94484`
+Nota RC actual: este documento prepara un deploy futuro; no afirma que el estado actual del worktree haya sido desplegado.
 
-API produccion confirmada: Cloud Run `vetia-api-00026-yot` / codigo `c06d908` / URL `https://vetia-api-cwepwj6irq-uc.a.run.app`.
+Referencia historica de release desplegado anterior: `c06d908818f31db8ad85e310ceab494a68a94484`.
 
-Frontend produccion: Firebase Hosting desplegado y verificado. El bundle vivo contiene `https://vetia-api-cwepwj6irq-uc.a.run.app` y no contiene `https://vetia-api-306398232425.us-central1.run.app` ni `api.vethosia.com`.
+API produccion conocida: Cloud Run `vetia-api` / URL temporal permitida `https://vetia-api-cwepwj6irq-uc.a.run.app`.
+
+Frontend produccion historico: Firebase Hosting fue verificado contra `https://vetia-api-cwepwj6irq-uc.a.run.app`. Revalidar bundle vivo antes de cualquier deploy nuevo.
 
 Roles humanos canonicos V2: `superadmin`, `admin_entidad`, `admin_veterinaria`, `veterinario`. `asistente` queda legacy/deprecated y `sistema` queda como actor interno server-side, no usuario Auth ni rol asignable.
 
@@ -31,6 +33,7 @@ Condiciones:
 - `git stash list` conserva `wip ops scripts not part of delivery`; no aplicar ni borrar.
 - El comando de basura no debe listar `.env`, `node_modules/`, `dist/`, `build/`, logs locales ni `api/scripts/ops/`.
 - Confirmar que no se crearon usuarios/claims nuevos para `admin.veterinaria@vethosia.com` antes del backfill de scope V2.
+- `vetia-api-run-config-backup-*.yaml` y `vetia-local-fixes.patch` son artefactos locales ignorados; no deben entrar a commit ni al ZIP de entrega.
 
 Validar proyecto:
 
@@ -47,7 +50,10 @@ gcloud secrets versions access latest --secret=ANTHROPIC_API_KEY --project=vetho
 gcloud secrets versions access latest --secret=OPENAI_API_KEY --project=vethosia-production --out-file=NUL
 gcloud secrets versions access latest --secret=GEMINI_API_KEY --project=vethosia-production --out-file=NUL
 gcloud secrets versions access latest --secret=IA_WORKER_SECRET --project=vethosia-production --out-file=NUL
+gcloud secrets versions access latest --secret=INVITE_SECRET --project=vethosia-production --out-file=NUL
 ```
+
+`INVITE_SECRET` es obligatorio para `NODE_ENV=production`, minimo 32 caracteres y recomendado 48+; no usar el default de desarrollo.
 
 Wompi ya no es obligatorio a nivel global para arrancar la API. Los secretos Wompi se configuran por cuenta (`planOwner`) desde la app y se almacenan en Secret Manager con nombres derivados del `planOwnerId`. El deploy no debe bloquearse si faltan `WOMPI_*` globales; el checkout permanece deshabilitado hasta que cada cuenta configure su proveedor.
 
@@ -63,7 +69,7 @@ gcloud secrets versions access latest --secret=WOMPI_INTEGRITY_SECRET --project=
 Validar IAM de Secret Manager para la service account runtime de Cloud Run. Si la API usa una service account custom, completar `$RUN_SA` con ese correo; si usa la default, resolverla desde el numero de proyecto:
 
 ```powershell
-$RUN_SA = gcloud run services describe vethosia-api --region us-central1 --project vethosia-production --format="value(spec.template.spec.serviceAccountName)"
+$RUN_SA = gcloud run services describe vetia-api --region us-central1 --project vethosia-production --format="value(spec.template.spec.serviceAccountName)"
 if (-not $RUN_SA) {
   $PROJECT_NUMBER = gcloud projects describe vethosia-production --format="value(projectNumber)"
   $RUN_SA = "$PROJECT_NUMBER-compute@developer.gserviceaccount.com"
@@ -138,21 +144,22 @@ Construir imagen desde `api/` porque el Dockerfile esta en `api/Dockerfile`:
 
 ```powershell
 $SHA = git rev-parse --short HEAD
-gcloud builds submit api --tag "gcr.io/vethosia-production/vethosia-api:$SHA" --project vethosia-production
+$IMAGE = "us-central1-docker.pkg.dev/vethosia-production/vethosia-api/vetia-api:$SHA"
+gcloud builds submit api --tag "$IMAGE" --project vethosia-production
 ```
 
 Desplegar revision Cloud Run sin trafico. Usar delimitador alterno en `--set-env-vars` porque `CORS_ORIGIN` contiene coma:
 
 ```powershell
 $SHA = git rev-parse --short HEAD
-gcloud run deploy vethosia-api `
-  --image "gcr.io/vethosia-production/vethosia-api:$SHA" `
+gcloud run deploy vetia-api `
+  --image "$IMAGE" `
   --region us-central1 `
   --project vethosia-production `
   --allow-unauthenticated `
   --no-traffic `
-  --set-env-vars "^|^NODE_ENV=production|LLM_PROVIDER=anthropic|STT_PROVIDER=openai|QUEUE_DRIVER=cloudtasks|CORS_ORIGIN=https://vethosia.com,https://www.vethosia.com|FIREBASE_PROJECT_ID=vethosia-production|GCLOUD_PROJECT=vethosia-production|STORAGE_BUCKET=vethosia-production.firebasestorage.app|IA_WORKER_URL=https://api.vethosia.com/v1/ia/procesar" `
-  --set-secrets ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,IA_WORKER_SECRET=IA_WORKER_SECRET:latest
+  --set-env-vars "^|^NODE_ENV=production|LLM_PROVIDER=anthropic|STT_PROVIDER=openai|QUEUE_DRIVER=cloudtasks|CORS_ORIGIN=https://vethosia.com,https://www.vethosia.com|FIREBASE_PROJECT_ID=vethosia-production|GCLOUD_PROJECT=vethosia-production|STORAGE_BUCKET=vethosia-production.firebasestorage.app|IA_WORKER_URL=https://vetia-api-cwepwj6irq-uc.a.run.app/v1/ia/procesar" `
+  --set-secrets ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,IA_WORKER_SECRET=IA_WORKER_SECRET:latest,INVITE_SECRET=INVITE_SECRET:latest
 ```
 
 Nota: no montar `WOMPI_*` globales en Cloud Run salvo compat legacy. Cada cuenta configura Wompi desde `/v1/pagos/config/wompi`.
@@ -160,8 +167,8 @@ Nota: no montar `WOMPI_*` globales en Cloud Run salvo compat legacy. Cada cuenta
 Obtener URL de la nueva revision y probarla directamente:
 
 ```powershell
-gcloud run revisions list --service vethosia-api --region us-central1 --project vethosia-production
-gcloud run revisions describe <REVISION_NUEVA> --service vethosia-api --region us-central1 --project vethosia-production --format="value(status.url)"
+gcloud run revisions list --service vetia-api --region us-central1 --project vethosia-production
+gcloud run revisions describe <REVISION_NUEVA> --service vetia-api --region us-central1 --project vethosia-production --format="value(status.url)"
 Invoke-WebRequest https://<REVISION_URL>/v1/health
 ```
 
@@ -203,7 +210,7 @@ Smoke funcional:
 Si smokes pasan:
 
 ```powershell
-gcloud run services update-traffic vethosia-api `
+gcloud run services update-traffic vetia-api `
   --region us-central1 `
   --project vethosia-production `
   --to-revisions <REVISION_NUEVA>=10,<REVISION_ANTERIOR>=90
@@ -212,14 +219,14 @@ gcloud run services update-traffic vethosia-api `
 Monitorear 10-15 minutos:
 
 ```powershell
-gcloud run services logs read vethosia-api --region us-central1 --project vethosia-production --limit 100
+gcloud run services logs read vetia-api --region us-central1 --project vethosia-production --limit 100
 ```
 
 Si no hay errores P0, subir gradualmente:
 
 ```powershell
-gcloud run services update-traffic vethosia-api --region us-central1 --project vethosia-production --to-revisions <REVISION_NUEVA>=50,<REVISION_ANTERIOR>=50
-gcloud run services update-traffic vethosia-api --region us-central1 --project vethosia-production --to-revisions <REVISION_NUEVA>=100
+gcloud run services update-traffic vetia-api --region us-central1 --project vethosia-production --to-revisions <REVISION_NUEVA>=50,<REVISION_ANTERIOR>=50
+gcloud run services update-traffic vetia-api --region us-central1 --project vethosia-production --to-revisions <REVISION_NUEVA>=100
 ```
 
 ## 6. Rules Firebase
@@ -277,7 +284,7 @@ Smoke frontend:
 Durante la primera hora:
 
 ```powershell
-gcloud run services logs read vethosia-api --region us-central1 --project vethosia-production --limit 200
+gcloud run services logs read vetia-api --region us-central1 --project vethosia-production --limit 200
 ```
 
 Vigilar:
@@ -297,7 +304,7 @@ Vigilar:
 Volver trafico a revision anterior:
 
 ```powershell
-gcloud run services update-traffic vethosia-api `
+gcloud run services update-traffic vetia-api `
   --region us-central1 `
   --project vethosia-production `
   --to-revisions <REVISION_ANTERIOR>=100

@@ -46,6 +46,12 @@ describeIf('firestore.rules - aislamiento por tenant', () => {
         pacienteId: 'p1',
         estado: 'borrador',
       });
+      await setDoc(doc(db, 'consultas/c-aprobada'), {
+        orgId: 'orgA',
+        veterinarioId: 'vetA',
+        pacienteId: 'p1',
+        estado: 'aprobada',
+      });
       await setDoc(doc(db, 'pacientes/p-legacy'), {
         veterinarioId: 'vetLegacy',
         nombre: 'Firulais',
@@ -56,6 +62,11 @@ describeIf('firestore.rules - aislamiento por tenant', () => {
       await setDoc(doc(db, 'vacunas/vac-orgA'), { orgId: 'orgA', veterinarioId: 'vetA', nombre: 'Rabia' });
       await setDoc(doc(db, 'citas/cita-orgA'), { orgId: 'orgA', veterinarioId: 'vetA', pacienteId: 'p1', estado: 'programada' });
       await setDoc(doc(db, 'notificaciones/n1'), { orgId: 'orgA', destinatarioUid: 'vetA', leida: false });
+      await setDoc(doc(db, 'solicitudesTecnicas/sol-orgA'), {
+        orgSolicitante: 'orgA',
+        tipo: 'vinculacion_veterinario',
+        estado: 'pendiente',
+      });
     });
   });
 
@@ -123,16 +134,22 @@ describeIf('firestore.rules - aislamiento por tenant', () => {
     await assertSucceeds(deleteDoc(doc(db, 'consultas/c-orgA')));
   });
 
+  it('admin NO puede borrar consulta aprobada desde cliente: historia clinica inmutable', async () => {
+    const { deleteDoc } = await import('firebase/firestore');
+    const db = ctxOrg('adminA', 'orgA', 'admin').firestore();
+    await assertFails(deleteDoc(doc(db, 'consultas/c-aprobada')));
+  });
+
   it('asistente NO puede borrar vacuna de su org', async () => {
     const { deleteDoc } = await import('firebase/firestore');
     const db = ctxOrg('asisA', 'orgA', 'asistente').firestore();
     await assertFails(deleteDoc(doc(db, 'vacunas/vac-orgA')));
   });
 
-  it('vet SI puede borrar vacuna de su org', async () => {
+  it('vet NO puede borrar vacuna de su org: historial se conserva por soft-delete API', async () => {
     const { deleteDoc } = await import('firebase/firestore');
     const db = ctxOrg('vetA', 'orgA', 'vet').firestore();
-    await assertSucceeds(deleteDoc(doc(db, 'vacunas/vac-orgA')));
+    await assertFails(deleteDoc(doc(db, 'vacunas/vac-orgA')));
   });
 
   it('otro tenant NO puede borrar vacuna ajena', async () => {
@@ -189,6 +206,17 @@ describeIf('firestore.rules - aislamiento por tenant', () => {
     await assertFails(getDoc(doc(otro, 'notificaciones/n1')));
   });
 
+  it('solicitudesTecnicas: cliente no lee ni escribe; solo API/Admin SDK', async () => {
+    const db = ctxOrg('adminA', 'orgA', 'admin').firestore();
+    await assertFails(getDoc(doc(db, 'solicitudesTecnicas/sol-orgA')));
+    await assertFails(
+      setDoc(doc(db, 'solicitudesTecnicas/sol-nueva'), {
+        orgSolicitante: 'orgA',
+        estado: 'pendiente',
+      }),
+    );
+  });
+
   it('usuario sin rol NO puede leer consultas', async () => {
     const db = testEnv.authenticatedContext('vetA', { orgId: 'orgA' }).firestore();
     await assertFails(getDoc(doc(db, 'consultas/c-orgA')));
@@ -200,6 +228,17 @@ describeIf('firestore.rules - aislamiento por tenant', () => {
       setDoc(
         doc(db, 'consultas/c-orgA'),
         { orgId: 'orgA', veterinarioId: 'vetA', pacienteId: 'p1', estado: 'aprobada' },
+        { merge: true },
+      ),
+    );
+  });
+
+  it('cliente NO puede editar consulta aprobada aunque conserve el estado', async () => {
+    const db = ctxOrg('vetA', 'orgA', 'vet').firestore();
+    await assertFails(
+      setDoc(
+        doc(db, 'consultas/c-aprobada'),
+        { motivo: 'edicion no permitida', estado: 'aprobada' },
         { merge: true },
       ),
     );

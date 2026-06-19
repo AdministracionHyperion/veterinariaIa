@@ -120,13 +120,13 @@ Comando usado:
 | Imagen | `us-central1-docker.pkg.dev/vethosia-production/vethosia-api/vetia-api:latest` |
 | Secret Manager | `GEMINI_API_KEY`, `IA_WORKER_SECRET`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` — v1/v2 enabled |
 | Cloud Run | **`vetia-api`** @ `us-central1` — rev **`vetia-api-00011-9pt`** (integración final: vacunas, PDF premium, RBAC) |
-| URL temporal | `https://vetia-api-306398232425.us-central1.run.app` |
+| URL temporal | `https://vetia-api-cwepwj6irq-uc.a.run.app` |
 | Service account | `vetia-api-sa@vethosia-production.iam.gserviceaccount.com` |
 | IAM SA | `datastore.user`, `firebaseauth.admin`, `storage.objectAdmin`, `cloudtasks.enqueuer`, `secretmanager.secretAccessor`; **`serviceAccountTokenCreator` sobre sí misma** (signed URLs Storage) |
 | IAM Run | `vetia-api-sa` → `run.invoker` (Cloud Tasks OIDC); ingress HTTP con **`--no-invoker-iam-check`** (org policy bloquea `allUsers`) |
 | Perfil IA prod | `STT_PROVIDER=openai`, `LLM_PROVIDER=anthropic` (defaults: `gpt-4o-transcribe`, `claude-sonnet-4-6`); `GEMINI_API_KEY` montada como fallback |
 | IA fix 2026-06-16 | Smoke falló con **413 PayloadTooLarge** en `/v1/ia/transcribir` (audio base64); API ahora acepta body JSON hasta **50mb** |
-| Worker URL | `https://vetia-api-306398232425.us-central1.run.app/v1/ia/procesar` (+ `CLOUD_TASKS_INVOKER_SA`) |
+| Worker URL | `https://vetia-api-cwepwj6irq-uc.a.run.app/v1/ia/procesar` (+ `CLOUD_TASKS_INVOKER_SA`) |
 | Health | `GET /v1/health` → `{ status: "ok" }` **sin token**; `/v1/me` → **401** sin Bearer |
 
 ## Firebase Hosting (frontend prod)
@@ -134,7 +134,7 @@ Comando usado:
 - **Desplegado 2026-06-16** → `https://vethosia-production.web.app` / `https://vethosia-production.firebaseapp.com`
 - **Fix PDF 2026-06-16:** descarga vía `GET /pdf/download` (no `fetch` a signed URL GCS; evita CORS bucket)
 - **Agenda vinculada 2026-06-16:** deploy API `vetia-api-00006-qdq` + hosting (commit `63630bb`)
-- `VITE_API_BASE_URL` temporal: `https://vetia-api-306398232425.us-central1.run.app`
+- `VITE_API_BASE_URL` temporal: `https://vetia-api-cwepwj6irq-uc.a.run.app`
 - Flags: `VITE_USE_API_CRUD/HC/IA/DOCS=true`, emuladores off
 - `firebase.json` → `hosting.public`: `frontend/dist` (gitignored; build local con `VITE_*`, no commitear env).
 - Proyecto: **`vethosia-production`** (`.firebaserc`). Guía completa: `docs/VETHOSIA_PROD.md`.

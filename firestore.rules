@@ -74,6 +74,11 @@ service cloud.firestore {
                  && request.resource.data.estado != 'procesando');
     }
 
+    function consultaNoAprobada() {
+      return !resource.data.keys().hasAny(['estado'])
+             || resource.data.estado != 'aprobada';
+    }
+
     function notificacionSoloLeida() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leida']);
     }
@@ -95,6 +100,10 @@ service cloud.firestore {
 
     // ── invitaciones (solo backend) ────────────────────────────
     match /invitaciones/{invitacionId} {
+      allow read, write: if false;
+    }
+
+    match /solicitudesTecnicas/{solicitudId} {
       allow read, write: if false;
     }
 
@@ -121,8 +130,10 @@ service cloud.firestore {
       allow create: if createOrgOk(request.resource.data);
       allow update: if ownsByVet(resource.data)
                     && ownsByVet(request.resource.data)
+                    && consultaNoAprobada()
                     && consultaUpdateSeguro();
       allow delete: if ownsByVet(resource.data)
+                    && consultaNoAprobada()
                     && (isAdmin() || (hasRol() && rol() == 'vet') || !hasOrgClaim());
     }
 
@@ -142,8 +153,7 @@ service cloud.firestore {
       allow create: if createOrgOk(request.resource.data);
       allow update: if ownsByVet(resource.data)
                     && ownsByVet(request.resource.data);
-      allow delete: if ownsByVet(resource.data)
-                    && (isAdmin() || (hasRol() && rol() == 'vet') || !hasOrgClaim());
+      allow delete: if false;
     }
 
     // ── enmiendas ───────────────────────────────────────────────
