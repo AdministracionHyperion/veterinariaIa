@@ -79,13 +79,22 @@ export interface MedicamentoSugerido {
 }
 
 // ─── SOAP ──────────────────────────────────────────────────
-export type CertezaDiagnostica = 'presuntivo' | 'diferencial' | 'confirmado';
+export type DiagnosticoTipo = 'principal' | 'diferencial' | 'secundario';
+export type DiagnosticoEstado = 'presuntivo' | 'confirmado' | 'descartado';
+export type DiagnosticoOrigen = 'ia' | 'manual';
 
 export interface DiagnosticoEstructurado {
-  codigo: string;
-  etiqueta: string;
-  certeza?: CertezaDiagnostica;
-  textoLibre?: string;
+  id: string;
+  nombre: string;
+  tipo: DiagnosticoTipo;
+  estado: DiagnosticoEstado;
+  especie?: string;
+  sistema?: string;
+  codigo?: string;
+  notas?: string;
+  origen: DiagnosticoOrigen;
+  creadoEn: string;
+  actualizadoEn?: string;
 }
 
 export interface SOAP {
@@ -93,7 +102,6 @@ export interface SOAP {
   objetivo: string;
   analisis: string;
   plan: string;
-  diagnosticoEstructurado?: DiagnosticoEstructurado;
   medicamentosSugeridos?: MedicamentoSugerido[];
   // false => la IA fallo y esto es solo la transcripcion cruda metida en subjetivo.
   // Lo marcamos para que la UI muestre un aviso y nadie lo confunda con una nota
@@ -112,7 +120,7 @@ export interface ResultadoSOAP {
   objetivo: string;
   analisis: string;
   plan: string;
-  diagnosticoEstructurado?: DiagnosticoEstructurado;
+  diagnosticoEstructurado: DiagnosticoEstructurado[];
   medicamentosSugeridos: MedicamentoSugerido[];
   // bandera interna: true cuando salio de la IA, false cuando es el fallback.
   generadoPorIA: boolean;
@@ -134,6 +142,7 @@ export interface Consulta {
   audioUrl?: string;
   transcripcion?: string;
   soap?: SOAP;
+  diagnosticoEstructurado?: DiagnosticoEstructurado[];
   estado: 'procesando' | 'borrador' | 'aprobada' | 'error';
   ubicacion?: {
     direccion?: string;

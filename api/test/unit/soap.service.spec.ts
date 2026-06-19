@@ -19,6 +19,7 @@ describe('soap.schema', () => {
     expect(soap.subjetivo).toBe('el perro tose');
     expect(soap.objetivo).toBe('');
     expect(soap.analisis).toBe('');
+    expect(soap.diagnosticoEstructurado).toEqual([]);
     expect(soap.signosVitales.peso).toBeNull();
     expect(soap.medicamentosSugeridos).toEqual([]);
   });
@@ -30,6 +31,29 @@ describe('soap.schema', () => {
     );
     expect(soap.prioridad).toBe('rutina');
     expect(soap.signosVitales.peso).toBe(12.5);
+  });
+
+  it('normaliza diagnosticos estructurados sugeridos por IA', () => {
+    const soap = normalizarSoap(
+      {
+        diagnosticoEstructurado: [
+          {
+            nombre: 'Dermatitis alergica',
+            tipo: 'principal',
+            estado: 'presuntivo',
+            sistema: 'piel',
+          },
+        ],
+      },
+      't',
+    );
+    expect(soap.diagnosticoEstructurado[0]).toMatchObject({
+      nombre: 'Dermatitis alergica',
+      tipo: 'principal',
+      estado: 'presuntivo',
+      sistema: 'piel',
+      origen: 'ia',
+    });
   });
 
   it('soapFallback mete la transcripcion en subjetivo', () => {
@@ -75,5 +99,6 @@ describe('SoapService', () => {
     const soap = await svc.generarSoap('transcripcion cruda');
     expect(soap.subjetivo).toBe('transcripcion cruda');
     expect(soap.prioridad).toBe('rutina');
+    expect(soap.diagnosticoEstructurado).toEqual([]);
   });
 });

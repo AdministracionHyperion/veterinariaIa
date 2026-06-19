@@ -52,6 +52,20 @@ export interface SignosVitalesIa {
 
 export type PrioridadIa = 'urgente' | 'rutina' | 'seguimiento' | 'brigada';
 
+export interface DiagnosticoEstructuradoIa {
+  id: string;
+  nombre: string;
+  tipo: 'principal' | 'diferencial' | 'secundario';
+  estado: 'presuntivo' | 'confirmado' | 'descartado';
+  especie?: string;
+  sistema?: string;
+  codigo?: string;
+  notas?: string;
+  origen: 'ia' | 'manual';
+  creadoEn: string;
+  actualizadoEn?: string;
+}
+
 export interface SoapResult {
   motivo: string;
   prioridad: PrioridadIa;
@@ -60,5 +74,6 @@ export interface SoapResult {
   objetivo: string;
   analisis: string;
   plan: string;
+  diagnosticoEstructurado: DiagnosticoEstructuradoIa[];
   medicamentosSugeridos: MedicamentoSugerido[];
 }

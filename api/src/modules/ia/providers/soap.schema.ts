@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SoapResult } from '../interfaces/gemini.interface';
+import { normalizarDiagnosticosEstructurados } from '../../consultas/diagnostico-estructurado';
 
 // Esquema zod del SOAP: garantiza la forma final (sin 'any') y normaliza tipos laxos
 // que a veces devuelve el modelo (numeros como string, null, etc.).
@@ -48,6 +49,10 @@ export const soapSchema = z.object({
   objetivo: strDef(),
   analisis: strDef(),
   plan: strDef(),
+  diagnosticoEstructurado: z.preprocess(
+    (v) => (Array.isArray(v) ? v : []),
+    z.array(z.record(z.string(), z.unknown())),
+  ),
   medicamentosSugeridos: z.preprocess(
     (v) => (Array.isArray(v) ? v : []),
     z.array(medicamentoSchema),
@@ -79,6 +84,10 @@ export function normalizarSoap(raw: unknown, transcripcion: string): SoapResult 
   return {
     ...base,
     subjetivo: base.subjetivo || transcripcion,
+    diagnosticoEstructurado: normalizarDiagnosticosEstructurados(base.diagnosticoEstructurado, {
+      origenDefault: 'ia',
+      strict: false,
+    }),
   };
 }
 
@@ -98,6 +107,7 @@ export function soapFallback(transcripcion: string): SoapResult {
     objetivo: '',
     analisis: '',
     plan: '',
+    diagnosticoEstructurado: [],
     medicamentosSugeridos: [],
   };
 }

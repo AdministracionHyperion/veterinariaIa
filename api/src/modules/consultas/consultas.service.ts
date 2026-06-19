@@ -19,6 +19,10 @@ import { SuscripcionesService } from '../saas/suscripciones.service';
 import { AuditoriaService } from '../plataforma/auditoria.service';
 import { NotificacionesService } from '../plataforma/notificaciones.service';
 import { CitasService } from '../citas/citas.service';
+import {
+  DiagnosticoEstructuradoValidationError,
+  normalizarDiagnosticosEstructurados,
+} from './diagnostico-estructurado';
 
 export interface AprobarResult {
   estado: 'aprobada';
@@ -117,6 +121,19 @@ export class ConsultasService {
     }
 
     const payload = stripUndefinedFields({ ...dto }) as Record<string, unknown>;
+    if (dto.diagnosticoEstructurado !== undefined) {
+      try {
+        payload.diagnosticoEstructurado = normalizarDiagnosticosEstructurados(
+          dto.diagnosticoEstructurado,
+          { origenDefault: 'manual' },
+        );
+      } catch (err) {
+        if (err instanceof DiagnosticoEstructuradoValidationError) {
+          throw new BadRequestException(err.message);
+        }
+        throw err;
+      }
+    }
     await this.consultas.mergeRaw(id, {
       ...payload,
       actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
@@ -211,6 +228,7 @@ export class ConsultasService {
       orgId: user.orgId ?? null,
       recurso: consultaId,
     });
+    await this.notificarConsultaAprobada(user, consultaId, txResult.pacienteId, txResult.numeroHC);
     await this.notificarConsumo(user, txResult.consumo);
     return { estado: 'aprobada', consumo: txResult.consumo };
   }
@@ -227,13 +245,27 @@ export class ConsultasService {
       throw new BadRequestException('Solo se enmiendan historias aprobadas.');
     }
     const ref = this.firebase.firestore.collection(COLLECTIONS.enmiendas).doc();
+    const contenidoNormalizado = { ...contenido };
+    if (contenido.diagnosticoEstructurado !== undefined) {
+      try {
+        contenidoNormalizado.diagnosticoEstructurado = normalizarDiagnosticosEstructurados(
+          contenido.diagnosticoEstructurado,
+          { origenDefault: 'manual' },
+        );
+      } catch (err) {
+        if (err instanceof DiagnosticoEstructuradoValidationError) {
+          throw new BadRequestException(err.message);
+        }
+        throw err;
+      }
+    }
     await ref.set({
       consultaIdOrigen: consultaId,
       orgId: consulta.orgId ?? null,
       veterinarioId: consulta.veterinarioId ?? null,
       ...scopeClinicoParaCrearV2(user, consulta),
       autorUid: user.uid,
-      contenido,
+      contenido: contenidoNormalizado,
       creadoEn: admin.firestore.FieldValue.serverTimestamp(),
     });
     await this.auditoria.registrar({
@@ -271,6 +303,29 @@ export class ConsultasService {
     }
   }
 
+  private async notificarConsultaAprobada(
+    user: AuthUser,
+    consultaId: string,
+    pacienteId?: string,
+    numeroHC?: string,
+  ): Promise<void> {
+    await this.notificaciones.crear({
+      destinatarioUid: user.uid,
+      orgId: user.orgId ?? null,
+      tipo: 'consulta_aprobada',
+      titulo: 'Consulta aprobada',
+      cuerpo: numeroHC
+        ? `La historia clinica ${numeroHC} quedo aprobada.`
+        : 'La consulta quedo aprobada y lista para PDF.',
+      resourceType: 'consulta',
+      resourceId: consultaId,
+      resourcePath: rutaConsultaPaciente(pacienteId, consultaId),
+      pacienteId,
+      consultaId,
+      dedupeKey: `consulta_aprobada:${consultaId}:${user.uid}`,
+    });
+  }
+
   private async propagarSignos(consultaId: string, pacienteId?: string): Promise<void> {
     if (!pacienteId) return;
     const snap = await this.firebase.firestore.collection(COLLECTIONS.consultas).doc(consultaId).get();
@@ -292,4 +347,8 @@ function stripUndefinedFields<T extends Record<string, unknown>>(value: T): Part
   return Object.fromEntries(
     Object.entries(value).filter(([, v]) => v !== undefined),
   ) as Partial<T>;
+}
+
+function rutaConsultaPaciente(pacienteId: string | undefined, consultaId: string): string {
+  return pacienteId ? `/pacientes/${pacienteId}/consultas/${consultaId}` : '/pacientes';
 }

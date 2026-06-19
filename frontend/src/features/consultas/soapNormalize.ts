@@ -1,5 +1,5 @@
 import type { ResultadoSOAP, MedicamentoSugerido, SignosVitales } from '../../types';
-import { normalizarDiagnosticoEstructurado } from './diagnosticos';
+import { normalizarDiagnosticosEstructurados } from './diagnosticos';
 
 // Helpers PUROS de normalizacion del SOAP (sin claves ni red). Antes vivian en
 // services/gemini.ts junto a la llamada a Gemini (que exponia la API key en el navegador).
@@ -71,7 +71,7 @@ const normalizeMeds = (raw: unknown): MedicamentoSugerido[] => {
 
 export const normalizeResultadoSOAP = (raw: unknown, generadoPorIA: boolean): ResultadoSOAP => {
   const r = (raw ?? {}) as Record<string, unknown>;
-  const diagnosticoEstructurado = normalizarDiagnosticoEstructurado(r.diagnosticoEstructurado);
+  const diagnosticoEstructurado = normalizarDiagnosticosEstructurados(r.diagnosticoEstructurado);
   return {
     motivo: asString(r.motivo),
     prioridad: asPrioridad(r.prioridad),
@@ -80,7 +80,7 @@ export const normalizeResultadoSOAP = (raw: unknown, generadoPorIA: boolean): Re
     objetivo: asString(r.objetivo),
     analisis: asString(r.analisis),
     plan: asString(r.plan),
-    ...(diagnosticoEstructurado ? { diagnosticoEstructurado } : {}),
+    diagnosticoEstructurado,
     medicamentosSugeridos: normalizeMeds(r.medicamentosSugeridos),
     generadoPorIA,
   };
@@ -94,6 +94,7 @@ export const buildFallbackResultado = (transcription: string): ResultadoSOAP => 
   objetivo: '',
   analisis: '',
   plan: '',
+  diagnosticoEstructurado: [],
   medicamentosSugeridos: [],
   generadoPorIA: false,
 });

@@ -7,7 +7,13 @@ import { ConsultasRepository } from './consultas.repository';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import { assertAcceso, particionTenant } from '../../common/auth/access';
 import { AuditoriaService } from '../plataforma/auditoria.service';
+import { NotificacionesService } from '../plataforma/notificaciones.service';
 import { loadAppConfig } from '../../common/config/env';
+import {
+  DiagnosticoEstructurado,
+  normalizarDiagnosticosEstructurados,
+  textoDiagnosticoFallback,
+} from './diagnostico-estructurado';
 
 const ND = 'No documentado';
 const EMPTY_FIELD = 'No registrado';
@@ -97,6 +103,7 @@ export interface ModeloPdf {
   };
   revisionSistemas: string;
   soap: { subjetivo: string; objetivo: string; analisis: string; plan: string };
+  diagnosticos: DiagnosticoEstructurado[];
   diagnostico: string;
   examenesComplementarios: string;
   planTerapeutico: string;
@@ -163,6 +170,7 @@ export class PdfService {
     private readonly storage: StorageService,
     private readonly consultas: ConsultasRepository,
     private readonly auditoria: AuditoriaService,
+    private readonly notificaciones: NotificacionesService,
   ) {}
 
   async generar(consultaId: string, user: AuthUser): Promise<{ url: string }> {
@@ -191,6 +199,19 @@ export class PdfService {
       actorUid: user.uid,
       orgId: consulta.orgId ?? null,
       recurso: consultaId,
+    });
+    await this.notificaciones.crear({
+      destinatarioUid: user.uid,
+      orgId: consulta.orgId ?? null,
+      tipo: 'pdf_generado',
+      titulo: 'PDF generado',
+      cuerpo: `El PDF de la consulta ${consulta.numeroHC ?? consultaId} quedo disponible.`,
+      resourceType: 'consulta',
+      resourceId: consultaId,
+      resourcePath: rutaConsultaPaciente(consulta.pacienteId, consultaId),
+      pacienteId: consulta.pacienteId,
+      consultaId,
+      dedupeKey: `pdf_generado:${consultaId}:${user.uid}`,
     });
     return { url };
   }
@@ -274,6 +295,9 @@ export class PdfService {
     }
 
     const medicamentos = this.parseMedicamentos(soap.medicamentosSugeridos);
+    const diagnosticos = normalizarDiagnosticosEstructurados(consulta.diagnosticoEstructurado, {
+      strict: false,
+    });
 
     const motivo = str(consulta.motivo, ND);
     const subjetivo = str(soap.subjetivo, ND);
@@ -338,7 +362,8 @@ export class PdfService {
         analisis: str(soap.analisis, ND),
         plan: str(soap.plan, ND),
       },
-      diagnostico: str(soap.analisis, ND),
+      diagnosticos,
+      diagnostico: str(textoDiagnosticoFallback(diagnosticos, str(soap.analisis, '')), ND),
       examenesComplementarios: ND,
       planTerapeutico: str(soap.plan, ND),
       medicamentos,
@@ -1346,4 +1371,8 @@ export function countPdfPages(buffer: Buffer): number {
   const src = buffer.toString('latin1');
   const matches = src.match(/\/Type\s*\/Page(?!s)/g);
   return matches?.length ?? 0;
+}
+
+function rutaConsultaPaciente(pacienteId: string | undefined, consultaId: string): string {
+  return pacienteId ? `/pacientes/${pacienteId}/consultas/${consultaId}` : '/pacientes';
 }

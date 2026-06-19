@@ -197,13 +197,11 @@ export const useConsultas = () => {
             objetivo: resultado.objetivo,
             analisis: resultado.analisis,
             plan: resultado.plan,
-            ...(resultado.diagnosticoEstructurado
-              ? { diagnosticoEstructurado: resultado.diagnosticoEstructurado }
-              : {}),
             medicamentosSugeridos: resultado.medicamentosSugeridos || [],
             // si la IA fallo, esto queda en false y la UI lo marca como "no estructurado"
             generadoPorIA: resultado.generadoPorIA,
           },
+          diagnosticoEstructurado: resultado.diagnosticoEstructurado ?? [],
           motivo: resultado.motivo || '',
           prioridad: resultado.prioridad || 'rutina',
           signosVitales: {

@@ -1,93 +1,94 @@
-import type { CertezaDiagnostica, DiagnosticoEstructurado } from '../../types';
+import type {
+  DiagnosticoEstructurado,
+  DiagnosticoEstado,
+  DiagnosticoOrigen,
+  DiagnosticoTipo,
+} from '../../types';
 
-export interface DiagnosticoCatalogoItem {
-  codigo: string;
-  etiqueta: string;
-  descripcion: string;
-}
-
-export const CERTEZAS_DIAGNOSTICAS: { value: CertezaDiagnostica; label: string }[] = [
-  { value: 'presuntivo', label: 'Presuntivo' },
+export const DIAGNOSTICO_TIPOS: { value: DiagnosticoTipo; label: string }[] = [
+  { value: 'principal', label: 'Principal' },
   { value: 'diferencial', label: 'Diferencial' },
+  { value: 'secundario', label: 'Secundario' },
+];
+
+export const DIAGNOSTICO_ESTADOS: { value: DiagnosticoEstado; label: string }[] = [
+  { value: 'presuntivo', label: 'Presuntivo' },
   { value: 'confirmado', label: 'Confirmado' },
+  { value: 'descartado', label: 'Descartado' },
 ];
 
-export const DIAGNOSTICOS_BASE: DiagnosticoCatalogoItem[] = [
-  {
-    codigo: 'gastroenteritis',
-    etiqueta: 'Gastroenteritis',
-    descripcion: 'Vomito, diarrea, dolor abdominal o signos digestivos compatibles.',
-  },
-  {
-    codigo: 'dermatitis',
-    etiqueta: 'Dermatitis',
-    descripcion: 'Lesiones cutaneas, prurito, alopecia o inflamacion de piel.',
-  },
-  {
-    codigo: 'otitis',
-    etiqueta: 'Otitis',
-    descripcion: 'Inflamacion o infeccion del conducto auditivo.',
-  },
-  {
-    codigo: 'traqueobronquitis',
-    etiqueta: 'Traqueobronquitis',
-    descripcion: 'Tos o signos respiratorios altos compatibles.',
-  },
-  {
-    codigo: 'parasitosis',
-    etiqueta: 'Parasitosis',
-    descripcion: 'Sospecha o confirmacion de parasitos internos o externos.',
-  },
-  {
-    codigo: 'enfermedad_periodontal',
-    etiqueta: 'Enfermedad periodontal',
-    descripcion: 'Hallazgos dentales o gingivales compatibles.',
-  },
-  {
-    codigo: 'otro',
-    etiqueta: 'Otro / texto libre',
-    descripcion: 'Usar cuando el diagnostico no esta en el catalogo base.',
-  },
-];
+const TIPOS = DIAGNOSTICO_TIPOS.map((t) => t.value);
+const ESTADOS = DIAGNOSTICO_ESTADOS.map((e) => e.value);
+const ORIGENES: DiagnosticoOrigen[] = ['ia', 'manual'];
 
-export const buscarDiagnosticoBase = (codigo?: string | null): DiagnosticoCatalogoItem | undefined =>
-  DIAGNOSTICOS_BASE.find((d) => d.codigo === codigo);
+const asString = (value: unknown, max = 120): string | undefined => {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  return trimmed.slice(0, max);
+};
 
-export const normalizarDiagnosticoEstructurado = (
+const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
+  typeof value === 'string' && allowed.includes(value as T) ? (value as T) : fallback;
+
+const slugId = (nombre: string, index: number): string =>
+  `diag-${index + 1}-${nombre
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40) || 'manual'}`;
+
+export const crearDiagnosticoManual = (now = new Date().toISOString()): DiagnosticoEstructurado => ({
+  id: `diag-${Date.now()}`,
+  nombre: 'Nuevo diagnostico',
+  tipo: 'principal',
+  estado: 'presuntivo',
+  origen: 'manual',
+  creadoEn: now,
+});
+
+export const normalizarDiagnosticosEstructurados = (
   raw: unknown,
-): DiagnosticoEstructurado | undefined => {
-  const data = (raw ?? {}) as Record<string, unknown>;
-  const codigo = typeof data.codigo === 'string' ? data.codigo : '';
-  const base = buscarDiagnosticoBase(codigo);
-  if (!base) return undefined;
-
-  const certeza = CERTEZAS_DIAGNOSTICAS.some((c) => c.value === data.certeza)
-    ? (data.certeza as CertezaDiagnostica)
-    : undefined;
-  const textoLibre =
-    typeof data.textoLibre === 'string' && data.textoLibre.trim()
-      ? data.textoLibre.trim()
-      : undefined;
-
-  return {
-    codigo: base.codigo,
-    etiqueta:
-      typeof data.etiqueta === 'string' && data.etiqueta.trim()
-        ? data.etiqueta.trim()
-        : base.etiqueta,
-    ...(certeza ? { certeza } : {}),
-    ...(textoLibre ? { textoLibre } : {}),
-  };
+): DiagnosticoEstructurado[] => {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, 10)
+    .map((item, index): DiagnosticoEstructurado | null => {
+      if (!item || typeof item !== 'object') return null;
+      const data = item as Record<string, unknown>;
+      const nombre = asString(data.nombre);
+      if (!nombre) return null;
+      const diagnostico: DiagnosticoEstructurado = {
+        id: asString(data.id, 64) ?? slugId(nombre, index),
+        nombre,
+        tipo: oneOf(data.tipo, TIPOS, 'principal'),
+        estado: oneOf(data.estado, ESTADOS, 'presuntivo'),
+        origen: oneOf(data.origen, ORIGENES, 'manual'),
+        creadoEn: asString(data.creadoEn, 40) ?? new Date().toISOString(),
+      };
+      const especie = asString(data.especie, 80);
+      const sistema = asString(data.sistema, 80);
+      const codigo = asString(data.codigo, 64);
+      const notas = asString(data.notas, 500);
+      const actualizadoEn = asString(data.actualizadoEn, 40);
+      if (especie) diagnostico.especie = especie;
+      if (sistema) diagnostico.sistema = sistema;
+      if (codigo) diagnostico.codigo = codigo;
+      if (notas) diagnostico.notas = notas;
+      if (actualizadoEn) diagnostico.actualizadoEn = actualizadoEn;
+      return diagnostico;
+    })
+    .filter((item): item is DiagnosticoEstructurado => Boolean(item));
 };
 
 export const descripcionDiagnostico = (
-  diagnostico: DiagnosticoEstructurado | undefined,
+  diagnosticos: DiagnosticoEstructurado[] | undefined,
   analisisTexto: string,
 ): string => {
-  if (diagnostico) {
-    const certeza = diagnostico.certeza ? ` (${diagnostico.certeza})` : '';
-    const detalle = diagnostico.textoLibre ? ` - ${diagnostico.textoLibre}` : '';
-    return `${diagnostico.etiqueta}${certeza}${detalle}`;
+  if (diagnosticos?.length) {
+    return diagnosticos.map((d) => d.nombre).join(', ');
   }
   return analisisTexto.trim() || 'Sin diagnostico registrado';
 };

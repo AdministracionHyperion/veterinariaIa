@@ -141,7 +141,8 @@ function build(consulta: ConsultaDoc) {
     signedUrl: jest.fn(async (path: string) => `https://signed/${path}`),
   } as unknown as StorageService;
   const auditoria = { registrar: jest.fn(async () => ({ id: 'log1' })) } as unknown as AuditoriaService;
-  return { svc: new PdfService(fb, storage, repo, auditoria), storage, auditoria };
+  const notificaciones = { crear: jest.fn(async () => ({ id: 'n1' })) };
+  return { svc: new PdfService(fb, storage, repo, auditoria, notificaciones as never), storage, auditoria, notificaciones };
 }
 
 describe('PdfService', () => {
@@ -165,6 +166,17 @@ describe('PdfService', () => {
           plan: 'Reposo',
           medicamentosSugeridos: [{ nombre: 'Jarabe', dosis: '5ml', via: 'VO', frecuencia: 'c/8h', duracion: '3d', indicacion: '' }],
         },
+        diagnosticoEstructurado: [
+          {
+            id: 'd1',
+            nombre: 'Traqueobronquitis infecciosa canina',
+            tipo: 'principal',
+            estado: 'presuntivo',
+            sistema: 'respiratorio',
+            origen: 'manual',
+            creadoEn: '2026-06-18T00:00:00.000Z',
+          },
+        ],
         transcripcion: 't',
       },
       {
@@ -183,7 +195,9 @@ describe('PdfService', () => {
     expect(modelo.anamnesis).toContain('Motivo de consulta: tos');
     expect(modelo.examenFisico.vitales[0]).toEqual({ label: 'Peso', value: '12 kg' });
     expect(modelo.revisionSistemas).toContain('Mucosas: Rosadas');
-    expect(modelo.diagnostico).toBe('Traqueobronquitis');
+    expect(modelo.diagnosticos).toHaveLength(1);
+    expect(modelo.diagnostico).toContain('Traqueobronquitis infecciosa canina');
+    expect(modelo.diagnostico).toContain('Sistema: respiratorio');
     expect(modelo.medicamentos).toHaveLength(1);
     expect(modelo.observaciones).toContain('Transcripción original');
     expect(modelo.examenesComplementarios).toBe('No documentado');
@@ -196,6 +210,18 @@ describe('PdfService', () => {
     expect(modelo.propietario.nombre).toBe('No documentado');
     expect(modelo.soap.subjetivo).toBe('No documentado');
     expect(modelo.matricula).toBe('No documentado');
+  });
+
+  it('construirModelo usa analisis SOAP como fallback para consultas antiguas', () => {
+    const { svc } = build({ id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA' });
+    const modelo = svc.construirModelo(
+      { soap: { analisis: 'Otitis externa probable' } },
+      {},
+      {},
+      {},
+    );
+    expect(modelo.diagnosticos).toEqual([]);
+    expect(modelo.diagnostico).toBe('Otitis externa probable');
   });
 
   it('construirModelo formatea Timestamp Firestore sin perder binding toDate', () => {
@@ -219,7 +245,7 @@ describe('PdfService', () => {
   it('exporta aprobada en emulador: sube PDF y devuelve URL proxy /pdf/download', async () => {
     process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
     process.env.PORT = '8081';
-    const { svc, storage, auditoria } = build({
+    const { svc, storage, auditoria, notificaciones } = build({
       id: 'c1',
       estado: 'aprobada',
       pacienteId: 'p1',
@@ -236,6 +262,17 @@ describe('PdfService', () => {
     expect(storage.signedUrl).not.toHaveBeenCalled();
     expect(auditoria.registrar).toHaveBeenCalledWith(
       expect.objectContaining({ accion: 'pdf.exportar', recurso: 'c1' }),
+    );
+    expect(notificaciones.crear).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tipo: 'pdf_generado',
+        resourceType: 'consulta',
+        resourceId: 'c1',
+        resourcePath: '/pacientes/p1/consultas/c1',
+        pacienteId: 'p1',
+        consultaId: 'c1',
+        dedupeKey: 'pdf_generado:c1:u1',
+      }),
     );
   });
 

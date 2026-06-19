@@ -1,47 +1,68 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import DiagnosticoEstructuradoPanel from './DiagnosticoEstructuradoPanel';
 
 describe('DiagnosticoEstructuradoPanel', () => {
-  it('muestra diagnostico estructurado y conserva el analisis textual', () => {
+  it('muestra diagnosticos estructurados en solo lectura', () => {
     render(
       <DiagnosticoEstructuradoPanel
-        value={{ codigo: 'gastroenteritis', etiqueta: 'Gastroenteritis', certeza: 'presuntivo' }}
+        value={[
+          {
+            id: 'd1',
+            nombre: 'Gastroenteritis',
+            tipo: 'principal',
+            estado: 'presuntivo',
+            origen: 'ia',
+            creadoEn: '2026-06-18T00:00:00.000Z',
+          },
+        ]}
         analisisTexto="Dolor abdominal leve"
       />,
     );
 
-    expect(screen.getByText(/Gastroenteritis \(presuntivo\)/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Texto libre del analisis/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Gastroenteritis')).toBeInTheDocument();
+    expect(screen.getByText('principal')).toBeInTheDocument();
+    expect(screen.getByText('presuntivo')).toBeInTheDocument();
   });
 
   it('usa texto libre existente cuando no hay diagnostico estructurado', () => {
     render(<DiagnosticoEstructuradoPanel analisisTexto="Otitis externa probable" />);
 
-    expect(screen.queryByText(/Sin diagnostico registrado/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Texto libre del analisis:/i)).toBeInTheDocument();
-    expect(screen.getAllByText('Otitis externa probable').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Diagnostico textual:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Otitis externa probable/i)).toBeInTheDocument();
   });
 
-  it('permite seleccionar un diagnostico controlado sin inventar el analisis', async () => {
+  it('permite agregar editar y eliminar diagnosticos antes de aprobar', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(
+    const { rerender } = render(
+      <DiagnosticoEstructuradoPanel editable analisisTexto="Texto clinico original" onChange={onChange} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /agregar/i }));
+    expect(onChange).toHaveBeenCalledWith([
+      expect.objectContaining({ tipo: 'principal', estado: 'presuntivo', origen: 'manual' }),
+    ]);
+
+    const created = onChange.mock.calls.at(-1)?.[0];
+    rerender(
       <DiagnosticoEstructuradoPanel
         editable
+        value={created}
         analisisTexto="Texto clinico original"
         onChange={onChange}
       />,
     );
 
-    await user.selectOptions(screen.getByLabelText('Diagnostico normalizado'), 'dermatitis');
-
-    expect(onChange).toHaveBeenCalledWith({
-      codigo: 'dermatitis',
-      etiqueta: 'Dermatitis',
-      certeza: 'presuntivo',
+    fireEvent.change(screen.getByLabelText('Nombre diagnostico 1'), {
+      target: { value: 'Dermatitis' },
     });
-    expect(screen.getByDisplayValue('Sin diagnostico estructurado')).toBeInTheDocument();
+    expect(onChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({ nombre: 'Dermatitis' }),
+    ]);
+
+    await user.click(screen.getByLabelText('Eliminar diagnostico 1'));
+    expect(onChange).toHaveBeenLastCalledWith([]);
   });
 });

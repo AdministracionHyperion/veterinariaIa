@@ -67,6 +67,20 @@ Devuelve ÚNICAMENTE un objeto JSON válido sin comentarios ni backticks:
   "objetivo": "hallazgos del examen físico",
   "analisis": "diagnóstico presuntivo o diferencial",
   "plan": "tratamiento completo con medicamentos y dosis",
+  "diagnosticoEstructurado": [
+    {
+      "id": "identificador corto estable",
+      "nombre": "nombre del diagnostico sugerido",
+      "tipo": "principal|diferencial|secundario",
+      "estado": "presuntivo|confirmado|descartado",
+      "especie": "especie si aplica",
+      "sistema": "sistema corporal si aplica",
+      "codigo": "codigo o slug opcional",
+      "notas": "motivo breve de la sugerencia",
+      "origen": "ia",
+      "creadoEn": "ISO-8601"
+    }
+  ],
   "medicamentosSugeridos": [
     { "nombre": "", "dosis": "", "via": "", "frecuencia": "", "duracion": "", "indicacion": "" }
   ]
@@ -78,6 +92,6 @@ Transcripción:
   }
 
   private promptSimple(transcripcion: string): string {
-    return `Extrae esta transcripción en un objeto JSON con este formato estricto sin texto adicional: {"motivo":"","prioridad":"rutina","signosVitales":{},"subjetivo":"","objetivo":"","analisis":"","plan":"","medicamentosSugeridos":[]}. Transcripción: "${transcripcion}"`;
+    return `Extrae esta transcripción en un objeto JSON con este formato estricto sin texto adicional: {"motivo":"","prioridad":"rutina","signosVitales":{},"subjetivo":"","objetivo":"","analisis":"","plan":"","diagnosticoEstructurado":[],"medicamentosSugeridos":[]}. Transcripción: "${transcripcion}"`;
   }
 }

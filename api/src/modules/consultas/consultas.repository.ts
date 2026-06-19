@@ -4,6 +4,7 @@ import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
 import { ConsultaDoc } from './consulta.types';
 import { runtimeScopeFromRecord, type RuntimeTenantFilter } from '../../common/auth/runtime-v2';
+import { normalizarDiagnosticosEstructurados } from './diagnostico-estructurado';
 
 // Acceso a Firestore para consultas. Tipado, sin 'any': mapeamos el snapshot a ConsultaDoc.
 @Injectable()
@@ -112,6 +113,10 @@ export class ConsultasRepository {
       signosRaw && typeof signosRaw === 'object'
         ? (signosRaw as ConsultaDoc['signosVitales'])
         : undefined;
+    const diagnosticoEstructurado = normalizarDiagnosticosEstructurados(
+      d.diagnosticoEstructurado,
+      { strict: false },
+    );
     return {
       id: snap.id,
       numeroHC: str(d.numeroHC),
@@ -135,6 +140,7 @@ export class ConsultasRepository {
       prioridad: str(d.prioridad) as ConsultaDoc['prioridad'],
       signosVitales,
       soap,
+      diagnosticoEstructurado,
       fechaHora: d.fechaHora,
       creadoEn: d.creadoEn,
       actualizadoEn: d.actualizadoEn,

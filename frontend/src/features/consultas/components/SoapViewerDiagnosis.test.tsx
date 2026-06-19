@@ -3,8 +3,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SoapViewer from '../../../components/SoapViewer';
 
-describe('SoapViewer diagnostico estructurado', () => {
-  it('guarda diagnostico estructurado sin borrar el analisis textual', async () => {
+describe('SoapViewer', () => {
+  it('guarda SOAP textual sin acoplar diagnostico estructurado', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn().mockResolvedValue(undefined);
 
@@ -22,8 +22,6 @@ describe('SoapViewer diagnostico estructurado', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /editar nota/i }));
-    await user.selectOptions(screen.getByLabelText('Diagnostico normalizado'), 'traqueobronquitis');
-    await user.selectOptions(screen.getByLabelText('Certeza diagnostica'), 'presuntivo');
     await user.click(screen.getByRole('button', { name: /^guardar/i }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
@@ -31,11 +29,6 @@ describe('SoapViewer diagnostico estructurado', () => {
       expect.objectContaining({
         analisis: 'Traqueobronquitis como diagnostico presuntivo.',
         generadoPorIA: true,
-        diagnosticoEstructurado: {
-          codigo: 'traqueobronquitis',
-          etiqueta: 'Traqueobronquitis',
-          certeza: 'presuntivo',
-        },
       }),
     );
   });

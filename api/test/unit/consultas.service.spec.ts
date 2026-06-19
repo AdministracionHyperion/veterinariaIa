@@ -289,6 +289,62 @@ describe('ConsultasService.actualizar', () => {
     expect(res.motivo).toBe('tos');
   });
 
+  it('guarda borrador con diagnostico estructurado normalizado', async () => {
+    const { svc, repo, repoState } = buildCrud();
+    repoState.id = 'c-new';
+    await svc.actualizar(
+      'c-new',
+      {
+        diagnosticoEstructurado: [
+          {
+            id: 'd1',
+            nombre: 'Gastroenteritis',
+            tipo: 'principal',
+            estado: 'presuntivo',
+            sistema: 'digestivo',
+            origen: 'ia',
+            creadoEn: '2026-06-18T00:00:00.000Z',
+            extra: 'se descarta',
+          },
+        ],
+      },
+      user,
+    );
+
+    expect(repo.mergeRaw).toHaveBeenCalledWith(
+      'c-new',
+      expect.objectContaining({
+        diagnosticoEstructurado: [
+          expect.objectContaining({
+            id: 'd1',
+            nombre: 'Gastroenteritis',
+            tipo: 'principal',
+            estado: 'presuntivo',
+            sistema: 'digestivo',
+            origen: 'ia',
+          }),
+        ],
+      }),
+    );
+    expect(repoState.diagnosticoEstructurado?.[0]).not.toHaveProperty('extra');
+  });
+
+  it('rechaza diagnostico estructurado con tipo invalido', async () => {
+    const { svc, repoState } = buildCrud();
+    repoState.id = 'c-new';
+    await expect(
+      svc.actualizar(
+        'c-new',
+        {
+          diagnosticoEstructurado: [
+            { id: 'd1', nombre: 'Otitis', tipo: 'raro', estado: 'presuntivo', origen: 'manual', creadoEn: 'x' },
+          ],
+        },
+        user,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('rechaza estado aprobada: debe usar POST /aprobar', async () => {
     const { svc, repo, repoState } = buildCrud();
     repoState.id = 'c-new';
@@ -402,11 +458,45 @@ describe('ConsultasService.eliminar', () => {
 
 describe('ConsultasService.aprobar', () => {
   it('aprueba un borrador, descuenta 1 del consumo y propaga peso/talla', async () => {
-    const { svc, fs } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    const { svc, fs, notificaciones } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
     const res = await svc.aprobar('c1', user);
     expect(res.estado).toBe('aprobada');
     expect(res.consumo?.usados).toBe(1);
     expect(fs.store.get('pacientes/p1')).toMatchObject({ ultimoPeso: 12, ultimaTalla: 30 });
+    expect(notificaciones.crear).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tipo: 'consulta_aprobada',
+        resourceType: 'consulta',
+        resourceId: 'c1',
+        resourcePath: '/pacientes/p1/consultas/c1',
+        pacienteId: 'p1',
+        consultaId: 'c1',
+        dedupeKey: 'consulta_aprobada:c1:u1',
+      }),
+    );
+  });
+
+  it('aprobar conserva el snapshot de diagnostico estructurado', async () => {
+    const diagnosticoEstructurado = [
+      {
+        id: 'd1',
+        nombre: 'Dermatitis alergica',
+        tipo: 'principal',
+        estado: 'confirmado',
+        origen: 'manual',
+        creadoEn: '2026-06-18T00:00:00.000Z',
+      },
+    ];
+    const { svc, fs } = build({
+      id: 'c1',
+      estado: 'borrador',
+      pacienteId: 'p1',
+      orgId: 'orgA',
+      diagnosticoEstructurado,
+    });
+    await svc.aprobar('c1', user);
+    expect(fs.store.get('consultas/c1')?.diagnosticoEstructurado).toEqual(diagnosticoEstructurado);
+    expect(fs.store.get('consultas/c1')?.estado).toBe('aprobada');
   });
 
   it('re-aprobar una ya aprobada es idempotente: NO descuenta de nuevo', async () => {
@@ -497,10 +587,14 @@ describe('ConsultasService notificaciones de consumo', () => {
     expect(notificaciones.crear).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'consumo_80' }));
   });
 
-  it('por debajo del 80% no notifica', async () => {
+  it('por debajo del 80% no notifica consumo, solo evento de consulta', async () => {
     const { svc, notificaciones } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
     await svc.aprobar('c1', user);
-    expect(notificaciones.crear).not.toHaveBeenCalled();
+    expect(notificaciones.crear).toHaveBeenCalledWith(
+      expect.objectContaining({ tipo: 'consulta_aprobada', consultaId: 'c1', pacienteId: 'p1' }),
+    );
+    expect(notificaciones.crear).not.toHaveBeenCalledWith(expect.objectContaining({ tipo: 'consumo_80' }));
+    expect(notificaciones.crear).not.toHaveBeenCalledWith(expect.objectContaining({ tipo: 'consumo_100' }));
   });
 });
 
@@ -513,6 +607,25 @@ describe('ConsultasService.crearEnmienda', () => {
     expect(enmienda).toMatchObject({ consultaIdOrigen: 'c1', autorUid: 'u1' });
     // la consulta original sigue intacta (la enmienda es un doc aparte)
     expect(fs.store.get('consultas/c1')).toBeDefined();
+  });
+
+  it('permite diagnostico propio en la enmienda', async () => {
+    const { svc, fs } = build({ id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA' });
+    const { enmiendaId } = await svc.crearEnmienda('c1', user, {
+      diagnosticoEstructurado: [
+        {
+          id: 'd-enm',
+          nombre: 'Otitis externa',
+          tipo: 'secundario',
+          estado: 'confirmado',
+          origen: 'manual',
+          creadoEn: '2026-06-18T00:00:00.000Z',
+        },
+      ],
+    });
+    expect(fs.store.get(`enmiendas/${enmiendaId}`)?.contenido).toMatchObject({
+      diagnosticoEstructurado: [expect.objectContaining({ nombre: 'Otitis externa' })],
+    });
   });
 
   it('solo se enmiendan historias aprobadas', async () => {

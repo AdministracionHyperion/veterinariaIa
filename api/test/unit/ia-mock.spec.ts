@@ -72,6 +72,12 @@ describe('MockLlmProvider + SoapService', () => {
     expect(soap.prioridad).toBe('rutina');
     expect(soap.signosVitales.peso).toBe(12);
     expect(soap.signosVitales.temperatura).toBe(38.5);
+    expect(soap.diagnosticoEstructurado[0]).toMatchObject({
+      nombre: 'Gastroenteritis',
+      tipo: 'principal',
+      estado: 'presuntivo',
+      origen: 'ia',
+    });
     expect(soap.medicamentosSugeridos[0]?.nombre).toBe('Omeprazol');
     expect(soap.subjetivo).toBeTruthy();
   });

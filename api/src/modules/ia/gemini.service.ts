@@ -9,6 +9,7 @@ import {
   PrioridadIa,
   MedicamentoSugerido,
 } from './interfaces/gemini.interface';
+import { normalizarDiagnosticosEstructurados } from '../consultas/diagnostico-estructurado';
 
 // Cliente de Gemini server-side. Los prompts y el parsing robusto del JSON se copiaron
 // 1:1 de frontend/src/services/gemini.ts y whisper.ts, pero ahora la API key vive en el
@@ -126,6 +127,20 @@ Devuelve ÚNICAMENTE un objeto JSON válido sin comentarios ni backticks:
   "objetivo": "hallazgos del examen físico",
   "analisis": "diagnóstico presuntivo o diferencial",
   "plan": "tratamiento completo con medicamentos y dosis",
+  "diagnosticoEstructurado": [
+    {
+      "id": "identificador corto estable",
+      "nombre": "nombre del diagnostico sugerido",
+      "tipo": "principal|diferencial|secundario",
+      "estado": "presuntivo|confirmado|descartado",
+      "especie": "especie si aplica",
+      "sistema": "sistema corporal si aplica",
+      "codigo": "codigo o slug opcional",
+      "notas": "motivo breve de la sugerencia",
+      "origen": "ia",
+      "creadoEn": "ISO-8601"
+    }
+  ],
   "medicamentosSugeridos": [
     {
       "nombre": "",
@@ -193,6 +208,10 @@ Transcripción:
       objetivo: str(raw.objetivo),
       analisis: str(raw.analisis),
       plan: str(raw.plan),
+      diagnosticoEstructurado: normalizarDiagnosticosEstructurados(raw.diagnosticoEstructurado, {
+        strict: false,
+        origenDefault: 'ia',
+      }),
       medicamentosSugeridos,
     };
   }
@@ -219,6 +238,7 @@ Transcripción:
       objetivo: '',
       analisis: '',
       plan: '',
+      diagnosticoEstructurado: [],
       medicamentosSugeridos: [],
     };
   }

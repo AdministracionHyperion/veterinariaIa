@@ -266,14 +266,13 @@ describeIf('Consultas (integracion con emulador)', () => {
     return consultaId;
   }
 
-  it('POST /v1/consultas/:id/aprobar permite admin del tenant', async () => {
+  it('POST /v1/consultas/:id/aprobar rechaza admin legacy sin scope clinico V2', async () => {
     const consultaId = await crearConsultaBorradorParaAprobar();
     const adminToken = await idTokenFor('admin-consultas-int', { orgId: ORG_ID, rol: 'admin' });
-    const res = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post(`/v1/consultas/${consultaId}/aprobar`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .expect(200);
-    expect(res.body.estado).toBe('aprobada');
+      .expect(403);
   });
 
   it('POST /v1/consultas/:id/aprobar rechaza asistente → 403', async () => {

@@ -30,6 +30,16 @@ vi.mock('./api', () => ({
     objetivo: 'o',
     analisis: 'a',
     plan: 'p',
+    diagnosticoEstructurado: [
+      {
+        id: 'd1',
+        nombre: 'Fiebre',
+        tipo: 'principal',
+        estado: 'presuntivo',
+        origen: 'ia',
+        creadoEn: '2026-06-18T00:00:00.000Z',
+      },
+    ],
     medicamentosSugeridos: [],
     generadoPorIA: true,
   }),
@@ -80,6 +90,20 @@ describe('useConsultas.procesarAudioConsulta', () => {
       .map((c: unknown[]) => c[1] as { soap?: { generadoPorIA?: boolean } })
       .find((campos) => campos.soap);
     expect(llamadaConSoap?.soap?.generadoPorIA).toBe(true);
+  });
+
+  it('persiste diagnostico estructurado IA a nivel de consulta', async () => {
+    const { result } = renderHook(() => useConsultas());
+    const blob = new Blob(['x'], { type: 'audio/webm' });
+    await act(async () => {
+      await result.current.procesarAudioConsulta('c1', blob);
+    });
+    const llamada = (actualizarConsultaDoc as unknown as ReturnType<typeof vi.fn>).mock.calls
+      .map((c: unknown[]) => c[1] as { diagnosticoEstructurado?: unknown[] })
+      .find((campos) => campos.diagnosticoEstructurado);
+    expect(llamada?.diagnosticoEstructurado).toEqual([
+      expect.objectContaining({ nombre: 'Fiebre', origen: 'ia' }),
+    ]);
   });
 
   it('si la transcripcion falla -> estado error y retorna false', async () => {

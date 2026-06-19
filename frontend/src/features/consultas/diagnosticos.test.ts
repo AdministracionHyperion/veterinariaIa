@@ -1,26 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import {
   descripcionDiagnostico,
-  normalizarDiagnosticoEstructurado,
+  normalizarDiagnosticosEstructurados,
 } from './diagnosticos';
 
 describe('diagnosticos estructurados', () => {
-  it('normaliza solo codigos del catalogo base', () => {
+  it('normaliza arrays y descarta campos desconocidos', () => {
     expect(
-      normalizarDiagnosticoEstructurado({
-        codigo: 'otitis',
-        etiqueta: 'Otitis externa',
-        certeza: 'confirmado',
-        textoLibre: 'Oido izquierdo',
-      }),
-    ).toEqual({
-      codigo: 'otitis',
-      etiqueta: 'Otitis externa',
-      certeza: 'confirmado',
-      textoLibre: 'Oido izquierdo',
-    });
-
-    expect(normalizarDiagnosticoEstructurado({ codigo: 'inventado' })).toBeUndefined();
+      normalizarDiagnosticosEstructurados([
+        {
+          id: 'd1',
+          nombre: 'Otitis externa',
+          tipo: 'principal',
+          estado: 'confirmado',
+          sistema: 'auditivo',
+          origen: 'ia',
+          creadoEn: '2026-06-18T00:00:00.000Z',
+          extra: 'no pasa',
+        },
+      ]),
+    ).toEqual([
+      {
+        id: 'd1',
+        nombre: 'Otitis externa',
+        tipo: 'principal',
+        estado: 'confirmado',
+        sistema: 'auditivo',
+        origen: 'ia',
+        creadoEn: '2026-06-18T00:00:00.000Z',
+      },
+    ]);
   });
 
   it('mantiene compatibilidad con analisis textual cuando no hay estructura', () => {

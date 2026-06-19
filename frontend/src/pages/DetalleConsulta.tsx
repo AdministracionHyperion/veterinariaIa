@@ -3,7 +3,14 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useConsultas } from '../hooks/useConsultas';
 import { usePacientes } from '../hooks/usePacientes';
 import { useAuth } from '../hooks/useAuth';
-import type { Consulta, Paciente, SOAP, Veterinario, MedicamentoSugerido } from '../types';
+import type {
+  Consulta,
+  DiagnosticoEstructurado,
+  Paciente,
+  SOAP,
+  Veterinario,
+  MedicamentoSugerido,
+} from '../types';
 import SoapViewer from '../components/SoapViewer';
 import { ArrowLeft, AlertCircle, AlertTriangle } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
@@ -27,6 +34,7 @@ import {
 import ConsultaActions from '../features/consultas/components/ConsultaActions';
 import ColumnaIzquierda from '../features/consultas/components/ColumnaIzquierda';
 import PanelMedicamentos from '../features/consultas/components/PanelMedicamentos';
+import DiagnosticoEstructuradoPanel from '../features/consultas/components/DiagnosticoEstructuradoPanel';
 
 const DetalleConsulta: React.FC = () => {
   const { pacienteId, consultaId } = useParams<{ pacienteId: string; consultaId: string }>();
@@ -117,6 +125,18 @@ const DetalleConsulta: React.FC = () => {
     } catch (err) {
       console.error(err);
       setError(getErrorMessage(err, 'Error al actualizar la nota SOAP.'));
+    }
+  };
+
+  const handleSaveDiagnosticos = async (diagnosticoEstructurado: DiagnosticoEstructurado[]) => {
+    if (!consultaId) return;
+    try {
+      const ok = await actualizarConsulta(consultaId, { diagnosticoEstructurado });
+      if (ok) setConsulta((prev) => (prev ? { ...prev, diagnosticoEstructurado } : null));
+      else throw new Error('No se pudo guardar el diagnostico estructurado.');
+    } catch (err) {
+      console.error(err);
+      setError(getErrorMessage(err, 'Error al actualizar el diagnostico estructurado.'));
     }
   };
 
@@ -403,6 +423,12 @@ const DetalleConsulta: React.FC = () => {
               <SoapViewer
                 soap={consulta.soap}
                 onSave={consulta.estado === 'borrador' ? handleSaveSoap : undefined}
+              />
+              <DiagnosticoEstructuradoPanel
+                value={consulta.diagnosticoEstructurado}
+                analisisTexto={consulta.soap?.analisis ?? ''}
+                editable={consulta.estado === 'borrador'}
+                onChange={consulta.estado === 'borrador' ? handleSaveDiagnosticos : undefined}
               />
               <PanelMedicamentos consulta={consulta} onAddMedToPlan={handleAddMedToPlan} />
             </>

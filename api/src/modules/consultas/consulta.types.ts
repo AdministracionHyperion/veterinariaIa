@@ -1,4 +1,5 @@
 import type { AccountTypeV2, PlanOwnerTypeV2 } from '../../common/auth/auth-user.interface';
+import type { DiagnosticoEstructurado } from './diagnostico-estructurado';
 
 export interface ConsultaSoap {
   subjetivo?: string;
@@ -42,6 +43,7 @@ export interface ConsultaDoc {
   prioridad?: 'urgente' | 'rutina' | 'seguimiento' | 'brigada';
   signosVitales?: ConsultaSignosVitales;
   soap?: ConsultaSoap;
+  diagnosticoEstructurado?: DiagnosticoEstructurado[];
   fechaHora?: unknown;
   creadoEn?: unknown;
   actualizadoEn?: unknown;

@@ -1,4 +1,4 @@
-import { IsIn, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsArray, IsIn, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
 
 // Campos editables vía PATCH. orgId/veterinarioId/pacienteId/id quedan fuera (whitelist).
 export class ActualizarConsultaDto {
@@ -17,4 +17,5 @@ export class ActualizarConsultaDto {
 
   @IsOptional() @IsObject() soap?: Record<string, unknown>;
   @IsOptional() @IsObject() signosVitales?: Record<string, unknown>;
+  @IsOptional() @IsArray() diagnosticoEstructurado?: unknown[];
 }

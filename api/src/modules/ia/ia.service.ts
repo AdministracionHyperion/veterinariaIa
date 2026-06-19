@@ -123,6 +123,7 @@ export class IaService implements IaProcessor, OnModuleInit {
         plan: soap.plan,
         medicamentosSugeridos: soap.medicamentosSugeridos,
       },
+      diagnosticoEstructurado: soap.diagnosticoEstructurado,
     };
   }
 }
