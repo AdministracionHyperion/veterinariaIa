@@ -41,6 +41,12 @@ const REQUIRED_FIREBASE_PATTERNS = [
 const PREVIEW_BUILD_TARGET = 'preview';
 const LIVE_BUILD_TARGET = 'live';
 const BUILD_TARGET = process.env.VETIA_BUILD_TARGET || LIVE_BUILD_TARGET;
+const REQUIRED_API_FLAGS = [
+  'VITE_USE_API_HC',
+  'VITE_USE_API_IA',
+  'VITE_USE_API_DOCS',
+  'VITE_USE_API_CRUD',
+];
 const TAGGED_API_ORIGIN_REGEX =
   /^https:\/\/[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?---vetia-api-cwepwj6irq-uc\.a\.run\.app$/;
 const TAGGED_API_HOST_SUFFIX = '---vetia-api-cwepwj6irq-uc.a.run.app';
@@ -119,6 +125,12 @@ function buildTargetLabel() {
   return BUILD_TARGET === PREVIEW_BUILD_TARGET ? PREVIEW_BUILD_TARGET : LIVE_BUILD_TARGET;
 }
 
+function isEnabledEnvFlag(name) {
+  const value = process.env[name];
+  if (!value) return false;
+  return ['true', '1', 'on', 'yes'].includes(value.trim().toLowerCase());
+}
+
 function isLocalUrl(rawUrl) {
   try {
     const { hostname } = new URL(rawUrl);
@@ -158,6 +170,14 @@ const baseUrlUrls = new Set([...baseUrlMatches].map((match) => match[1]));
 
 if (![LIVE_BUILD_TARGET, PREVIEW_BUILD_TARGET].includes(BUILD_TARGET)) {
   failures.push(`unsupported VETIA_BUILD_TARGET "${BUILD_TARGET}"`);
+}
+
+if (BUILD_TARGET === LIVE_BUILD_TARGET) {
+  for (const flag of REQUIRED_API_FLAGS) {
+    if (!isEnabledEnvFlag(flag)) {
+      failures.push(`missing required live API flag ${flag}=true`);
+    }
+  }
 }
 
 if (!bundle.includes(PROJECT_ID)) {
