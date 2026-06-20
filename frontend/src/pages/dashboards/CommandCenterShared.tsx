@@ -17,7 +17,7 @@ import { getModuleStatusLabel } from '../../lib/roleNavigation';
 import type { NavIcon, RoleModule } from '../../lib/rbac';
 import { SectionHeader } from '../../components/ui/Primitives';
 
-export const MODULE_ICON: Record<NavIcon, LucideIcon> = {
+const MODULE_ICON: Record<NavIcon, LucideIcon> = {
   dashboard: FileText,
   pacientes: Users,
   agenda: Calendar,
@@ -187,6 +187,71 @@ export const ModuleGrid: React.FC<{
     )}
   </section>
 );
+
+export const CommandActionCard: React.FC<{
+  title: string;
+  description: string;
+  icon: React.ReactNode;
+  to?: string;
+  actionLabel?: string;
+  badge?: string;
+  statusLabel?: string;
+  className?: string;
+}> = ({
+  title,
+  description,
+  icon,
+  to,
+  actionLabel,
+  badge,
+  statusLabel,
+  className = '',
+}) => {
+  const classes = `group premium-card ${to ? 'premium-card-hover' : ''} relative min-h-[156px] overflow-hidden p-5 ${className}`;
+  const content = (
+    <div className="flex h-full flex-col justify-between gap-4">
+      <div className="flex items-start gap-3 sm:gap-4">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_14%,transparent)] sm:h-12 sm:w-12">
+          {icon}
+        </div>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className={`text-sm font-black text-[var(--text)] ${to ? 'group-hover:text-[var(--accent)]' : ''}`}>
+              {title}
+            </h3>
+            {badge ? (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                {badge}
+              </span>
+            ) : null}
+            {statusLabel ? (
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
+                {statusLabel}
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-2 text-sm leading-5 text-slate-500">{description}</p>
+        </div>
+      </div>
+      {actionLabel ? (
+        <span className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-[var(--accent)]">
+          {actionLabel}
+          {to ? <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" /> : null}
+        </span>
+      ) : null}
+    </div>
+  );
+
+  if (to) {
+    return (
+      <Link to={to} className={classes}>
+        {content}
+      </Link>
+    );
+  }
+
+  return <article className={classes}>{content}</article>;
+};
 
 export const InsightPanel: React.FC<{
   title: string;

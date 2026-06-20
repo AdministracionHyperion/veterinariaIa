@@ -1,5 +1,4 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Activity, Building2, Map, Users } from 'lucide-react';
 import { BusinessOverview } from '../../features/saas/BusinessOverview';
@@ -7,7 +6,9 @@ import { obtenerMetricas } from '../../features/metricas/api';
 import { formatSedeLabel } from '../../lib/clinicalLabels';
 import { getDashboardModulesForProfile } from '../../lib/roleNavigation';
 import type { RbacProfileLike } from '../../lib/rbac';
+import { SectionHeader } from '../../components/ui/Primitives';
 import {
+  CommandActionCard,
   CommandCenterShell,
   CommandHero,
   InsightPanel,
@@ -60,24 +61,30 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
       />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.9fr]">
-        <InsightPanel
-          title="Resumen territorial"
-          description="Cobertura y freelancers directos como capacidades preparadas, sin pantallas rotas ni mapas avanzados."
-          action={<Link to="/entidad" className="text-sm font-black text-[var(--accent)]">Abrir consola entidad</Link>}
-        >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4">
-              <Map className="h-5 w-5 text-[var(--accent)]" />
-              <p className="mt-3 text-sm font-black text-slate-900">Cobertura territorial</p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">Configuración pendiente; se presenta como módulo preparado, no como error de producto.</p>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4">
-              <Users className="h-5 w-5 text-[var(--accent)]" />
-              <p className="mt-3 text-sm font-black text-slate-900">Freelancers directos</p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">Lectura segura cuando el modelo V2 trae vínculos directos a entidad.</p>
-            </div>
+        <section aria-label="Resumen territorial" className="space-y-4">
+          <SectionHeader
+            title="Resumen territorial"
+            description="Cobertura y freelancers directos como capacidades preparadas, sin pantallas rotas ni mapas avanzados."
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <CommandActionCard
+              title="Cobertura territorial"
+              description="Módulo preparado para cobertura operativa; los mapas avanzados quedan fuera de esta fase."
+              icon={<Map className="h-5 w-5" />}
+              badge="Configuración pendiente"
+              statusLabel="Preparado"
+              actionLabel="Sin pantalla activa"
+            />
+            <CommandActionCard
+              title="Freelancers directos"
+              description="Lectura segura de profesionales vinculados directamente a la entidad cuando el modelo V2 los soporte."
+              icon={<Users className="h-5 w-5" />}
+              to="/entidad"
+              badge="Solo lectura"
+              actionLabel="Abrir entidad"
+            />
           </div>
-        </InsightPanel>
+        </section>
 
         <BusinessOverview rol={me?.role ?? me?.rol ?? null} compact profile={me ?? null} />
       </div>
