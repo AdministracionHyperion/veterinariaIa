@@ -56,7 +56,7 @@ const AdminVeterinariaCommandCenter: React.FC<AdminVeterinariaCommandCenterProps
 
       <StatStrip
         stats={[
-          { label: 'Pacientes sede', value: loading ? '...' : pacientes.length, hint: 'Dentro del scope veterinaria', tone: 'accent' },
+          { label: 'Pacientes sede', value: loading ? '...' : pacientes.length, hint: 'Dentro de la sede activa', tone: 'accent' },
           { label: 'Consultas', value: metricas.data?.consultas ?? 0, hint: `${metricas.data?.consultasAprobadas ?? 0} aprobadas`, tone: 'success' },
           { label: 'Agenda', value: citasProximas.data?.length ?? 0, hint: 'Citas próximas 2h', tone: 'info' },
           { label: 'SOAP periodo', value: `${metricas.data?.soapUsados ?? 0}/${metricas.data?.soapLimite ?? 0}`, hint: 'Consumo de sede', tone: 'warn' },
@@ -99,7 +99,7 @@ const AdminVeterinariaCommandCenter: React.FC<AdminVeterinariaCommandCenterProps
       />
       <ModuleGrid
         title="Gestión y plan"
-        description="Perfil de veterinaria, equipo, consumo e información de suscripción según el scope."
+        description="Perfil de veterinaria, equipo, consumo e información de suscripción según la sede activa."
         modules={managementModules}
       />
 
@@ -113,7 +113,7 @@ const AdminVeterinariaCommandCenter: React.FC<AdminVeterinariaCommandCenterProps
           <Link to="/pacientes" className="premium-card premium-card-hover p-4">
             <ClipboardList className="h-5 w-5 text-[var(--accent)]" />
             <p className="mt-3 text-sm font-black text-slate-900">Pacientes de sede</p>
-            <p className="mt-1 text-xs text-slate-500">Historias dentro del scope veterinaria.</p>
+            <p className="mt-1 text-xs text-slate-500">Historias dentro de la sede activa.</p>
           </Link>
           <Link to="/brigadas" className="premium-card premium-card-hover p-4">
             <Activity className="h-5 w-5 text-[var(--accent)]" />

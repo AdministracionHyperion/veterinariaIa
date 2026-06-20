@@ -65,7 +65,7 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
         <BusinessOverview rol={me?.role ?? me?.rol ?? null} compact profile={me ?? null} />
       </div>
 
-      <InsightPanel title="Sedes y consumo por sede" description="Resumen operativo de sedes propias, sin mezclar por orgId legacy.">
+      <InsightPanel title="Sedes y consumo por sede" description="Resumen operativo de sedes propias, sin mezclar información entre cuentas.">
         {sedes.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
             No hay consolidado de sedes disponible para este contexto.

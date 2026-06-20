@@ -234,7 +234,7 @@ describe('Navbar (roles y entidad)', () => {
       isFetching: false,
     });
     renderNavbar();
-    expect(screen.getByText('Rol legacy')).toBeInTheDocument();
+    expect(screen.getByText('Rol no habilitado')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /pacientes/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /agenda/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /nuevo paciente/i })).not.toBeInTheDocument();

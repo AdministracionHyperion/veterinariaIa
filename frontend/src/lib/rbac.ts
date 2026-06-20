@@ -325,7 +325,7 @@ export function rolLabel(rol: Rol | null | undefined): string {
     case 'veterinario':
       return 'Veterinario';
     default:
-      return rol === 'asistente' ? 'Rol legacy' : 'Invitado';
+      return rol === 'asistente' ? 'Rol no habilitado' : 'Invitado';
   }
 }
 

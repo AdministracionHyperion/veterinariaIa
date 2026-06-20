@@ -167,7 +167,7 @@ const AdminVeterinaria: React.FC = () => {
   const invitarVeterinario = useMutation({
     mutationFn: () => {
       if (!me?.veterinariaId) {
-        throw new Error('Tu perfil no tiene veterinariaId asignado.');
+        throw new Error('Tu perfil no tiene una sede activa asignada.');
       }
       return crearInvitacionVeterinaria({
         email,
@@ -263,7 +263,7 @@ const AdminVeterinaria: React.FC = () => {
             <EmptyState
               variant="controlled"
               titulo="Veterinaria no configurada"
-              mensaje="La cuenta no tiene una sede activa para editar. El acceso queda cerrado por scope."
+              mensaje="La cuenta no tiene una sede activa para editar. El acceso queda cerrado hasta completar la configuración."
             />
           </div>
         )}
@@ -328,7 +328,7 @@ const AdminVeterinaria: React.FC = () => {
               </label>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <span className="text-sm text-slate-500">Estado operativo protegido por scope de veterinaria.</span>
+              <span className="text-sm text-slate-500">Estado operativo protegido por la sede activa.</span>
               <Button
                 onClick={() => actualizarVeterinaria.mutate()}
                 disabled={demoSession || !formVeterinaria.nombre.trim() || actualizarVeterinaria.isPending}
@@ -367,7 +367,7 @@ const AdminVeterinaria: React.FC = () => {
         </div>
         {!me?.veterinariaId && (
           <p className="mt-2 text-sm text-amber-700">
-            Esta cuenta aún no tiene veterinariaId V2. Crea el scope local/emulado antes de invitar.
+            Esta cuenta aún no tiene una sede activa vinculada. Completa la configuración antes de invitar.
           </p>
         )}
         {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}

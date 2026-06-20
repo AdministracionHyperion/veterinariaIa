@@ -26,7 +26,7 @@ export const UsuariosPanel: React.FC<{
     <Card className="premium-card" data-testid="superadmin-usuarios-panel">
       <SectionHeader
         title="Usuarios y miembros"
-        description="Miembros globales con rol, scope V2 y estado. No se exponen tokens ni secretos."
+        description="Miembros globales con rol, alcance operativo y estado. No se exponen tokens ni secretos."
       />
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         <select aria-label="Filtrar usuarios por rol" value={rolFiltro} onChange={(e) => setRolFiltro(e.target.value)} style={inputStyle}>
@@ -35,16 +35,16 @@ export const UsuariosPanel: React.FC<{
           <option value="admin_entidad">admin_entidad</option>
           <option value="admin_veterinaria">admin_veterinaria</option>
           <option value="veterinario">veterinario</option>
-          <option value="admin">admin legacy</option>
-          <option value="vet">vet legacy</option>
+          <option value="admin">admin compatible</option>
+          <option value="vet">veterinario compatible</option>
         </select>
-        <input aria-label="Filtrar usuarios por scope" placeholder="Buscar entidad, sede, cuenta u org" value={scopeFiltro} onChange={(e) => setScopeFiltro(e.target.value)} style={inputStyle} />
+        <input aria-label="Filtrar usuarios por alcance" placeholder="Buscar entidad, sede, cuenta u org" value={scopeFiltro} onChange={(e) => setScopeFiltro(e.target.value)} style={inputStyle} />
       </div>
       {filtrados.length === 0 ? (
         <EmptyState
           variant="controlled"
           titulo="Sin usuarios para el filtro"
-          mensaje="Ajusta rol o scope para revisar miembros globales sin relajar permisos."
+          mensaje="Ajusta rol o alcance para revisar miembros globales sin relajar permisos."
         />
       ) : null}
       <ul style={listStyle} className="mt-4">
@@ -58,7 +58,7 @@ export const UsuariosPanel: React.FC<{
                 <div>
                   <strong>{nombre}</strong>
                   <div className="text-sm text-[var(--muted)]">
-                    {(miembro.role ?? miembro.rol)} - {miembro.accountType ?? 'legacy'} - {text(miembro.accountId ?? miembro.orgId)}
+                    {(miembro.role ?? miembro.rol)} - {miembro.accountType ?? 'compatible'} - {text(miembro.accountId ?? miembro.orgId)}
                   </div>
                 </div>
                 <Badge estado={estadoMiembro(miembro)}>{estadoMiembro(miembro)}</Badge>

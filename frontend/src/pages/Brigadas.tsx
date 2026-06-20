@@ -86,8 +86,6 @@ const Brigadas: React.FC = () => {
   useEffect(() => {
     let active = true;
     if (!canManage) {
-      setSedes([]);
-      setMiembros([]);
       return;
     }
     Promise.all([listarVeterinariasBackoffice(), listarMiembrosBackoffice()])
@@ -107,9 +105,10 @@ const Brigadas: React.FC = () => {
   }, [canManage]);
 
   const participantesDisponibles = useMemo(() => {
+    if (!canManage) return [];
     if (!form.veterinariaId) return miembros;
     return miembros.filter((m) => m.veterinariaId === form.veterinariaId || m.accountId === form.veterinariaId);
-  }, [form.veterinariaId, miembros]);
+  }, [canManage, form.veterinariaId, miembros]);
 
   const openCreate = () => {
     setEditing(null);
@@ -398,7 +397,7 @@ const Brigadas: React.FC = () => {
               </div>
               <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
                 <span className="text-xs font-bold text-slate-500">Atenciones</span>
-                <strong className="mt-1 block text-sm text-slate-900">Lectura segura por scope</strong>
+                <strong className="mt-1 block text-sm text-slate-900">Lectura segura por cuenta</strong>
               </div>
             </div>
           </aside>
@@ -458,7 +457,7 @@ const Brigadas: React.FC = () => {
                   <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Participantes</p>
                   {participantesDisponibles.length === 0 ? (
                     <p className="text-xs text-slate-500 rounded-xl border border-slate-100 bg-slate-50 p-3">
-                      No hay veterinarios disponibles para este scope.
+                      No hay veterinarios disponibles para esta cuenta.
                     </p>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

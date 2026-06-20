@@ -74,7 +74,7 @@ describe('rbac (matriz de modulos por rol)', () => {
     expect(rolLabel('admin_veterinaria')).toBe('Admin Veterinaria');
     expect(rolLabel('vet')).toBe('Veterinario');
     expect(rolLabel('veterinario')).toBe('Veterinario');
-    expect(rolLabel('asistente')).toBe('Rol legacy');
+    expect(rolLabel('asistente')).toBe('Rol no habilitado');
     expect(rolLabel(null)).toBe('Invitado');
   });
 

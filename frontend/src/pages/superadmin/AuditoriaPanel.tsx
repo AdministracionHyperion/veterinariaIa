@@ -91,7 +91,7 @@ export const AuditoriaPanel: React.FC<{ eventos: BackofficeAuditoria[] }> = ({ e
             ariaLabel="Filtrar auditoría por entidad u org"
             value={org}
             onChange={setOrg}
-            placeholder="Scope"
+            placeholder="Entidad o cuenta"
           />
         </div>
 
@@ -100,7 +100,7 @@ export const AuditoriaPanel: React.FC<{ eventos: BackofficeAuditoria[] }> = ({ e
             <EmptyState
               variant="controlled"
               titulo="Sin eventos para este filtro"
-              mensaje="La auditoría sigue disponible; ajusta acción, actor o scope para ampliar la revisión."
+              mensaje="La auditoría sigue disponible; ajusta acción, actor o alcance para ampliar la revisión."
               icon={<Search className="h-5 w-5" />}
             />
           </div>
@@ -113,7 +113,7 @@ export const AuditoriaPanel: React.FC<{ eventos: BackofficeAuditoria[] }> = ({ e
                     <th className="px-4 py-3">Acción</th>
                     <th className="px-4 py-3">Actor</th>
                     <th className="px-4 py-3">Recurso</th>
-                    <th className="px-4 py-3">Scope</th>
+                    <th className="px-4 py-3">Alcance</th>
                     <th className="px-4 py-3">Estado</th>
                   </tr>
                 </thead>

@@ -75,7 +75,7 @@ const Vacunas: React.FC = () => {
       <PageHeader
         badge="Prevención clínica"
         title="Vacunas"
-        description="Seguimiento de próximas dosis, vencimientos y aplicaciones por paciente dentro del scope autorizado."
+        description="Seguimiento de próximas dosis, vencimientos y aplicaciones por paciente dentro del alcance autorizado."
         action={
           <Link
             to="/pacientes"

@@ -271,7 +271,7 @@ const AdminEntidad: React.FC = () => {
 
   const invitarSede = useMutation({
     mutationFn: ({ veterinariaId, email }: { veterinariaId: string; email: string }) => {
-      if (!entidadId) throw new Error('La invitacion V2 por sede requiere entidadId.');
+      if (!entidadId) throw new Error('La invitación por sede requiere una entidad activa.');
       return crearInvitacionEntidadSede({
         email: email.trim(),
         veterinariaId,
@@ -325,7 +325,7 @@ const AdminEntidad: React.FC = () => {
       id: 'perfil',
       label: 'Perfil',
       eyebrow: 'Entidad',
-      value: entidad.data?.estado ?? 'scope',
+      value: entidad.data?.estado ?? 'Pendiente',
       description: 'Datos, logo y contacto institucional.',
       icon: <ShieldCheck className="h-4 w-4" />,
     },
@@ -348,7 +348,7 @@ const AdminEntidad: React.FC = () => {
     {
       id: 'soporte',
       label: 'Soporte',
-      eyebrow: 'Scope',
+      eyebrow: 'Acceso',
       value: solicitudesData.length,
       description: 'Solicitudes y seguridad operativa.',
       icon: <ShieldCheck className="h-4 w-4" />,
@@ -366,14 +366,14 @@ const AdminEntidad: React.FC = () => {
                 Administración entidad
               </span>
               <span className="inline-flex rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-white/75">
-                {entidadId ? 'Scope V2' : 'Scope legacy'}
+                {entidadId ? 'Entidad activa' : 'Cuenta activa'}
               </span>
             </div>
             <h1 className="mt-4 max-w-3xl text-3xl font-black leading-[1.04] tracking-tight text-white sm:text-5xl">
               Vista entidad
             </h1>
             <p className="mt-4 max-w-3xl text-sm leading-7 text-white/78 sm:text-base">
-              Consola ejecutiva para coordinar sedes, equipo clínico, freelancers, consumo y configuración sin mezclar scopes.
+              Consola ejecutiva para coordinar sedes, equipo clínico, freelancers, consumo y configuración sin mezclar información entre cuentas.
             </p>
           </div>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-2">
@@ -418,7 +418,7 @@ const AdminEntidad: React.FC = () => {
                   Lectura compacta de sedes, equipo, consumo y alcance seguro antes de entrar a cada módulo operativo.
                 </p>
                 <div className="mt-5 grid grid-cols-2 gap-3">
-                  <ExecutiveFact label="Scope" value={entidadId ? 'V2' : 'Legacy'} />
+                  <ExecutiveFact label="Cuenta" value={entidadId ? 'Entidad activa' : 'Acceso activo'} />
                   <ExecutiveFact label="Estado" value={entidad.data?.estado ?? 'activo'} />
                 </div>
               </div>
@@ -463,7 +463,7 @@ const AdminEntidad: React.FC = () => {
         <WorkspaceHeader
           eyebrow="Configuración"
           title="Perfil de entidad"
-          description="Datos administrativos guardados dentro del scope de la entidad."
+          description="Datos administrativos guardados dentro de la entidad activa."
           action={entidad.data ? <Badge estado={entidad.data.estado}>{entidad.data.estado}</Badge> : null}
         />
         {entidad.isError && <p role="alert" style={{ color: 'var(--danger)' }}>No se pudo cargar la entidad.</p>}
@@ -472,7 +472,7 @@ const AdminEntidad: React.FC = () => {
             <EmptyState
               variant="controlled"
               titulo="Entidad no configurada"
-              mensaje="La cuenta no tiene una entidad activa para editar. La navegación queda cerrada por scope."
+              mensaje="La cuenta no tiene una entidad activa para editar. La navegación queda cerrada hasta completar la configuración."
             />
           </div>
         )}
@@ -591,7 +591,7 @@ const AdminEntidad: React.FC = () => {
                 </label>
               </div>
               <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <span className="text-sm text-slate-500">Cambios guardados dentro del scope activo de entidad.</span>
+                <span className="text-sm text-slate-500">Cambios guardados dentro de la entidad activa.</span>
                 <Button type="submit" disabled={demoSession || !formEntidad.nombre.trim() || actualizarEntidad.isPending} title={demoSession ? DEMO_ACTION_HINT : undefined}>
                   Guardar entidad
                 </Button>
@@ -756,7 +756,7 @@ const AdminEntidad: React.FC = () => {
                   <Button
                     onClick={() => invitarSede.mutate({ veterinariaId: sede.id, email: emailSede })}
                     disabled={demoSession || !entidadId || !emailSede.trim() || invitarSede.isPending}
-                    title={demoSession ? DEMO_ACTION_HINT : !entidadId ? 'La invitación V2 por sede requiere entidadId.' : undefined}
+                    title={demoSession ? DEMO_ACTION_HINT : !entidadId ? 'La invitación por sede requiere una entidad activa.' : undefined}
                   >
                     <UserPlus className="h-4 w-4" />
                     Invitar a sede
@@ -798,7 +798,7 @@ const AdminEntidad: React.FC = () => {
             <EmptyState
               variant="controlled"
               titulo="Sin freelancers directos"
-              mensaje="El espacio queda preparado para vínculos directos cuando el modelo V2 lo soporte de forma segura."
+              mensaje="El espacio queda preparado para vínculos directos cuando la configuración de la cuenta lo permita."
             />
           ) : (
             <ul className="mt-4 grid gap-3">
@@ -829,7 +829,7 @@ const AdminEntidad: React.FC = () => {
           <WorkspaceHeader
             eyebrow="Accesos"
             title="Usuarios administrativos"
-            description="Cuentas de administración dentro del scope de la entidad."
+            description="Cuentas de administración dentro de la entidad."
           />
           {administrativos.length === 0 && !miembros.isLoading && (
             <EmptyState
@@ -941,7 +941,7 @@ function EntitySectionNavigator({
             {modules.length} áreas
           </span>
           <span className="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--accent)]">
-            Sin duplicados
+            Vista unificada
           </span>
         </div>
       </div>

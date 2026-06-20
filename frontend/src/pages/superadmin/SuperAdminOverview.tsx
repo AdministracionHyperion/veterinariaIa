@@ -29,8 +29,8 @@ export const SuperAdminOverview: React.FC<{ data: SuperAdminDataset }> = ({ data
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {[
               ['Entidades', '/admin?panel=entidades', 'Alta, detalle, estado, sedes y consumo asociado.'],
-              ['Veterinarias', '/admin?panel=veterinarias', 'Sedes globales, miembros vinculados y scope entidad.'],
-              ['Usuarios', '/admin?panel=usuarios', 'Roles V2, bloqueo/reactivación y self-damage bloqueado.'],
+              ['Veterinarias', '/admin?panel=veterinarias', 'Sedes globales, miembros vinculados y alcance por entidad.'],
+              ['Usuarios', '/admin?panel=usuarios', 'Roles, bloqueo/reactivación y protección de cuenta propia.'],
               ['Planes', '/planes', 'Catálogo comercial sin activar pagos reales.'],
               ['Suscripciones', '/suscripciones', 'Estado, vigencia, owner y uso/consumo.'],
               ['Pagos', '/admin?panel=pagos', 'Estado Wompi server-side y checkout no habilitado globalmente.'],

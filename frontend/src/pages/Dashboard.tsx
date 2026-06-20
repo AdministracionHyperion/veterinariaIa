@@ -14,11 +14,11 @@ const DashboardFallback: React.FC<{ rol?: string | null }> = ({ rol }) => (
     <PageHeader
       badge={`Centro operativo · ${rolLabel(rol as never)}`}
       title="Rol sin centro operativo habilitado"
-      description="Tu sesión está activa, pero este rol no tiene módulos V2 publicados. La navegación queda cerrada para evitar pantallas vacías."
+      description="Tu sesión está activa, pero este rol no tiene módulos operativos publicados. La navegación queda cerrada para evitar pantallas vacías."
     />
     <EmptyState
       titulo="Sin módulos disponibles"
-      mensaje="Solicita a soporte plataforma una membresia V2 valida para continuar."
+      mensaje="Solicita a soporte plataforma una membresía válida para continuar."
     />
   </div>
 );
