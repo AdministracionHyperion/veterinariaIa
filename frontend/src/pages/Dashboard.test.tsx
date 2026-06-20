@@ -126,7 +126,7 @@ describe('Dashboard role command center router', () => {
 
     expect(await screen.findByTestId('admin-veterinaria-command-center')).toBeInTheDocument();
     expect(screen.getByText(/Operaci[oó]n de Cl[ií]nica/i)).toBeInTheDocument();
-    expect(screen.getByText(/Control de sede/i)).toBeInTheDocument();
+    expect(screen.getByText(/Control ejecutivo/i)).toBeInTheDocument();
     expect(screen.queryByText(/Operaci[oó]n Multi-sede/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Operaci[oó]n Plataforma/i)).not.toBeInTheDocument();
   });

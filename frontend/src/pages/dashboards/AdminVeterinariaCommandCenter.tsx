@@ -45,6 +45,7 @@ const AdminVeterinariaCommandCenter: React.FC<AdminVeterinariaCommandCenterProps
     queryKey: ['citas-proximas-2h'],
     queryFn: listarCitasProximas2h,
   });
+
   const modules = getDashboardModulesForProfile(me ?? null);
   const commandModules = pickModules(modules, ['veterinarias', 'equipo-clinico', 'suscripcion']);
   const clinicalModules = pickModules(modules, ['nueva-consulta', 'pacientes', 'agenda', 'vacunas', 'brigadas']);
@@ -61,15 +62,15 @@ const AdminVeterinariaCommandCenter: React.FC<AdminVeterinariaCommandCenterProps
       <CommandHero
         variant="clinic"
         eyebrow="Operación de Clínica"
-        title="Control de sede, equipo clínico y operación diaria."
-        description="Panel gerencial para revisar capacidad, pacientes, agenda, brigadas, consumo e invitaciones desde la veterinaria activa."
+        title="Control ejecutivo de sede y atención diaria."
+        description="Una consola para decidir rápido: capacidad clínica, pacientes activos, equipo, agenda, brigadas y consumo del plan."
         action={
           <>
             <PrimaryLink to="/veterinaria" icon={<Building2 className="h-4 w-4" />}>
               Gestionar sede
             </PrimaryLink>
-            <PrimaryLink to="/suscripcion" icon={<CreditCard className="h-4 w-4" />}>
-              Consumo y plan
+            <PrimaryLink to="/pacientes" icon={<PlusCircle className="h-4 w-4" />}>
+              Nueva consulta
             </PrimaryLink>
           </>
         }
@@ -84,10 +85,18 @@ const AdminVeterinariaCommandCenter: React.FC<AdminVeterinariaCommandCenterProps
         ]}
       />
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.9fr]">
-        <ClinicCommandPanel commandModules={commandModules} clinicalModules={clinicalModules} />
-        <BusinessOverview rol={me?.role ?? me?.rol ?? null} compact profile={me ?? null} />
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.18fr)_minmax(380px,0.82fr)]">
+        <ClinicOperationsDesk
+          commandModules={commandModules}
+          pacientes={loading ? '...' : pacientes.length}
+          consultas={consultas}
+          aprobadas={aprobadas}
+          citas2h={citas2h}
+        />
+        <BusinessOverview rol={me?.role ?? me?.rol ?? null} profile={me ?? null} />
       </div>
+
+      <ClinicalActionRail modules={clinicalModules} />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[0.95fr_1.05fr]">
         <PriorityPanel
@@ -153,56 +162,56 @@ const COMMAND_META: Record<
 > = {
   veterinarias: {
     title: 'Mi veterinaria',
-    description: 'Ficha, logo, contacto, estado de sede y configuración operativa.',
+    description: 'Ficha, logo, contacto y configuración operativa.',
     action: 'Abrir sede',
     icon: Building2,
     tone: 'accent',
   },
   'equipo-clinico': {
     title: 'Equipo clínico',
-    description: 'Veterinarios vinculados, invitaciones y solicitudes técnicas.',
+    description: 'Veterinarios vinculados e invitaciones.',
     action: 'Gestionar equipo',
     icon: Users,
     tone: 'info',
   },
   suscripcion: {
     title: 'Consumo y plan',
-    description: 'Cupos, asientos, uso SOAP y estado heredado o propio.',
+    description: 'Cupos, asientos y uso SOAP disponible.',
     action: 'Ver plan',
     icon: CreditCard,
     tone: 'warn',
   },
   'nueva-consulta': {
     title: 'Nueva consulta',
-    description: 'Inicia atención desde un paciente de la sede activa.',
+    description: 'Audio o modo manual.',
     action: 'Iniciar',
     icon: PlusCircle,
     tone: 'success',
   },
   pacientes: {
     title: 'Pacientes',
-    description: 'Expedientes, propietarios e historias clínicas de la sede.',
+    description: 'Historias y propietarios.',
     action: 'Revisar',
     icon: ClipboardList,
     tone: 'accent',
   },
   agenda: {
     title: 'Agenda',
-    description: 'Citas del día y capacidad operativa próxima.',
+    description: 'Citas y capacidad.',
     action: 'Coordinar',
     icon: Calendar,
     tone: 'info',
   },
   vacunas: {
     title: 'Vacunas',
-    description: 'Vencimientos, próximas dosis y seguimiento por paciente.',
+    description: 'Vencidas y próximas.',
     action: 'Revisar',
     icon: Syringe,
     tone: 'warn',
   },
   brigadas: {
     title: 'Brigadas',
-    description: 'Jornadas clínicas y atenciones agrupadas por campaña.',
+    description: 'Jornadas agrupadas.',
     action: 'Gestionar',
     icon: Activity,
     tone: 'success',
@@ -215,66 +224,57 @@ function pickModules(modules: RoleModule[], ids: string[]): RoleModule[] {
     .filter((module): module is RoleModule => Boolean(module));
 }
 
-function ClinicCommandPanel({
+function ClinicOperationsDesk({
   commandModules,
-  clinicalModules,
+  pacientes,
+  consultas,
+  aprobadas,
+  citas2h,
 }: {
   commandModules: RoleModule[];
-  clinicalModules: RoleModule[];
+  pacientes: React.ReactNode;
+  consultas: number;
+  aprobadas: number;
+  citas2h: number;
 }) {
   return (
-    <section aria-label="Centro de mando de sede" className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <section className="premium-card overflow-hidden p-5 sm:p-6" aria-label="Centro de mando de sede">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px] lg:items-start">
         <div className="min-w-0">
           <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">
             Centro de mando
           </p>
-          <h2 className="mt-2 text-xl font-black tracking-tight text-slate-950">Sede, equipo y operación</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">
-            Entradas principales para administrar la clínica y bajar rápido al trabajo clínico cuando hace falta.
+          <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">Sede, equipo y operación</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+            Vista corta para administrar la clínica sin abrir pantallas profundas ni duplicar módulos clínicos.
           </p>
         </div>
-        <span className="inline-flex w-fit rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--accent)]">
-          Gerencia de sede
-        </span>
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-1">
+          <DeskStat label="Pacientes" value={pacientes} />
+          <DeskStat label="SOAP" value={`${aprobadas}/${consultas}`} />
+          <DeskStat label="Agenda" value={citas2h} />
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+      <div className="mt-6 grid gap-3">
         {commandModules.map((module) => (
-          <CommandTile key={module.id} module={module} featured />
+          <CommandRow key={module.id} module={module} />
         ))}
-      </div>
-
-      <div className="space-y-3 pt-1">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h3 className="text-sm font-black text-slate-950">Operación clínica</h3>
-            <p className="mt-1 text-xs leading-5 text-slate-500">Accesos de uso diario, curados para no duplicar acciones documentales.</p>
-          </div>
-          <Link to="/pacientes" className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-[var(--accent)]">
-            Ver pacientes
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {clinicalModules.map((module) => (
-            <CommandTile key={module.id} module={module} compact />
-          ))}
-        </div>
       </div>
     </section>
   );
 }
 
-function CommandTile({
-  module,
-  featured = false,
-  compact = false,
-}: {
-  module: RoleModule;
-  featured?: boolean;
-  compact?: boolean;
-}) {
+function DeskStat({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-slate-200/80 bg-white/72 px-3 py-2.5">
+      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">{label}</p>
+      <strong className="mt-1 block text-lg font-black leading-none text-slate-950">{value}</strong>
+    </div>
+  );
+}
+
+function CommandRow({ module }: { module: RoleModule }) {
   const meta = COMMAND_META[module.id] ?? {
     title: module.label,
     description: module.description,
@@ -286,28 +286,82 @@ function CommandTile({
   return (
     <Link
       to={module.path}
-      className={`group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/78 transition-all duration-200 hover:border-[color-mix(in_srgb,var(--accent)_28%,var(--border))] hover:bg-white hover:shadow-[0_22px_52px_-42px_rgba(12,107,90,0.72)] ${
-        featured ? 'min-h-[164px] p-4' : compact ? 'min-h-[142px] p-4' : 'p-4'
-      }`}
+      className="group grid gap-4 rounded-2xl border border-slate-200/80 bg-white/74 p-4 transition-all duration-200 hover:border-[color-mix(in_srgb,var(--accent)_28%,var(--border))] hover:bg-white hover:shadow-[0_22px_52px_-42px_rgba(12,107,90,0.72)] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center"
     >
-      <div className={compact ? 'space-y-3' : 'flex items-start gap-3'}>
-        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ring-1 ring-black/5 ${TONE_CLASS[meta.tone]}`}>
+      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ring-1 ring-black/5 ${TONE_CLASS[meta.tone]}`}>
+        <Icon className="h-5 w-5" />
+      </span>
+      <span className="min-w-0">
+        <span className="flex flex-wrap items-center gap-2">
+          <strong className="text-base font-black text-slate-950 group-hover:text-[var(--accent)]">
+            {meta.title}
+          </strong>
+          {module.badge ? (
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+              {module.badge}
+            </span>
+          ) : null}
+        </span>
+        <span className="mt-1 block text-sm leading-5 text-slate-500">{meta.description}</span>
+      </span>
+      <span className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-[var(--accent)]">
+        {meta.action}
+        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+      </span>
+    </Link>
+  );
+}
+
+function ClinicalActionRail({ modules }: { modules: RoleModule[] }) {
+  return (
+    <section aria-label="Operación clínica" className="space-y-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">
+            Operación clínica
+          </p>
+          <h2 className="mt-2 text-xl font-black tracking-tight text-slate-950">Atajos diarios de sede</h2>
+          <p className="mt-1 text-sm leading-6 text-slate-500">
+            Accesos compactos para atención, seguimiento y operación sin tarjetas innecesariamente altas.
+          </p>
+        </div>
+        <Link to="/pacientes" className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-[var(--accent)]">
+          Ver pacientes
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {modules.map((module) => (
+          <ClinicalShortcut key={module.id} module={module} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ClinicalShortcut({ module }: { module: RoleModule }) {
+  const meta = COMMAND_META[module.id] ?? {
+    title: module.label,
+    description: module.description,
+    action: `Abrir ${module.label}`,
+    icon: Building2,
+    tone: 'accent' as SignalTone,
+  };
+  const Icon = meta.icon;
+  return (
+    <Link
+      to={module.path}
+      className="group flex min-h-[132px] flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/82 p-4 transition-all duration-200 hover:border-[color-mix(in_srgb,var(--accent)_28%,var(--border))] hover:bg-white hover:shadow-[0_22px_52px_-42px_rgba(12,107,90,0.72)]"
+    >
+      <span>
+        <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ring-1 ring-black/5 ${TONE_CLASS[meta.tone]}`}>
           <Icon className="h-5 w-5" />
         </span>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-black text-slate-950 group-hover:text-[var(--accent)]">
-              {featured ? meta.title : module.label}
-            </h3>
-            {module.badge ? (
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                {module.badge}
-              </span>
-            ) : null}
-          </div>
-          <p className="mt-2 text-sm leading-5 text-slate-500">{meta.description}</p>
-        </div>
-      </div>
+        <strong className="mt-3 block text-sm font-black text-slate-950 group-hover:text-[var(--accent)]">
+          {meta.title}
+        </strong>
+        <span className="mt-1 block text-sm leading-5 text-slate-500">{meta.description}</span>
+      </span>
       <span className="mt-4 inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-[var(--accent)]">
         {meta.action}
         <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
