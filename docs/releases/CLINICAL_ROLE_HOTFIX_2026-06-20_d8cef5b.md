@@ -4,8 +4,9 @@
 
 - Branch: `codex/p18-release-prep-clean`
 - Fix commit: `d8cef5b fix(frontend): harden clinical role experience`
+- Refinement commit: `1b42259 fix(frontend): refine veterinarian document actions`
 - Docs commit (pre-deploy): `d4037d2 docs(release): record clinical role hotfix`
-- Deploy docs commit: (ver `git log -1` tras `docs(release): record clinical role hotfix deploy`)
+- Deploy docs commit: `1ca1c5a docs(release): record clinical role hotfix deploy`
 - Previous production commit: `0fa8f15 feat(frontend): elevate admin premium experience`
 - Scope: Veterinario, Admin Veterinaria, Admin Entidad (Superadmin untouched)
 - Rollout type: **Hosting-only (frontend)** — sin Cloud Run / sin tráfico API
@@ -22,6 +23,7 @@
 4. **Consultas recientes** — nombres QA/hash humanizados (`clinicalLabels.ts`).
 5. **Admin Veterinaria / Admin Entidad** — copy premium, responsive grids, protección demo `@vethosia.test` en Guardar/Invitar/Bloquear.
 6. **Footer** — reemplazado “Privacidad (próximamente)” por enlace “Privacidad y datos”.
+7. **Refinement Veterinario (`1b42259`)** — eliminada sección “Documentos controlados” como cards angostas; PDF/Email/WhatsApp pasan a **acciones compactas por consulta aprobada** en “Consultas recientes”; “Operación diaria” ocupa ancho completo con cards normales (Agenda, Vacunas, Brigadas, Nuevo paciente).
 
 ## Build safety (preview + live)
 
@@ -31,16 +33,20 @@
 - `VITE_USE_FIREBASE_EMULATORS=false`
 - `verify-prod-build`: PASS (live target)
 - Sin `localhost`, sin `fake-api-key`, sin API preview tagged en bundle live
-- Bundle principal: `index-jo8XGr4A.js`
+- Bundle principal: `index-BSHH4LQJ.js` (refinement `1b42259`)
 
 ## Deploy timeline (2026-06-20)
 
 | Paso | Hora (-05:00) | Resultado |
 |------|---------------|-----------|
-| Preview `preprod-c5d73f0` | ~09:47 | PASS |
-| Smoke preview visual/auth | ~09:48–09:51 | **33/33 PASS** |
-| Hosting live | ~09:51 | PASS |
-| Smoke producción visual/auth | ~09:51–09:54 | **33/33 PASS** |
+| Preview `preprod-c5d73f0` (initial) | ~09:47 | PASS |
+| Smoke preview (initial) | ~09:48–09:51 | **33/33 PASS** |
+| Hosting live (initial) | ~09:51 | PASS |
+| Smoke producción (initial) | ~09:51–09:54 | **33/33 PASS** |
+| Preview `preprod-c5d73f0` (refinement) | ~10:04 | PASS |
+| Smoke preview (refinement) | ~10:04–10:07 | **33/33 PASS** |
+| Hosting live (refinement) | ~10:07 | PASS |
+| Smoke producción (refinement) | ~10:08–10:11 | **33/33 PASS** |
 
 ## Test evidence
 
