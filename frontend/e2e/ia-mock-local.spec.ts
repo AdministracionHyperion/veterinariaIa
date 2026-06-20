@@ -36,7 +36,10 @@ test.describe('E2E flujo clínico crítico R117 (IA mock local)', () => {
 
     // 1) Login
     await loginE2E(page);
-    await expect(page.getByText(/SOAP con IA/i)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: /Hola, .*SOAP y expedientes/i })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByRole('link', { name: /Consulta SOAP/i })).toBeVisible();
     await page.screenshot({ path: 'e2e-screenshots/00-dashboard.png', fullPage: true });
 
     // 2) Dashboard visible
@@ -116,17 +119,20 @@ test.describe('E2E flujo clínico crítico R117 (IA mock local)', () => {
 
     await page.screenshot({ path: 'e2e-screenshots/03-pdf-server-side.png', fullPage: true });
 
-    // 9) Email mock (requiere propietario.email + VITE_USE_API_DOCS + EMAIL_MOCK en API)
-    page.once('dialog', (dialog) => dialog.accept());
-    const emailApiPromise = page.waitForResponse(
-      (r) => r.url().includes('/v1/consultas/') && r.url().endsWith('/email') && r.request().method() === 'POST',
-      { timeout: 30_000 },
-    );
+    // 9) Email demo seguro: con VITE_EMAIL_REAL_ENABLED=false no debe llamar POST /email.
+    const emailPosts: string[] = [];
+    const onEmailRequest = (req: { url: () => string; method: () => string }) => {
+      if (req.method() === 'POST' && /\/email(?:\?|$)/i.test(req.url())) {
+        emailPosts.push(req.url());
+      }
+    };
+    page.on('request', onEmailRequest);
     await page.getByRole('button', { name: /Enviar por Email/i }).click();
-    const emailApi = await emailApiPromise;
-    expect(emailApi.ok()).toBeTruthy();
-    const emailBody = (await emailApi.json()) as { success?: boolean; mock?: boolean };
-    expect(emailBody.success).toBe(true);
+    await expect(page.getByRole('status').filter({ hasText: /correo real pendiente|demo usa pdf/i })).toBeVisible({
+      timeout: 8_000,
+    });
+    page.off('request', onEmailRequest);
+    expect(emailPosts, 'Email demo no debe llamar POST /email').toHaveLength(0);
 
     await page.screenshot({ path: 'e2e-screenshots/04-email-mock.png', fullPage: true });
 
@@ -136,7 +142,7 @@ test.describe('E2E flujo clínico crítico R117 (IA mock local)', () => {
       { timeout: 30_000 },
     );
     const waPopupPromise = page.waitForEvent('popup', { timeout: 15_000 });
-    await page.getByRole('button', { name: /Enviar WhatsApp/i }).click();
+    await page.getByRole('button', { name: /^WhatsApp$/i }).click();
     const waPdfApi = await waPdfPromise;
     expect(waPdfApi.ok()).toBeTruthy();
     const { url: waPdfUrl } = (await waPdfApi.json()) as { url: string };

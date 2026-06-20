@@ -1,40 +1,125 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { loginE2E } from './helpers/auth';
+import { ME_VETERINARIO } from './helpers/me-profiles';
+import type { MeProfile } from '../src/features/tenant/api';
 
-// Flujo principal completo: login -> crear paciente -> nueva consulta con audio ->
-// ver detalle -> aprobar -> generar PDF.
-//
-// Esta marcado como `fixme` a proposito: requiere infra que NO esta disponible en
-// el entorno de CI por defecto (Firebase Auth real + Firestore + Storage + Gemini).
-// Para correrlo de verdad hay que:
-//   1) Levantar el emulador de Firebase (auth, firestore, storage) y apuntar el front
-//      a el (connectAuthEmulator/connectFirestoreEmulator en lib/firebase, via env).
-//   2) Inyectar un usuario de prueba (bypass del popup de Google) o usar signInWithCustomToken.
-//   3) Mockear las llamadas a Gemini con page.route('**/generativelanguage.googleapis.com/**').
-// Ver e2e/README.md para el detalle. Cuando esa infra exista, quitar el .fixme.
-test.fixme('crear paciente, consulta con audio, aprobar y generar PDF', async ({ page }) => {
-  // 1) Login (con sesion ya inyectada via emulador)
-  await page.goto('/');
-  await expect(page).toHaveURL(/\//);
+async function loginAndMockMe(page: Page, profile: Omit<MeProfile, 'uid'>): Promise<void> {
+  const mePromise = page.waitForResponse(
+    (r) => r.url().includes('/v1/me') && r.request().method() === 'GET' && r.ok(),
+    { timeout: 15_000 },
+  );
+  await loginE2E(page);
+  const realMe = (await (await mePromise).json()) as MeProfile;
+  const mocked: MeProfile = { ...profile, uid: realMe.uid, email: realMe.email ?? profile.email };
 
-  // 2) Crear paciente
-  await page.goto('/pacientes/nuevo');
-  await page.getByLabel(/Nombre/i).first().fill('Firulais E2E');
-  // ...completar especie, sexo, propietario...
-  await page.getByRole('button', { name: /Guardar/i }).click();
+  await page.route('**/v1/me', async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(mocked),
+    });
+  });
+  await page.reload();
+}
 
-  // 3) Nueva consulta con audio (mockear getUserMedia + MediaRecorder y Gemini)
-  // await page.route('**/generativelanguage.googleapis.com/**', (route) => route.fulfill({ json: {...} }));
+test.describe('Smoke clinico principal', () => {
+  test('veterinario abre SOAP borrador, aprueba y dispara accion documental', async ({ page }) => {
+    const pacienteId = 'pac-principal-smoke';
+    const consultaId = 'cons-principal-smoke';
+    const now = '2026-06-20T07:00:00.000Z';
+    const paciente = {
+      id: pacienteId,
+      nombre: 'Luna Smoke',
+      especie: 'perro',
+      raza: 'Mestiza',
+      sexo: 'hembra',
+      estadoReproductivo: 'esterilizado',
+      veterinarioId: 'vet-smoke',
+      propietario: {
+        nombre: 'Propietario Smoke',
+        telefono: '3000000000',
+        whatsapp: '3000000000',
+        email: 'propietario.smoke@example.com',
+      },
+      creadoEn: now,
+    };
+    const consulta = {
+      id: consultaId,
+      pacienteId,
+      veterinarioId: 'vet-smoke',
+      numeroHC: 'HC-SMOKE-001',
+      fechaHora: now,
+      creadoEn: now,
+      motivo: 'Control clínico smoke',
+      prioridad: 'rutina',
+      estado: 'borrador',
+      signosVitales: { peso: 12.4, temperatura: 38.2 },
+      transcripcion: 'Paciente estable, apetito normal.',
+      soap: {
+        subjetivo: 'Propietario reporta evolución favorable.',
+        objetivo: 'Paciente alerta, mucosas rosadas.',
+        analisis: 'Control preventivo sin hallazgos de alarma.',
+        plan: 'Continuar vigilancia y control anual.',
+        generadoPorIA: true,
+      },
+      diagnosticoEstructurado: [],
+    };
+    const consultaAprobada = { ...consulta, estado: 'aprobada' };
 
-  // 4) Ver detalle -> debe aparecer la nota SOAP
-  await expect(page.getByText(/Nota Médica SOAP/i)).toBeVisible();
+    await page.route(`**/v1/pacientes/${pacienteId}`, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(paciente) });
+    });
+    await page.route(`**/v1/consultas/${consultaId}`, async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(consulta) });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+    });
+    await page.route(`**/v1/consultas/${consultaId}/aprobar`, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(consultaAprobada) });
+    });
+    await page.route(`**/v1/consultas/${consultaId}/pdf`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ url: `/v1/consultas/${consultaId}/pdf/download` }),
+      });
+    });
+    await page.route(`**/v1/consultas/${consultaId}/pdf/download`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/pdf',
+        body: '%PDF-1.4\n% smoke\n',
+      });
+    });
 
-  // 5) Aprobar
-  await page.getByRole('button', { name: /Aprobar Consulta/i }).click();
+    await loginAndMockMe(page, ME_VETERINARIO);
+    await page.goto(`/pacientes/${pacienteId}/consultas/${consultaId}`);
 
-  // 6) Generar/descargar PDF
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: /Descargar PDF/i }).click(),
-  ]);
-  expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+    await expect(page.getByRole('heading', { name: /Historia Cl[ií]nica/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Nota M[eé]dica SOAP/i })).toBeVisible();
+    await expect(page.getByText(/Control cl[ií]nico smoke/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Aprobar Consulta/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Descargar PDF/i })).toHaveCount(0);
+
+    const aprobarResponse = page.waitForResponse(
+      (r) => r.url().includes(`/v1/consultas/${consultaId}/aprobar`) && r.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: /Aprobar Consulta/i }).click();
+    await expect((await aprobarResponse).ok()).toBeTruthy();
+    await expect(page.getByRole('button', { name: /Descargar PDF/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Enviar por Email/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /WhatsApp/i })).toBeVisible();
+
+    const pdfResponse = page.waitForResponse(
+      (r) => r.url().includes(`/v1/consultas/${consultaId}/pdf`) && r.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: /Descargar PDF/i }).click();
+    await expect((await pdfResponse).ok()).toBeTruthy();
+  });
 });

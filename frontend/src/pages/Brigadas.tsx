@@ -220,7 +220,7 @@ const Brigadas: React.FC = () => {
     e.preventDefault();
     if (!selected?.id) return;
     if (!atencionForm.motivo.trim()) {
-      setDetailError('El motivo de atencion es obligatorio.');
+      setDetailError('El motivo de atención es obligatorio.');
       return;
     }
     setAtencionSubmitting(true);
@@ -236,7 +236,7 @@ const Brigadas: React.FC = () => {
       setAtencionForm(EMPTY_ATENCION);
       await loadDetail(selected);
     } catch (err) {
-      setDetailError(getErrorMessage(err, 'No se pudo registrar la atencion.'));
+      setDetailError(getErrorMessage(err, 'No se pudo registrar la atención.'));
     } finally {
       setAtencionSubmitting(false);
     }
@@ -251,6 +251,10 @@ const Brigadas: React.FC = () => {
   const brigadasActivas = brigadas.filter((b) => b.estado === 'en_curso').length;
   const brigadasPlanificadas = brigadas.filter((b) => b.estado === 'planificada').length;
   const participantesTotal = brigadas.reduce((total, b) => total + (b.veterinarioIds ?? []).length, 0);
+  const gridBrigadasClass =
+    brigadas.length === 1
+      ? 'grid grid-cols-1 gap-5'
+      : 'grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3';
 
   return (
     <div className="space-y-6 animate-fade-in py-6">
@@ -258,7 +262,7 @@ const Brigadas: React.FC = () => {
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div>
             <span className="inline-flex rounded-full border border-white/15 bg-white/12 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-emerald-100">
-              Operacion territorial
+              Operación territorial
             </span>
             <h1 className="mt-4 flex items-center gap-3 text-3xl font-black tracking-tight text-white sm:text-4xl">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/12 ring-1 ring-white/15">
@@ -267,7 +271,7 @@ const Brigadas: React.FC = () => {
               Brigadas
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-white/78">
-              Jornadas operativas, participantes y atenciones agrupadas por campana o sede.
+              Jornadas operativas, participantes y atenciones agrupadas por campaña o sede.
             </p>
           </div>
           {canManage && (
@@ -315,7 +319,7 @@ const Brigadas: React.FC = () => {
           <div>
             <h3 className="text-lg font-black text-slate-900 mb-1">No hay brigadas registradas</h3>
             <p className="text-sm leading-6 text-slate-500 max-w-xl mb-6">
-              Crea una jornada basica o espera a ser asignado como participante. Cuando exista actividad, aqui veras estado, equipo y atenciones de la operacion.
+              Crea una jornada básica o espera a ser asignado como participante. Cuando exista actividad, aquí verás estado, equipo y atenciones de la operación.
             </p>
             {canManage && (
               <button
@@ -330,7 +334,7 @@ const Brigadas: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+          <div className={gridBrigadasClass}>
           {brigadas.map((brigada) => {
             const estado = ESTADO_CONFIG[brigada.estado] || ESTADO_CONFIG.planificada;
             return (
@@ -377,6 +381,17 @@ const Brigadas: React.FC = () => {
               Selecciona una brigada para revisar consolidado, participantes y atenciones sin crear datos adicionales.
             </p>
             <div className="mt-5 grid gap-3">
+              {brigadas.length === 1 && (
+                <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-3">
+                  <span className="text-xs font-bold text-emerald-700">Operación focalizada</span>
+                  <strong className="mt-1 block text-sm text-slate-900">
+                    Una jornada activa en vista ejecutiva
+                  </strong>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                    El detalle mantiene el foco en estado, participantes y próxima acción sin abrir módulos incompletos.
+                  </p>
+                </div>
+              )}
               <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
                 <span className="text-xs font-bold text-slate-500">Estado siguiente</span>
                 <strong className="mt-1 block text-sm text-slate-900">Planificar, iniciar o finalizar</strong>
@@ -498,7 +513,7 @@ const Brigadas: React.FC = () => {
               <Metric icon={ClipboardList} label="Atenciones" value={consolidado?.totalAtenciones ?? 0} />
               <Metric icon={Users} label="Pacientes" value={consolidado?.pacientesUnicos ?? 0} />
               <Metric icon={Stethoscope} label="Participantes" value={consolidado?.veterinariosParticipantes ?? selected.veterinarioIds.length} />
-              <Metric icon={CheckCircle2} label="Con atencion" value={consolidado?.veterinariosConAtencion ?? 0} />
+              <Metric icon={CheckCircle2} label="Con atención" value={consolidado?.veterinariosConAtencion ?? 0} />
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -522,7 +537,7 @@ const Brigadas: React.FC = () => {
 
             {canRegisterAtencion && selected.veterinarioIds.includes(me?.uid ?? '') && selected.estado !== 'finalizada' && (
               <form onSubmit={handleRegistrarAtencion} className="rounded-2xl border border-slate-100 bg-slate-50 p-4 space-y-3">
-                <h3 className="text-sm font-extrabold text-slate-800">Registrar atencion</h3>
+                <h3 className="text-sm font-extrabold text-slate-800">Registrar atención</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <Field label="Motivo" required>
                     <input className={inputClasses} value={atencionForm.motivo} onChange={(e) => setAtencionForm({ ...atencionForm, motivo: e.target.value })} />
@@ -541,7 +556,7 @@ const Brigadas: React.FC = () => {
                   <textarea className={inputClasses} rows={3} value={atencionForm.notas} onChange={(e) => setAtencionForm({ ...atencionForm, notas: e.target.value })} />
                 </Field>
                 <button type="submit" disabled={atencionSubmitting} className="rounded-xl bg-[#0F6E56] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
-                  {atencionSubmitting ? 'Registrando...' : 'Registrar atencion'}
+                  {atencionSubmitting ? 'Registrando...' : 'Registrar atención'}
                 </button>
               </form>
             )}
@@ -549,7 +564,7 @@ const Brigadas: React.FC = () => {
             <div>
               <h3 className="text-sm font-extrabold text-slate-800 mb-3">Atenciones registradas</h3>
               {atenciones.length === 0 ? (
-                <p className="text-xs text-slate-500 rounded-xl border border-slate-100 p-4">Aun no hay atenciones registradas.</p>
+                <p className="text-xs text-slate-500 rounded-xl border border-slate-100 p-4">Aún no hay atenciones registradas.</p>
               ) : (
                 <ul className="space-y-2">
                   {atenciones.map((atencion) => (

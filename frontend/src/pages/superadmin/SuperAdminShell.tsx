@@ -12,8 +12,8 @@ const NAV: Array<{ id: SuperAdminSection; label: string; to: string; icon: React
   { id: 'planes', label: 'Planes', to: '/planes', icon: <CreditCard className="h-4 w-4" /> },
   { id: 'suscripciones', label: 'Suscripciones', to: '/suscripciones', icon: <Activity className="h-4 w-4" /> },
   { id: 'pagos', label: 'Pagos', to: '/admin?panel=pagos', icon: <CreditCard className="h-4 w-4" /> },
-  { id: 'auditoria', label: 'Auditoria', to: '/auditoria', icon: <FileClock className="h-4 w-4" /> },
-  { id: 'configuracion', label: 'Configuracion', to: '/configuracion', icon: <Settings className="h-4 w-4" /> },
+  { id: 'auditoria', label: 'Auditoría', to: '/auditoria', icon: <FileClock className="h-4 w-4" /> },
+  { id: 'configuracion', label: 'Configuración', to: '/configuracion', icon: <Settings className="h-4 w-4" /> },
 ];
 
 export const SuperAdminShell: React.FC<React.PropsWithChildren<{ active: SuperAdminSection }>> = ({
@@ -28,22 +28,22 @@ export const SuperAdminShell: React.FC<React.PropsWithChildren<{ active: SuperAd
             Soporte plataforma
           </span>
           <h1 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl">
-            Operacion plataforma
+            Operación plataforma
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-7 text-white/78">
-            Control global de entidades, sedes, usuarios, planes, suscripciones, cobros, auditoria y configuracion segura.
+            Control global de entidades, sedes, usuarios, planes, suscripciones, cobros, auditoría y configuración segura.
           </p>
         </div>
         <div className="command-panel-dark p-4">
           <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">Modo global</p>
           <strong className="mt-1 block text-2xl font-black text-white">Super Admin</strong>
-          <p className="mt-2 text-xs leading-5 text-white/68">No opera clinica tenant ni ejecuta jobs reales.</p>
+          <p className="mt-2 text-xs leading-5 text-white/68">No opera clínica tenant ni ejecuta jobs reales.</p>
         </div>
       </div>
     </section>
 
     <Card className="premium-card" padding="sm">
-      <nav aria-label="Modulos Super Admin" className="flex flex-wrap gap-2">
+      <nav aria-label="Módulos Super Admin" className="flex flex-wrap gap-2">
         {NAV.map((item) => (
           <Link
             key={item.id}

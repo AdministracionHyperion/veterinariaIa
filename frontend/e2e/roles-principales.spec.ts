@@ -9,6 +9,13 @@ import {
 } from './helpers/me-profiles';
 import type { MeProfile } from '../src/features/tenant/api';
 
+const ME_ROL_INVALIDO = {
+  ...ME_VETERINARIO,
+  rol: 'sin_permisos',
+  role: null,
+  nombre: 'Usuario E2E Sin Permisos',
+} as unknown as Omit<MeProfile, 'uid'>;
+
 async function loginAndMockMe(
   page: import('@playwright/test').Page,
   profile: Omit<MeProfile, 'uid'>,
@@ -138,11 +145,12 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
     await page.goto('/entidad');
     await expect(page).toHaveURL(/\/entidad/, { timeout: 10_000 });
     await expect(page.getByRole('heading', { name: /Vista entidad/i })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Gestion global/i })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /Operaci[oó]n plataforma/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Crear entidad$/i })).toHaveCount(0);
 
     await page.goto('/veterinaria');
-    await expect(page).toHaveURL(/\/$/, { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/entidad$/, { timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: /Vista entidad/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: /Mi veterinaria/i })).toHaveCount(0);
   });
 
@@ -156,7 +164,7 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
 
     await page.goto('/veterinaria');
     await expect(page).toHaveURL(/\/veterinaria/, { timeout: 10_000 });
-    await expect(page.getByRole('heading', { name: /Gestion global/i })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /Operaci[oó]n plataforma/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Crear sede$/i })).toHaveCount(0);
   });
 
@@ -172,22 +180,49 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
 
     await page.goto('/admin');
     await expect(page).toHaveURL(/\/admin/, { timeout: 10_000 });
-    await expect(page.getByRole('heading', { name: /Super Admin/i })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Entidades globales/i })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Gestion global/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Operaci[oó]n plataforma/i })).toBeVisible();
+    await expect(page.getByText(/No opera cl[ií]nica tenant/i)).toBeVisible();
+    const superAdminModules = page.getByRole('navigation', { name: /M[oó]dulos Super Admin/i });
+    await expect(superAdminModules.getByRole('link', { name: /Entidades/i })).toBeVisible();
+    await expect(superAdminModules.getByRole('link', { name: /Veterinarias/i })).toBeVisible();
+    await expect(superAdminModules.getByRole('link', { name: /Usuarios/i })).toBeVisible();
+    await expect(superAdminModules.getByRole('link', { name: /Planes/i })).toBeVisible();
+    await expect(superAdminModules.getByRole('link', { name: /Auditor[ií]a/i })).toBeVisible();
+
+    await page.goto('/admin?panel=entidades');
     await expect(page.getByRole('button', { name: /^Crear entidad$/i })).toBeVisible();
+    await page.goto('/admin?panel=veterinarias');
     await expect(page.getByRole('button', { name: /^Crear sede$/i })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Usuarios y roles/i })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Auditoria global/i })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Crear plan/i })).toBeVisible();
+    await page.goto('/admin?panel=usuarios');
+    await expect(page.getByRole('heading', { name: /Usuarios y miembros/i })).toBeVisible();
 
     await page.goto('/entidad');
-    await expect(page).toHaveURL(/\//, { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/admin$/, { timeout: 10_000 });
 
     await page.goto('/veterinaria');
-    await expect(page).toHaveURL(/\//, { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/admin$/, { timeout: 10_000 });
 
     await page.goto('/brigadas');
     await expect(page).toHaveURL(/\/admin/, { timeout: 10_000 });
+  });
+
+  test('rol invalido queda fail-closed sin navegacion critica', async ({ page }) => {
+    await loginAndMockMe(page, ME_ROL_INVALIDO);
+
+    await expect(page.getByTestId('dashboard-fallback')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Rol sin centro operativo habilitado/i })).toBeVisible();
+    const navbar = nav(page);
+    await expect(navbar.getByRole('link', { name: 'Pacientes', exact: true })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: 'Agenda', exact: true })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: /Soporte plataforma/i })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: /Vista entidad/i })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: /Veterinarias/i })).toHaveCount(0);
+
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/$/, { timeout: 10_000 });
+    await page.goto('/pacientes');
+    await expect(page).toHaveURL(/\/$/, { timeout: 10_000 });
+    await page.goto('/entidad');
+    await expect(page).toHaveURL(/\/$/, { timeout: 10_000 });
   });
 });

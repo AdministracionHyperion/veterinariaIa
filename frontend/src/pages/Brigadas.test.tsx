@@ -166,7 +166,7 @@ describe('Brigadas', () => {
     expect(await screen.findByLabelText(/vet1@clinica\.com/i)).toBeInTheDocument();
   });
 
-  it('veterinario no ve selector global y registra atencion con payload propio', async () => {
+  it('veterinario no ve selector global y registra atención con payload propio', async () => {
     setup('veterinario');
     expect(screen.queryByRole('button', { name: /nueva brigada/i })).not.toBeInTheDocument();
 
@@ -178,7 +178,7 @@ describe('Brigadas', () => {
 
     fireEvent.change(screen.getByLabelText(/Motivo/), { target: { value: 'Control general' } });
     fireEvent.change(screen.getByLabelText('Especie'), { target: { value: 'canino' } });
-    fireEvent.click(screen.getByRole('button', { name: /registrar atencion/i }));
+    fireEvent.click(screen.getByRole('button', { name: /registrar atenci[oó]n/i }));
 
     await waitFor(() => {
       expect(mockRegistrarAtencionBrigada).toHaveBeenCalledWith('b1', {

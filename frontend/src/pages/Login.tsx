@@ -113,7 +113,7 @@ const Login: React.FC = () => {
             IA clínica para veterinarios
           </div>
           <h1 className="mb-6 text-5xl font-black leading-[1.02] tracking-tight">
-            Historias clinicas inteligentes para equipos veterinarios modernos.
+            Historias clínicas inteligentes para equipos veterinarios modernos.
           </h1>
           <p className="text-base leading-relaxed text-emerald-50/90">
             Graba el audio de tus consultas. Vethos transcribe, estructura SOAP y deja listo el expediente para

@@ -221,7 +221,7 @@ describe('SuperAdmin', () => {
     renderSuperAdmin('/admin');
 
     expect(await screen.findByTestId('superadmin-overview-panel')).toBeInTheDocument();
-    expect(screen.getByText(/Operacion plataforma/i)).toBeInTheDocument();
+    expect(screen.getByText(/Operaci[oó]n plataforma/i)).toBeInTheDocument();
     expect(await screen.findByText('vet@x.com')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /aprobar vinculacion/i }));
 
