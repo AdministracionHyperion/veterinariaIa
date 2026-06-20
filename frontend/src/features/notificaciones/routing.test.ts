@@ -64,7 +64,7 @@ describe('rutaNotificacion', () => {
     expect(etiquetaNotificacion('cita_recordatorio')).toBe('Cita');
     expect(etiquetaNotificacion('vacunas_pendientes')).toBe('Vacuna');
     expect(etiquetaNotificacion('consumo_100')).toBe('Consumo');
-    expect(etiquetaNotificacion('suscripcion_vencida')).toBe('Suscripcion');
+    expect(etiquetaNotificacion('suscripcion_vencida')).toBe('Suscripción');
     expect(etiquetaNotificacion('invitacion_expirada')).toBe('Invitacion');
   });
 });

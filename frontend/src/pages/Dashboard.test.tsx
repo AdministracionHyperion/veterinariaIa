@@ -109,13 +109,13 @@ describe('Dashboard role command center router', () => {
     renderDashboard();
 
     expect(await screen.findByTestId('veterinario-command-center')).toBeInTheDocument();
-    expect(screen.getByText(/Centro Clinico/i)).toBeInTheDocument();
+    expect(screen.getByText(/Centro Cl[ií]nico/i)).toBeInTheDocument();
     expect(screen.getByText(/Nueva consulta/i)).toBeInTheDocument();
     expect(screen.queryByTestId('admin-entidad-command-center')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Operacion Plataforma/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Operaci[oó]n Plataforma/i)).not.toBeInTheDocument();
   });
 
-  it('renderiza Operacion de Clinica para admin_veterinaria', async () => {
+  it('renderiza Operación de Clínica para admin_veterinaria', async () => {
     mockUseMe.mockReturnValue({
       data: { uid: 'u1', role: 'admin_veterinaria', rol: 'admin', veterinariaId: 'vetA' },
       isLoading: false,
@@ -125,13 +125,13 @@ describe('Dashboard role command center router', () => {
     renderDashboard();
 
     expect(await screen.findByTestId('admin-veterinaria-command-center')).toBeInTheDocument();
-    expect(screen.getByText(/Operacion de Clinica/i)).toBeInTheDocument();
+    expect(screen.getByText(/Operaci[oó]n de Cl[ií]nica/i)).toBeInTheDocument();
     expect(screen.getByText(/Control de sede/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Operacion Multi-sede/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Operacion Plataforma/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Operaci[oó]n Multi-sede/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Operaci[oó]n Plataforma/i)).not.toBeInTheDocument();
   });
 
-  it('renderiza Operacion Multi-sede para admin_entidad sin panel clinico individual principal', async () => {
+  it('renderiza Operación Multi-sede para admin_entidad sin panel clínico individual principal', async () => {
     mockUseMe.mockReturnValue({
       data: { uid: 'u1', role: 'admin_entidad', rol: 'admin', entidadId: 'entA' },
       isLoading: false,
@@ -141,13 +141,13 @@ describe('Dashboard role command center router', () => {
     renderDashboard();
 
     expect(await screen.findByTestId('admin-entidad-command-center')).toBeInTheDocument();
-    expect(screen.getByText(/Operacion Multi-sede/i)).toBeInTheDocument();
+    expect(screen.getByText(/Operaci[oó]n Multi-sede/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Cobertura territorial/i).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/Centro Clinico/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Operacion Plataforma/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Centro Cl[ií]nico/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Operaci[oó]n Plataforma/i)).not.toBeInTheDocument();
   });
 
-  it('renderiza Operacion Plataforma para superadmin sin flujo clinico principal', async () => {
+  it('renderiza Operación Plataforma para superadmin sin flujo clínico principal', async () => {
     mockUseMe.mockReturnValue({
       data: { uid: 'u1', role: 'superadmin', rol: 'superadmin' },
       isLoading: false,
@@ -157,9 +157,9 @@ describe('Dashboard role command center router', () => {
     renderDashboard();
 
     expect(await screen.findByTestId('superadmin-command-center')).toBeInTheDocument();
-    expect(screen.getByText(/Operacion Plataforma/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Gestion centralizada/i).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/Centro Clinico/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Operaci[oó]n Plataforma/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Gesti[oó]n centralizada/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Centro Cl[ií]nico/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nueva consulta/i)).not.toBeInTheDocument();
   });
 

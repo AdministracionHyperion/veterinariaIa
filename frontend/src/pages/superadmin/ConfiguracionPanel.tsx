@@ -12,14 +12,18 @@ export const ConfiguracionPanel: React.FC<{ config?: SystemConfigPublicView; isL
     <div className="grid gap-5" data-testid="superadmin-configuracion-panel">
       <Card className="premium-card">
         <SectionHeader
-          title="Configuracion global"
+          title="Configuración global"
           description="Vista read-only segura de defaults y flags operativos. No activa integraciones ni scheduler."
         />
         {!config && !isLoading ? (
-          <EmptyState titulo="Configuracion no disponible" mensaje="La API no devolvio configuracion segura de plataforma." />
+          <EmptyState
+            variant="controlled"
+            titulo="Configuración no disponible"
+            mensaje="La API no devolvió configuración segura de plataforma. La consola queda en modo cerrado hasta recibir defaults válidos."
+          />
         ) : null}
         <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <ConfigTile label="Trial/gracia" value={`${defaults?.suscripcionDiasGracia ?? '-'} dias`} hint="Gracia logica para suscripciones." />
+          <ConfigTile label="Trial/gracia" value={`${defaults?.suscripcionDiasGracia ?? '-'} días`} hint="Gracia lógica para suscripciones." />
           <ConfigTile label="Alerta consumo" value={`${defaults?.consumoAlertaPorcentaje ?? '-'}%`} hint="Umbral operativo de alerta." />
           <ConfigTile label="Citas" value={`${defaults?.citaProximaHoras ?? '-'}h / ${defaults?.citaDiaAnteriorHoras ?? '-'}h`} hint="Ventanas de recordatorio." />
           <ConfigTile label="Invitaciones" value={`${defaults?.invitacionTtlHoras ?? '-'}h`} hint="TTL operativo de enlaces." />
@@ -31,7 +35,7 @@ export const ConfiguracionPanel: React.FC<{ config?: SystemConfigPublicView; isL
         <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <IntegrationTile title="Email" status={integrations?.email.mode ?? 'unknown'} copy={integrations?.email.realProviderConfigured ? 'Proveedor server-side configurado.' : 'Proveedor real no configurado o modo mock/controlado.'} />
           <IntegrationTile title="WhatsApp" status={integrations?.whatsapp.mode ?? 'unknown'} copy="Solo link seguro; API real deshabilitada." />
-          <IntegrationTile title="Wompi" status={integrations?.wompi.globalSecretsPresent ? 'server-side' : 'pendiente'} copy="Checkout global deshabilitado; secretos no se exponen." />
+          <IntegrationTile title="Wompi" status={integrations?.wompi.globalSecretsPresent ? 'server-side' : 'pendiente'} copy="Checkout global deshabilitado; secretos no se exponen ni se solicitan desde esta pantalla." />
           <IntegrationTile title="Jobs" status={integrations?.jobs.queueDriver ?? 'unknown'} copy={`Scheduler auto-run: ${integrations?.jobs.schedulerAutoRunEnabled ? 'activo' : 'deshabilitado'}. Guard: ${integrations?.jobs.workerGuard ?? 'n/a'}.`} />
         </div>
         {config?.notes?.length ? (

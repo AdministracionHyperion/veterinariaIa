@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button } from '../../components/ui/Primitives';
+import { Badge, Button, SectionHeader } from '../../components/ui/Primitives';
 import { configurarWompi, type ConfigurarWompiRequest, type PagosConfigResponse } from './api';
 import { getErrorMessage } from '../../lib/errors';
 
@@ -22,26 +22,32 @@ const WompiConfigPanel: React.FC<WompiConfigPanelProps> = ({ config }) => {
   const guardar = useMutation({
     mutationFn: () => configurarWompi(form),
     onSuccess: () => {
-      setOk('Configuracion guardada. Los secretos no se muestran de nuevo por seguridad.');
+      setOk('Configuración guardada. Los secretos no se muestran de nuevo por seguridad.');
       setError('');
       setForm({ publicKey: '', privateKey: '', eventsSecret: '', integritySecret: '' });
       void qc.invalidateQueries({ queryKey: ['pagos-config-me'] });
     },
     onError: (e) => {
       setOk('');
-      setError(getErrorMessage(e, 'No se pudo guardar la configuracion de Wompi.'));
+      setError(getErrorMessage(e, 'No se pudo guardar la configuración de Wompi.'));
     },
   });
 
   if (!config.puedeConfigurar) return null;
 
   return (
-    <section aria-label="Configurar pagos Wompi" className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-      <h3 className="text-sm font-black text-slate-900">Configurar Wompi</h3>
-      <p className="mt-1 text-sm text-slate-500">
-        Ingresa las claves de tu comercio Wompi. Se almacenan de forma segura en el servidor; nunca se
-        muestran de nuevo en la interfaz.
-      </p>
+    <section
+      aria-label="Configurar pagos Wompi"
+      className="rounded-2xl border border-[color-mix(in_srgb,var(--accent)_18%,var(--border))] bg-[var(--surface)] p-5 shadow-[0_18px_45px_-36px_rgba(15,23,42,0.45)]"
+    >
+      <SectionHeader
+        title="Wompi en modo seguro"
+        description="Las credenciales se capturan como campos protegidos y se envían solo al servidor. No se muestran valores guardados ni se activa checkout real desde esta vista."
+        action={<Badge estado={config.estado}>{config.estado}</Badge>}
+      />
+      <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/80 p-3 text-sm font-semibold text-amber-800">
+        Controlado por plataforma: no pegues credenciales productivas en ambientes de prueba o demo.
+      </div>
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         {(
           [
@@ -66,7 +72,7 @@ const WompiConfigPanel: React.FC<WompiConfigPanelProps> = ({ config }) => {
       </div>
       <div className="mt-4 flex flex-wrap gap-3">
         <Button onClick={() => guardar.mutate()} disabled={guardar.isPending}>
-          {guardar.isPending ? 'Guardando...' : 'Guardar configuracion Wompi'}
+          {guardar.isPending ? 'Guardando...' : 'Guardar configuración Wompi'}
         </Button>
       </div>
       {error && (

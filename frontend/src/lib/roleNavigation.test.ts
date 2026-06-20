@@ -95,10 +95,10 @@ describe('roleNavigation', () => {
     const adminEntidadModules = getDashboardModulesForProfile({ rol: 'admin_entidad' });
     const cobertura = adminEntidadModules.find((module) => module.id === 'cobertura-territorial');
     expect(cobertura).toBeTruthy();
-    expect(cobertura ? getModuleStatusLabel(cobertura) : '').toBe('Configuracion pendiente');
+    expect(cobertura ? getModuleStatusLabel(cobertura) : '').toBe('Configuración pendiente');
 
     const superModules = getDashboardModulesForProfile({ rol: 'superadmin' });
     const planes = superModules.find((module) => module.id === 'planes-globales');
-    expect(planes ? getModuleStatusLabel(planes) : '').toBe('Gestion centralizada');
+    expect(planes ? getModuleStatusLabel(planes) : '').toBe('Gestión centralizada');
   });
 });

@@ -129,7 +129,7 @@ describe('AdminVeterinaria', () => {
     expect(screen.getByText('Mi veterinaria')).toBeInTheDocument();
     expect(screen.getByText('Pacientes de la veterinaria')).toBeInTheDocument();
     expect(screen.getByText('Agenda operativa')).toBeInTheDocument();
-    expect(screen.getAllByText('Equipo clinico').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Equipo cl[ií]nico/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Vista Entidad/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Soporte Plataforma/i)).not.toBeInTheDocument();
   });
@@ -167,7 +167,7 @@ describe('AdminVeterinaria', () => {
     expect(screen.getByDisplayValue('https://cdn.test/clinica-norte.png')).toBeInTheDocument();
     expect(await screen.findByText(/vet1@clinica\.com/)).toBeInTheDocument();
     expect(screen.getByText('Activo')).toBeInTheDocument();
-    expect(screen.getByText('Consolidado clinica')).toBeInTheDocument();
+    expect(screen.getByText(/Consolidado cl[ií]nica/i)).toBeInTheDocument();
     expect(screen.getAllByText('4/10').length).toBeGreaterThan(0);
     expect(await screen.findByText(/vet1 - 2026-06/)).toBeInTheDocument();
 

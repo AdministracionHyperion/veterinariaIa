@@ -24,7 +24,7 @@ const EvolucionClinicaPanel: React.FC<{ consultas: Consulta[] }> = ({ consultas 
             <Activity className="h-4 w-4 text-[#0F6E56]" />
             Constantes y signos
           </h3>
-          <p className="text-xs text-slate-500">Evolucion clinica basada solo en registros existentes.</p>
+          <p className="text-xs text-slate-500">Evolución clínica basada solo en registros existentes.</p>
         </div>
         <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 px-4 py-8 text-center text-slate-500">
           <Activity className="h-8 w-8 text-slate-300 mx-auto mb-2" />

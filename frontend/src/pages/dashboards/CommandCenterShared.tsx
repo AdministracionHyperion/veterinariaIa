@@ -113,7 +113,7 @@ export const ModuleGrid: React.FC<{
   description: string;
   modules: RoleModule[];
   emptyText?: string;
-}> = ({ title, description, modules, emptyText = 'No hay modulos habilitados para este rol.' }) => (
+}> = ({ title, description, modules, emptyText = 'No hay módulos habilitados para este rol.' }) => (
   <section aria-label={title} className="space-y-4">
     <SectionHeader title={title} description={description} />
     {modules.length === 0 ? (
@@ -154,7 +154,7 @@ export const ModuleGrid: React.FC<{
                   </div>
                 </div>
                 <span className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-[var(--accent)]">
-                  Abrir
+                  {moduleActionLabel(module)}
                   <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
                 </span>
               </div>
@@ -197,3 +197,38 @@ export const PrimaryLink: React.FC<{
     {children}
   </Link>
 );
+
+function moduleActionLabel(module: RoleModule): string {
+  const byId: Record<string, string> = {
+    soporte: 'Abrir consola',
+    'entidades-global': 'Gestionar entidades',
+    'veterinarias-global': 'Gestionar sedes',
+    'usuarios-miembros': 'Revisar usuarios',
+    'planes-globales': 'Configurar planes',
+    'suscripciones-globales': 'Ver suscripciones',
+    'pagos-cobros': 'Revisar pagos',
+    'auditoria-global': 'Revisar auditoría',
+    'configuracion-global': 'Ver configuración',
+    entidad: 'Abrir entidad',
+    'sedes-entidad': 'Gestionar sedes',
+    'veterinarios-por-sede': 'Revisar equipo',
+    'freelancers-entidad': 'Ver freelancers',
+    'consumo-entidad': 'Ver consumo',
+    'metricas-entidad': 'Ver métricas',
+    'cobertura-territorial': 'Ver alcance',
+    veterinarias: 'Gestionar clínica',
+    'equipo-clinico': 'Gestionar equipo',
+    pacientes: 'Revisar pacientes',
+    agenda: 'Gestionar agenda',
+    vacunas: 'Revisar vacunas',
+    brigadas: 'Gestionar brigadas',
+    'nueva-consulta': 'Iniciar consulta',
+    'consulta-soap': 'Abrir SOAP',
+    'nuevo-paciente': 'Crear paciente',
+    'pdf-clinico': 'Ver PDF',
+    'email-demo': 'Ver envío demo',
+    'whatsapp-link': 'Abrir link seguro',
+    suscripcion: 'Ver plan',
+  };
+  return byId[module.id] ?? `Abrir ${module.label}`;
+}

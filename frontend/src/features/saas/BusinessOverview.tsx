@@ -70,7 +70,7 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, profile, compa
         {suscripcion.isLoading && <Skeleton height={40} />}
         {!suscripcion.isLoading && suscripcion.isError && (
           <p role="alert" className="text-sm font-medium text-red-600">
-            No fue posible cargar la suscripcion.
+            No fue posible cargar la suscripción.
           </p>
         )}
 
@@ -87,7 +87,7 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, profile, compa
           <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <Gauge className="h-4 w-4 text-[#0F6E56]" />
-              <h3 className="text-sm font-bold text-slate-900">Consumo del periodo</h3>
+              <h3 className="text-sm font-bold text-slate-900">Consumo del período</h3>
             </div>
             {consumo.data?.periodo && (
               <span className="text-xs font-semibold text-slate-500">{consumo.data.periodo}</span>
@@ -131,7 +131,7 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, profile, compa
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
                     {consumo.data.bloqueado
-                      ? 'Consumo bloqueado por limite alcanzado.'
+                      ? 'Consumo bloqueado por límite alcanzado.'
                       : 'Alerta: consumo alto del plan.'}
                   </span>
                 </div>
@@ -139,14 +139,14 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, profile, compa
             </div>
           )}
           {!consumo.isLoading && !consumo.isError && !consumo.data && (
-            <p className="text-sm text-slate-500">Aun no hay consumo registrado para este periodo.</p>
+            <p className="text-sm text-slate-500">Aún no hay consumo registrado para este período.</p>
           )}
         </div>
 
         <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-slate-500">
             {rol === 'admin_veterinaria' && !puedeGestionarPlan
-              ? 'Plan heredado de la entidad. Puedes consultar el estado, pero la gestion de pagos pertenece al admin de entidad.'
+              ? 'Plan heredado de la entidad. Puedes consultar el estado, pero la gestión de pagos pertenece al admin de entidad.'
               : estado.detalle}
           </p>
           {puedeGestionarPlan && (
@@ -154,7 +154,7 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, profile, compa
               to="/suscripcion"
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#0F6E56]/20 bg-[#0F6E56]/5 px-3 py-2 text-sm font-bold text-[#0F6E56] transition-colors hover:border-[#0F6E56]/40 hover:bg-[#0F6E56]/10 sm:w-auto"
             >
-              Gestionar suscripcion
+              Gestionar suscripción
               <ArrowRight className="h-4 w-4" />
             </Link>
           )}

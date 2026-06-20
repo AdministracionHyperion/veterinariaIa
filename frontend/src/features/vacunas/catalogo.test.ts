@@ -17,6 +17,6 @@ describe('catalogo base de vacunas', () => {
 
   it('muestra intervalo sugerido sin crear jobs ni recordatorios', () => {
     expect(etiquetaIntervalo(365)).toBe('Cada 12 meses');
-    expect(etiquetaIntervalo(undefined)).toBe('Segun criterio medico');
+    expect(etiquetaIntervalo(undefined)).toBe('Según criterio médico');
   });
 });

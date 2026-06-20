@@ -13,14 +13,14 @@ import {
 } from '../features/backoffice/api';
 import { MetricsPanel } from '../features/metricas/MetricsPanel';
 import { BusinessOverview } from '../features/saas/BusinessOverview';
-import { Button, Card } from '../components/ui/Primitives';
+import { Button, Card, EmptyState, SectionHeader } from '../components/ui/Primitives';
 import { puedeVerSuscripcion, rolLabel } from '../lib/rbac';
 import { getErrorMessage } from '../lib/errors';
 
 const acciones = [
   {
     titulo: 'Pacientes de la veterinaria',
-    descripcion: 'Historias, propietarios y seguimiento clinico de la sede.',
+    descripcion: 'Historias, propietarios y seguimiento clínico de la sede.',
     to: '/pacientes',
     icon: Users,
   },
@@ -31,14 +31,14 @@ const acciones = [
     icon: Calendar,
   },
   {
-    titulo: 'Equipo clinico',
-    descripcion: 'Gestion de miembros vinculados a la veterinaria.',
+    titulo: 'Equipo clínico',
+    descripcion: 'Gestión de miembros vinculados a la veterinaria.',
     to: '/veterinaria',
     icon: Stethoscope,
   },
   {
     titulo: 'Consumo y plan',
-    descripcion: 'Uso de IA, cupos y estado de la suscripcion heredada o propia.',
+    descripcion: 'Uso de IA, cupos y estado de la suscripción heredada o propia.',
     to: '/suscripcion',
     icon: CreditCard,
   },
@@ -164,7 +164,7 @@ const AdminVeterinaria: React.FC = () => {
       setEmail('');
       setError('');
     },
-    onError: (e) => setError(getErrorMessage(e, 'No se pudo crear la invitacion.')),
+    onError: (e) => setError(getErrorMessage(e, 'No se pudo crear la invitación.')),
   });
 
   return (
@@ -177,7 +177,7 @@ const AdminVeterinaria: React.FC = () => {
             </span>
             <h1 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl">Mi veterinaria</h1>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-white/78">
-              Gestiona sede, equipo clinico, consumo IA y flujo operativo diario desde una consola ejecutiva.
+              Gestiona sede, equipo clínico, consumo IA y flujo operativo diario desde una consola ejecutiva.
             </p>
           </div>
           <div className="grid min-w-[min(100%,520px)] grid-cols-3 gap-3">
@@ -199,25 +199,55 @@ const AdminVeterinaria: React.FC = () => {
         </div>
       </section>
 
-      <MetricsPanel rol={rol} />
-      <BusinessOverview rol={rol} profile={me ?? null} />
+      <section className="grid gap-5 xl:grid-cols-[1fr_0.9fr]">
+        <MetricsPanel rol={rol} />
+        <BusinessOverview rol={rol} profile={me ?? null} />
+      </section>
 
-      <Card className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
-        <h2 className="text-base font-bold text-slate-900">Datos de clinica</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Informacion basica de la veterinaria asociada a tu cuenta.
-        </p>
+      <Card className="premium-card">
+        <SectionHeader
+          title="Operación de clínica"
+          description="Ficha, equipo, consumo e invitaciones quedan separados para administrar la sede sin mezclar acciones."
+        />
+        <div className="mt-4 grid gap-3 md:grid-cols-4">
+          {[
+            ['Ficha', 'Datos públicos y contacto.'],
+            ['Equipo', 'Veterinarios vinculados.'],
+            ['Consumo', 'Uso IA por veterinario.'],
+            ['Solicitudes', 'Revisión técnica controlada.'],
+          ].map(([title, copy]) => (
+            <div key={title} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+              <p className="text-sm font-black text-[var(--text)]">{title}</p>
+              <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{copy}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="premium-card">
+        <SectionHeader
+          title="Datos de clínica"
+          description="Información básica de la veterinaria asociada a tu cuenta."
+          action={veterinaria.data ? <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700">{veterinaria.data.estado}</span> : null}
+        />
         {veterinaria.isError && (
           <p role="alert" className="mt-2 text-sm text-red-600">No se pudo cargar la veterinaria.</p>
         )}
         {!veterinaria.isLoading && !veterinaria.data && !veterinaria.isError && (
-          <p className="mt-3 text-sm text-slate-500">No hay veterinaria configurada para esta cuenta.</p>
+          <div className="mt-4">
+            <EmptyState
+              variant="controlled"
+              titulo="Veterinaria no configurada"
+              mensaje="La cuenta no tiene una sede activa para editar. El acceso queda cerrado por scope."
+            />
+          </div>
         )}
         {veterinaria.data && (
           <div className="mt-4 grid gap-3">
             <div className="grid gap-3 md:grid-cols-2">
               <CampoClinica
-                label="Nombre de la clinica"
+                label="Nombre de la clínica"
+                ariaLabel="Nombre de la clinica"
                 value={formVeterinaria.nombre}
                 onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, nombre: value }))}
                 required
@@ -229,7 +259,7 @@ const AdminVeterinaria: React.FC = () => {
                 onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, emailContacto: value }))}
               />
               <CampoClinica
-                label="Direccion"
+                label="Dirección"
                 value={formVeterinaria.direccion}
                 onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, direccion: value }))}
               />
@@ -239,12 +269,12 @@ const AdminVeterinaria: React.FC = () => {
                 onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, ciudad: value }))}
               />
               <CampoClinica
-                label="Pais"
+                label="País"
                 value={formVeterinaria.pais}
                 onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, pais: value }))}
               />
               <CampoClinica
-                label="Telefono"
+                label="Teléfono"
                 value={formVeterinaria.telefono}
                 onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, telefono: value }))}
               />
@@ -255,7 +285,7 @@ const AdminVeterinaria: React.FC = () => {
               />
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <span className="text-sm text-slate-500">Estado: {veterinaria.data.estado}</span>
+              <span className="text-sm text-slate-500">Estado operativo protegido por scope de veterinaria.</span>
               <Button
                 onClick={() => actualizarVeterinaria.mutate()}
                 disabled={!formVeterinaria.nombre.trim() || actualizarVeterinaria.isPending}
@@ -267,11 +297,12 @@ const AdminVeterinaria: React.FC = () => {
         )}
       </Card>
 
-      <Card className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
-        <h2 className="text-base font-bold text-slate-900">Invitar veterinario a la clinica</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Genera un enlace temporal para vincular un veterinario operativo solo a esta veterinaria.
-        </p>
+      <section className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
+      <Card className="premium-card">
+        <SectionHeader
+          title="Invitar veterinario a la clínica"
+          description="Genera un enlace temporal para vincular un veterinario operativo solo a esta veterinaria."
+        />
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
           <input
             type="email"
@@ -282,15 +313,16 @@ const AdminVeterinaria: React.FC = () => {
             className="min-h-10 flex-1 rounded-lg border border-slate-200 px-3 text-sm outline-none transition focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
           />
           <Button
+            aria-label="Generar invitacion"
             onClick={() => invitarVeterinario.mutate()}
             disabled={!email || !me?.veterinariaId || invitarVeterinario.isPending}
           >
-            Generar invitacion
+            Generar invitación
           </Button>
         </div>
         {!me?.veterinariaId && (
           <p className="mt-2 text-sm text-amber-700">
-            Esta cuenta aun no tiene veterinariaId V2. Crea el scope local/emulado antes de invitar.
+            Esta cuenta aún no tiene veterinariaId V2. Crea el scope local/emulado antes de invitar.
           </p>
         )}
         {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
@@ -302,14 +334,19 @@ const AdminVeterinaria: React.FC = () => {
         )}
       </Card>
 
-      <Card className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
-        <h2 className="text-base font-bold text-slate-900">Equipo clinico</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Miembros visibles dentro de esta veterinaria y acciones seguras de activacion.
-        </p>
+      <Card className="premium-card">
+        <SectionHeader
+          title="Equipo clínico"
+          description="Miembros visibles dentro de esta veterinaria y acciones seguras de activación."
+          action={<span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-600">{equipoTotal} miembros</span>}
+        />
         {veterinarios.isLoading && <p className="mt-3 text-sm text-slate-500">Cargando...</p>}
         {(veterinarios.data ?? []).length === 0 && !veterinarios.isLoading && (
-          <p className="mt-3 text-sm text-slate-500">Aun no hay veterinarios vinculados.</p>
+          <EmptyState
+            variant="controlled"
+            titulo="Sin veterinarios vinculados"
+            mensaje="Invita profesionales de la sede para habilitar operación clínica y consumo individual."
+          />
         )}
         <ul className="mt-3 grid gap-2">
           {(veterinarios.data ?? []).map((m) => {
@@ -337,16 +374,19 @@ const AdminVeterinaria: React.FC = () => {
           })}
         </ul>
       </Card>
+      </section>
 
-      <Card className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
-        <h2 className="text-base font-bold text-slate-900">Consumo por veterinario</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Uso de IA dentro del alcance de esta veterinaria.
-        </p>
+      <section className="grid gap-5 xl:grid-cols-[1fr_0.8fr]">
+      <Card className="premium-card">
+        <SectionHeader
+          title="Consumo por veterinario"
+          description="Uso de IA dentro del alcance de esta veterinaria."
+          action={<span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700">{consumoUsadoTotal}{consumoLimiteTotal > 0 ? `/${consumoLimiteTotal}` : ''}</span>}
+        />
         {consumoItems.length > 0 && (
           <div className="mt-3 rounded-xl border border-emerald-100 bg-emerald-50 p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-[#0F6E56]">
-              Consolidado clinica
+              Consolidado clínica
             </p>
             <strong className="mt-1 block text-lg text-slate-900">
               {consumoUsadoTotal}{consumoLimiteTotal > 0 ? `/${consumoLimiteTotal}` : ''}
@@ -354,7 +394,11 @@ const AdminVeterinaria: React.FC = () => {
           </div>
         )}
         {consumoItems.length === 0 && !consumos.isLoading && (
-          <p className="mt-3 text-sm text-slate-500">Sin consumo registrado para esta clinica.</p>
+          <EmptyState
+            variant="controlled"
+            titulo="Sin consumo registrado"
+            mensaje="La clínica aún no registra uso de IA para este periodo."
+          />
         )}
         <ul className="mt-3 grid gap-2">
           {consumoListadoItems.map((c) => (
@@ -368,15 +412,19 @@ const AdminVeterinaria: React.FC = () => {
         </ul>
       </Card>
 
-      <Card className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
-        <h2 className="text-base font-bold text-slate-900">Solicitudes tecnicas</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Vinculaciones con conflicto quedan visibles para seguimiento mientras Area Tecnica las resuelve.
-        </p>
+      <Card className="premium-card">
+        <SectionHeader
+          title="Solicitudes técnicas"
+          description="Vinculaciones con conflicto quedan visibles para seguimiento mientras Área Técnica las resuelve."
+        />
         <div className="mt-3 grid gap-2">
           {solicitudes.isLoading && <p className="text-sm text-slate-500">Cargando...</p>}
           {(solicitudes.data ?? []).length === 0 && !solicitudes.isLoading && (
-            <p className="text-sm text-slate-500">Sin solicitudes tecnicas.</p>
+            <EmptyState
+              variant="controlled"
+              titulo="Sin solicitudes técnicas"
+              mensaje="No hay conflictos pendientes de vinculación para esta veterinaria."
+            />
           )}
           {(solicitudes.data ?? []).map((s) => (
             <div key={s.id} className="rounded-xl border border-slate-200 p-3">
@@ -386,13 +434,14 @@ const AdminVeterinaria: React.FC = () => {
                   {s.estado}
                 </span>
               </div>
-              <p className="mt-1 text-sm text-slate-500">{s.conflicto ?? s.motivo ?? 'Revision pendiente.'}</p>
+              <p className="mt-1 text-sm text-slate-500">{s.conflicto ?? s.motivo ?? 'Revisión pendiente.'}</p>
             </div>
           ))}
         </div>
       </Card>
+      </section>
 
-      <section aria-label="Gestion de veterinaria" className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <section aria-label="Gestión de veterinaria" className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {accionesVisibles.map((accion) => {
           const Icon = accion.icon;
           return (
@@ -451,8 +500,10 @@ function CampoClinica({
   onChange,
   type = 'text',
   required = false,
+  ariaLabel,
 }: {
   label: string;
+  ariaLabel?: string;
   value: string;
   onChange: (value: string) => void;
   type?: string;
@@ -463,7 +514,7 @@ function CampoClinica({
       <span>{label}</span>
       <input
         type={type}
-        aria-label={label}
+        aria-label={ariaLabel ?? label}
         value={value}
         required={required}
         onChange={(e) => onChange(e.target.value)}

@@ -10,10 +10,10 @@ import {
 
 describe('saas business helpers', () => {
   it('normaliza estados de cuenta visibles', () => {
-    expect(estadoCuentaVisual('activa').label).toBe('Al dia');
+    expect(estadoCuentaVisual('activa').label).toBe('Al día');
     expect(estadoCuentaVisual('por_vencer').label).toBe('Por vencer');
     expect(estadoCuentaVisual('bloqueada_mora').label).toBe('Bloqueado');
-    expect(estadoCuentaVisual(null).label).toBe('Sin suscripcion');
+    expect(estadoCuentaVisual(null).label).toBe('Sin suscripción');
   });
 
   it('calcula consumo y etiqueta scope por rol sin activar runtime V2', () => {

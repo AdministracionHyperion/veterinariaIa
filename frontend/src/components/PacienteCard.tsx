@@ -99,7 +99,7 @@ const PacienteCard: React.FC<PacienteCardProps> = ({ paciente }) => {
             Expediente activo
           </span>
           <span className="rounded-full border border-slate-200 bg-white/70 px-2.5 py-1 text-[10px] font-bold text-slate-500">
-            Proxima accion: revisar historia
+            Próxima acción: revisar historia
           </span>
         </div>
 

@@ -223,7 +223,7 @@ describe('SuperAdmin', () => {
     expect(await screen.findByTestId('superadmin-overview-panel')).toBeInTheDocument();
     expect(screen.getByText(/Operaci[oó]n plataforma/i)).toBeInTheDocument();
     expect(await screen.findByText('vet@x.com')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /aprobar vinculacion/i }));
+    fireEvent.click(screen.getByRole('button', { name: /aprobar vinculaci[o\u00f3]n/i }));
 
     await waitFor(() => {
       expect(mockAprobarSolicitudTecnica).toHaveBeenCalledWith('sol1', 'Vinculacion aprobada por Area Tecnica.');
@@ -304,7 +304,7 @@ describe('SuperAdmin', () => {
     cleanup();
     renderSuperAdmin('/suscripciones');
     expect(await screen.findByTestId('superadmin-suscripciones-panel')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /extender trial requiere accion backend dedicada/i })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: /extender trial requiere acci[oó]n backend dedicada/i })).toBeDisabled();
 
     cleanup();
     renderSuperAdmin('/admin?panel=pagos');
@@ -314,7 +314,7 @@ describe('SuperAdmin', () => {
     cleanup();
     renderSuperAdmin('/auditoria');
     expect(await screen.findByTestId('superadmin-auditoria-panel')).toBeInTheDocument();
-    expect(await screen.findByText(/miembro\.desactivar/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/miembro\.desactivar/i)).length).toBeGreaterThan(0);
 
     cleanup();
     renderSuperAdmin('/configuracion');

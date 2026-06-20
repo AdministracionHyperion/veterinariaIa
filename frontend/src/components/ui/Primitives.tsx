@@ -162,15 +162,22 @@ export const EmptyState: React.FC<{
   mensaje?: string;
   accion?: React.ReactNode;
   icon?: React.ReactNode;
-}> = ({ titulo, mensaje, accion, icon }) => (
+  variant?: 'default' | 'controlled' | 'compact';
+}> = ({ titulo, mensaje, accion, icon, variant = 'default' }) => (
   <div
     style={{
-      textAlign: 'center',
-      padding: 'var(--space-10) var(--space-6)',
+      textAlign: variant === 'compact' ? 'left' : 'center',
+      padding: variant === 'compact' ? 'var(--space-5)' : 'var(--space-10) var(--space-6)',
       color: 'var(--muted)',
-      border: '1px dashed color-mix(in srgb, var(--border) 90%, transparent)',
+      border:
+        variant === 'controlled'
+          ? '1px solid color-mix(in srgb, var(--accent) 18%, var(--border))'
+          : '1px dashed color-mix(in srgb, var(--border) 90%, transparent)',
       borderRadius: 'var(--radius)',
-      background: 'color-mix(in srgb, var(--surface-2) 60%, var(--surface))',
+      background:
+        variant === 'controlled'
+          ? 'linear-gradient(135deg, color-mix(in srgb, var(--accent-soft) 70%, var(--surface)), var(--surface))'
+          : 'color-mix(in srgb, var(--surface-2) 60%, var(--surface))',
     }}
   >
     {icon && (
@@ -195,6 +202,41 @@ export const EmptyState: React.FC<{
     {accion}
   </div>
 );
+
+export const InfoTile: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  hint?: string;
+  icon?: React.ReactNode;
+  tone?: BadgeVariant;
+}> = ({ label, value, hint, icon, tone = 'info' }) => {
+  const color = VAR_COLOR[tone];
+  return (
+    <div
+      className="rounded-2xl border p-4"
+      style={{
+        borderColor: `color-mix(in srgb, ${color} 18%, var(--border))`,
+        background: `linear-gradient(180deg, color-mix(in srgb, ${color} 6%, var(--surface)), var(--surface))`,
+      }}
+    >
+      <div className="flex items-start gap-3">
+        {icon ? (
+          <span
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+            style={{ color, background: `color-mix(in srgb, ${color} 12%, transparent)` }}
+          >
+            {icon}
+          </span>
+        ) : null}
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-[0.14em] text-[var(--muted)]">{label}</p>
+          <div className="mt-1 text-lg font-black text-[var(--text)]">{value}</div>
+          {hint ? <p className="mt-1 text-sm leading-5 text-[var(--muted)]">{hint}</p> : null}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const KpiCard: React.FC<{
   label: string;

@@ -18,7 +18,7 @@ const Invitacion: React.FC = () => {
       const res = await aceptarInvitacion(token);
       if ('estado' in res && res.estado === 'pendiente_revision_tecnica') {
         setEstado('pendiente');
-        setMensaje(res.mensaje || 'La vinculacion quedo pendiente de revision tecnica.');
+        setMensaje(res.mensaje || 'La vinculación quedó pendiente de revisión técnica.');
         return;
       }
       setEstado('ok');

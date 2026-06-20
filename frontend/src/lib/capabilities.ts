@@ -87,7 +87,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'soporte',
     label: 'Soporte plataforma',
-    description: 'Operacion global, planes, pagos, auditoria y solicitudes de plataforma.',
+    description: 'Operación global, planes, pagos, auditoría y solicitudes de plataforma.',
     path: '/admin',
     icon: 'soporte',
     roles: ['superadmin'],
@@ -103,7 +103,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'entidades-global',
     label: 'Entidades',
-    description: 'Gestion centralizada de entidades y su estructura operativa.',
+    description: 'Gestión centralizada de entidades y su estructura operativa.',
     path: '/admin',
     icon: 'entidad',
     roles: ['superadmin'],
@@ -118,7 +118,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'veterinarias-global',
     label: 'Veterinarias',
-    description: 'Sedes y clinicas administradas desde soporte plataforma.',
+    description: 'Sedes y clínicas administradas desde soporte plataforma.',
     path: '/admin',
     icon: 'veterinaria',
     roles: ['superadmin'],
@@ -133,7 +133,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'usuarios-miembros',
     label: 'Usuarios y miembros',
-    description: 'Administracion de miembros por soporte, sin operar como tenant clinico.',
+    description: 'Administración de miembros por soporte, sin operar como tenant clínico.',
     path: '/admin',
     icon: 'soporte',
     roles: ['superadmin'],
@@ -159,7 +159,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
     showInDashboard: true,
     requiresTenant: false,
     rbacModulo: 'planes',
-    badge: 'Gestion centralizada',
+    badge: 'Gestión centralizada',
   },
   {
     id: 'suscripciones-globales',
@@ -179,7 +179,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'pagos-cobros',
     label: 'Pagos y cobros',
-    description: 'Modulo preparado para conciliacion operativa; Wompi productivo queda fuera de esta fase.',
+    description: 'Módulo preparado para conciliación operativa; Wompi productivo queda fuera de esta fase.',
     path: '/admin',
     icon: 'suscripcion',
     roles: ['superadmin'],
@@ -190,12 +190,12 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
     showInDashboard: true,
     requiresTenant: false,
     rbacModulo: 'planes',
-    badge: 'Configuracion pendiente',
+    badge: 'Configuración pendiente',
   },
   {
     id: 'auditoria-global',
-    label: 'Auditoria',
-    description: 'Revision global controlada de eventos y acciones de plataforma.',
+    label: 'Auditoría',
+    description: 'Revisión global controlada de eventos y acciones de plataforma.',
     path: '/auditoria',
     icon: 'soporte',
     roles: ['superadmin'],
@@ -209,7 +209,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   },
   {
     id: 'configuracion-global',
-    label: 'Configuracion',
+    label: 'Configuración',
     description: 'Ajustes globales protegidos, sin activar integraciones reales en esta fase.',
     path: '/configuracion',
     icon: 'soporte',
@@ -241,7 +241,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'entidad',
     label: 'Vista entidad',
-    description: 'Gestion consolidada de sedes, equipos, consumo y metricas.',
+    description: 'Gestión consolidada de sedes, equipos, consumo y métricas.',
     path: '/entidad',
     icon: 'entidad',
     roles: ['admin_entidad'],
@@ -273,7 +273,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'veterinarios-por-sede',
     label: 'Veterinarios por sede',
-    description: 'Equipo clinico agrupado por veterinaria dentro de la entidad.',
+    description: 'Equipo clínico agrupado por veterinaria dentro de la entidad.',
     path: '/entidad',
     icon: 'entidad',
     roles: ['admin_entidad'],
@@ -318,7 +318,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   },
   {
     id: 'metricas-entidad',
-    label: 'Metricas',
+    label: 'Métricas',
     description: 'Resumen operacional multi-sede disponible desde dashboard y ruta dedicada controlada.',
     path: '/metricas',
     icon: 'entidad',
@@ -345,7 +345,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
     showInDashboard: true,
     requiresTenant: true,
     rbacModulo: 'metricas',
-    badge: 'Configuracion pendiente',
+    badge: 'Configuración pendiente',
   },
   {
     id: 'veterinarias',
@@ -361,12 +361,12 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
     showInDashboard: true,
     requiresTenant: true,
     rbacModulo: 'veterinarias',
-    badge: 'Gestion',
+    badge: 'Gestión',
   },
   {
     id: 'equipo-clinico',
-    label: 'Equipo clinico',
-    description: 'Veterinarios vinculados, invitaciones y solicitudes tecnicas de la sede.',
+    label: 'Equipo clínico',
+    description: 'Veterinarios vinculados, invitaciones y solicitudes técnicas de la sede.',
     path: '/veterinaria',
     icon: 'veterinaria',
     roles: ['admin_veterinaria'],
@@ -381,7 +381,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'pacientes',
     label: 'Pacientes',
-    description: 'Historias clinicas, propietarios y seguimiento operativo.',
+    description: 'Historias clínicas, propietarios y seguimiento operativo.',
     path: '/pacientes',
     icon: 'pacientes',
     roles: ['admin_veterinaria', 'veterinario'],
@@ -411,7 +411,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'vacunas',
     label: 'Vacunas',
-    description: 'Proximas dosis, vencimientos y seguimiento por paciente.',
+    description: 'Próximas dosis, vencimientos y seguimiento por paciente.',
     path: '/vacunas',
     icon: 'vacunas',
     roles: ['admin_veterinaria', 'veterinario'],
@@ -426,7 +426,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'brigadas',
     label: 'Brigadas',
-    description: 'Jornadas clinicas y atenciones agrupadas.',
+    description: 'Jornadas clínicas y atenciones agrupadas.',
     path: '/brigadas',
     icon: 'brigadas',
     roles: ['admin_entidad', 'admin_veterinaria', 'veterinario'],
@@ -441,7 +441,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'nueva-consulta',
     label: 'Crear consulta desde paciente',
-    description: 'Elige un paciente para iniciar audio, modo manual, SOAP e historia medica.',
+    description: 'Elige un paciente para iniciar audio, modo manual, SOAP e historia médica.',
     path: '/pacientes',
     icon: 'nuevo',
     roles: ['admin_veterinaria', 'veterinario'],
@@ -457,7 +457,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'consulta-soap',
     label: 'Consulta SOAP',
-    description: 'Borrador, aprobacion clinica, historia y revision de nota estructurada.',
+    description: 'Borrador, aprobación clínica, historia y revisión de nota estructurada.',
     path: '/pacientes',
     icon: 'nuevo',
     roles: ['admin_veterinaria', 'veterinario'],
@@ -486,8 +486,8 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   },
   {
     id: 'pdf-clinico',
-    label: 'PDF clinico',
-    description: 'Generacion disponible despues de aprobacion clinica.',
+    label: 'PDF clínico',
+    description: 'Generación disponible después de aprobación clínica.',
     path: '/pacientes',
     icon: 'nuevo',
     roles: ['admin_veterinaria', 'veterinario'],
@@ -531,7 +531,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   },
   {
     id: 'suscripcion',
-    label: 'Suscripcion',
+    label: 'Suscripción',
     description: 'Consumo, cupos y estado del plan heredado o propio.',
     path: '/suscripcion',
     icon: 'suscripcion',
@@ -549,7 +549,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'perfil',
     label: 'Perfil',
-    description: 'Datos del usuario autenticado y configuracion personal segura.',
+    description: 'Datos del usuario autenticado y configuración personal segura.',
     path: '/perfil',
     icon: 'dashboard',
     roles: ['admin_entidad', 'admin_veterinaria', 'veterinario', 'superadmin'],
@@ -566,8 +566,8 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
 export const MODULE_STATUS_LABEL: Record<CapabilityStatus, string> = {
   active: 'Activo',
   readonly: 'Solo lectura',
-  configurable: 'Gestion centralizada',
-  pending: 'Configuracion pendiente',
+  configurable: 'Gestión centralizada',
+  pending: 'Configuración pendiente',
   hidden: 'Interno',
 };
 

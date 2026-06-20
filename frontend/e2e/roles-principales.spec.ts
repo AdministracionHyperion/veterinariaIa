@@ -55,7 +55,7 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
     await expect(navbar.getByRole('link', { name: 'Brigadas', exact: true })).toBeVisible();
     await expect(navbar.getByRole('link', { name: 'Nuevo paciente', exact: true })).toBeVisible();
     await expect(navbar.getByRole('link', { name: 'Vista entidad' })).toHaveCount(0);
-    await expect(navbar.getByRole('link', { name: /Suscripcion/i })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: /Suscripci[oó]n/i })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: /Soporte plataforma/i })).toHaveCount(0);
   });
 
@@ -99,7 +99,7 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
     await expect(navbar.getByRole('link', { name: 'Agenda', exact: true })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: 'Nuevo paciente', exact: true })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: /Veterinarias/i })).toHaveCount(0);
-    await expect(navbar.getByRole('link', { name: /Suscripcion/i })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: /Suscripci[oó]n/i })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: /Soporte plataforma/i })).toHaveCount(0);
 
     await expect(page.getByText('Rol legacy', { exact: true })).toBeVisible();
@@ -122,7 +122,7 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
     await expect(navbar.getByRole('link', { name: 'Pacientes', exact: true })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: 'Agenda', exact: true })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: 'Vacunas', exact: true })).toHaveCount(0);
-    await expect(navbar.getByRole('link', { name: /Suscripcion/i })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: /Suscripci[oó]n/i })).toBeVisible();
     await expect(navbar.getByRole('link', { name: /Soporte plataforma/i })).toHaveCount(0);
 
     await page.route('**/v1/brigadas', async (route) => {
@@ -176,7 +176,7 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
     await expect(navbar.getByRole('link', { name: 'Brigadas' })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: 'Vista entidad' })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: 'Veterinarias', exact: true })).toHaveCount(0);
-    await expect(navbar.getByRole('link', { name: /Suscripcion/i })).toHaveCount(0);
+    await expect(navbar.getByRole('link', { name: /Suscripci[oó]n/i })).toHaveCount(0);
 
     await page.goto('/admin');
     await expect(page).toHaveURL(/\/admin/, { timeout: 10_000 });

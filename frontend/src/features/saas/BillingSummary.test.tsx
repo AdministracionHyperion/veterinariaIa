@@ -7,7 +7,7 @@ describe('BillingSummary', () => {
     render(<BillingSummary estadoSuscripcion="activa" />);
 
     expect(screen.getByText('Estado de cuenta y pagos')).toBeInTheDocument();
-    expect(screen.getByText('Al dia')).toBeInTheDocument();
+    expect(screen.getByText('Al día')).toBeInTheDocument();
     expect(screen.getByText('Sin recibos recientes')).toBeInTheDocument();
     expect(screen.getByText(/No hay recibos confirmados/i)).toBeInTheDocument();
   });
@@ -45,7 +45,7 @@ describe('BillingSummary', () => {
     );
 
     expect(screen.getByText('Vencido')).toBeInTheDocument();
-    expect(screen.getByText(/45 dias de vencimiento/i)).toBeInTheDocument();
+    expect(screen.getByText(/45 d[ií]as de vencimiento/i)).toBeInTheDocument();
   });
 
   it('muestra pagos en linea no configurados cuando falta provider', () => {
@@ -62,6 +62,6 @@ describe('BillingSummary', () => {
       />,
     );
 
-    expect(screen.getByText(/Pagos en linea no configurados/i)).toBeInTheDocument();
+    expect(screen.getByText(/Pagos en l[i\u00ed]nea no configurados/i)).toBeInTheDocument();
   });
 });

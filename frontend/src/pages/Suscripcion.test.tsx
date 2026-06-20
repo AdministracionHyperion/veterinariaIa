@@ -115,7 +115,7 @@ describe('Suscripcion', () => {
     renderSuscripcion();
 
     expect(await screen.findByText('plan-pro')).toBeInTheDocument();
-    expect(screen.getAllByText('Al dia').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Al día').length).toBeGreaterThan(0);
     expect(screen.getByRole('progressbar', { name: /uso del plan/i })).toHaveAttribute('aria-valuenow', '65');
     expect(screen.getByText('Sin recibos recientes')).toBeInTheDocument();
   });
@@ -124,7 +124,7 @@ describe('Suscripcion', () => {
     renderSuscripcion();
 
     fireEvent.change(await screen.findByLabelText('Plan'), { target: { value: 'plan-plus' } });
-    fireEvent.change(screen.getByLabelText('Ciclo de facturacion'), { target: { value: 'anual' } });
+    fireEvent.change(screen.getByLabelText('Ciclo de facturación'), { target: { value: 'anual' } });
     fireEvent.click(screen.getByRole('button', { name: /iniciar pago con wompi/i }));
 
     await waitFor(() => {
@@ -147,12 +147,12 @@ describe('Suscripcion', () => {
 
     renderSuscripcion();
 
-    expect((await screen.findAllByText(/Pagos en linea no configurados/i)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Pagos en l[i\u00ed]nea no configurados/i)).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /iniciar pago con wompi/i })).toBeDisabled();
     expect(screen.getByRole('region', { name: /configurar pagos wompi/i })).toBeInTheDocument();
   });
 
-  it('asistente no ve CTA de configuracion Wompi', async () => {
+  it('asistente no ve CTA de configuración Wompi', async () => {
     mockUseMe.mockReturnValue({
       data: { uid: 'u1', rol: 'asistente' },
     });
@@ -168,11 +168,11 @@ describe('Suscripcion', () => {
 
     renderSuscripcion();
 
-    expect((await screen.findAllByText(/Pagos en linea no configurados/i)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Pagos en l[i\u00ed]nea no configurados/i)).length).toBeGreaterThan(0);
     expect(screen.queryByRole('region', { name: /configurar pagos wompi/i })).not.toBeInTheDocument();
   });
 
-  it('admin_veterinaria con plan heredado ve suscripcion solo lectura sin checkout ni Wompi', async () => {
+  it('admin_veterinaria con plan heredado ve suscripción solo lectura sin checkout ni Wompi', async () => {
     mockUseMe.mockReturnValue({
       data: {
         uid: 'adminVet',
@@ -197,7 +197,7 @@ describe('Suscripcion', () => {
 
     renderSuscripcion();
 
-    expect(await screen.findByRole('region', { name: /suscripcion heredada/i })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: /suscripci[o\u00f3]n heredada/i })).toBeInTheDocument();
     expect(screen.getByText(/solo lectura/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /iniciar pago con wompi/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: /configurar pagos wompi/i })).not.toBeInTheDocument();

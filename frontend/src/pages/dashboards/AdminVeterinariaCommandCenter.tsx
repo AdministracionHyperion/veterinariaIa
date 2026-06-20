@@ -39,8 +39,8 @@ const AdminVeterinariaCommandCenter: React.FC<AdminVeterinariaCommandCenterProps
     <CommandCenterShell testId="admin-veterinaria-command-center">
       <CommandHero
         variant="clinic"
-        eyebrow="Operacion de Clinica"
-        title="Control de sede, equipo clinico y capacidad operativa."
+        eyebrow="Operación de Clínica"
+        title="Control de sede, equipo clínico y capacidad operativa."
         description="Una vista gerencial para coordinar agenda, pacientes de la veterinaria, brigadas, invitaciones y consumo sin entrar al flujo individual como veterinario."
         action={
           <>
@@ -58,33 +58,33 @@ const AdminVeterinariaCommandCenter: React.FC<AdminVeterinariaCommandCenterProps
         stats={[
           { label: 'Pacientes sede', value: loading ? '...' : pacientes.length, hint: 'Dentro del scope veterinaria', tone: 'accent' },
           { label: 'Consultas', value: metricas.data?.consultas ?? 0, hint: `${metricas.data?.consultasAprobadas ?? 0} aprobadas`, tone: 'success' },
-          { label: 'Agenda', value: citasProximas.data?.length ?? 0, hint: 'Citas proximas 2h', tone: 'info' },
+          { label: 'Agenda', value: citasProximas.data?.length ?? 0, hint: 'Citas próximas 2h', tone: 'info' },
           { label: 'SOAP periodo', value: `${metricas.data?.soapUsados ?? 0}/${metricas.data?.soapLimite ?? 0}`, hint: 'Consumo de sede', tone: 'warn' },
         ]}
       />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.9fr]">
         <InsightPanel
-          title="Estado de la clinica"
+          title="Estado de la clínica"
           description="Senales operativas para gerencia de sede."
           action={<Link to="/veterinaria" className="text-sm font-black text-[var(--accent)]">Gestionar equipo</Link>}
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
-              <p className="text-xs font-black uppercase tracking-wide text-slate-400">Equipo clinico</p>
-              <p className="mt-1 text-sm text-slate-600">Veterinarios, invitaciones y solicitudes tecnicas se gestionan desde la ficha de la veterinaria.</p>
+              <p className="text-xs font-black uppercase tracking-wide text-slate-400">Equipo clínico</p>
+              <p className="mt-1 text-sm text-slate-600">Veterinarios, invitaciones y solicitudes técnicas se gestionan desde la ficha de la veterinaria.</p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-black uppercase tracking-wide text-slate-400">Brigadas</p>
-              <p className="mt-1 text-sm text-slate-600">Jornadas disponibles para la sede y su equipo clinico.</p>
+              <p className="mt-1 text-sm text-slate-600">Jornadas disponibles para la sede y su equipo clínico.</p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <p className="text-xs font-black uppercase tracking-wide text-slate-400">Vacunas</p>
-              <p className="mt-1 text-sm text-slate-600">{metricas.data?.vacunasVencidas ?? 0} vencidas, {metricas.data?.vacunasProximas ?? 0} proximas.</p>
+              <p className="mt-1 text-sm text-slate-600">{metricas.data?.vacunasVencidas ?? 0} vencidas, {metricas.data?.vacunasProximas ?? 0} próximas.</p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
-              <p className="text-xs font-black uppercase tracking-wide text-slate-400">Diagnosticos</p>
-              <p className="mt-1 text-sm text-slate-600">{metricas.data?.topDiagnosticos?.[0]?.nombre ?? 'Sin diagnosticos destacados'}.</p>
+              <p className="text-xs font-black uppercase tracking-wide text-slate-400">Diagnósticos</p>
+              <p className="mt-1 text-sm text-slate-600">{metricas.data?.topDiagnosticos?.[0]?.nombre ?? 'Sin diagnósticos destacados'}.</p>
             </div>
           </div>
         </InsightPanel>
@@ -93,13 +93,13 @@ const AdminVeterinariaCommandCenter: React.FC<AdminVeterinariaCommandCenterProps
       </div>
 
       <ModuleGrid
-        title="Operacion clinica de sede"
-        description="Accesos clinicos y operativos habilitados para Admin Veterinaria."
+        title="Operación clínica de sede"
+        description="Accesos clínicos y operativos habilitados para Admin Veterinaria."
         modules={clinicalModules}
       />
       <ModuleGrid
-        title="Gestion y plan"
-        description="Perfil de veterinaria, equipo, consumo e informacion de suscripcion segun el scope."
+        title="Gestión y plan"
+        description="Perfil de veterinaria, equipo, consumo e información de suscripción según el scope."
         modules={managementModules}
       />
 

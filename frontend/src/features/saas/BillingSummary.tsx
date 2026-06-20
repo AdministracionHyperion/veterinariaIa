@@ -91,8 +91,8 @@ const BillingSummary: React.FC<BillingSummaryProps> = ({
               {cartera?.requierePago && (
                 <p className="mt-1 text-xs font-semibold text-amber-700">
                   {cartera.diasVencido > 0
-                    ? `${cartera.diasVencido} dias de vencimiento registrados.`
-                    : 'Hay un saldo o ciclo pendiente de regularizacion.'}
+                    ? `${cartera.diasVencido} días de vencimiento registrados.`
+                    : 'Hay un saldo o ciclo pendiente de regularización.'}
                 </p>
               )}
             </div>
@@ -103,8 +103,9 @@ const BillingSummary: React.FC<BillingSummaryProps> = ({
         {isLoading && <Skeleton height={48} />}
         {!isLoading && items.length === 0 && (
           <EmptyState
+            variant="controlled"
             titulo="Sin recibos recientes"
-            mensaje="No hay recibos confirmados para mostrar. Cuando un pago aprobado sea procesado, aparecera aqui con su referencia y estado."
+            mensaje="No hay recibos confirmados para mostrar. Cuando un pago aprobado sea procesado, aparecerá aquí con su referencia y estado."
           />
         )}
         {!isLoading && items.length > 0 && (

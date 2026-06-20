@@ -142,7 +142,7 @@ const VacunasPanel: React.FC<{
 
       {catalogo.length > 0 && (
         <div
-          aria-label="Catalogo base de vacunas"
+          aria-label="Catálogo base de vacunas"
           style={{
             border: '1px solid var(--border)',
             borderRadius: 16,
@@ -153,7 +153,7 @@ const VacunasPanel: React.FC<{
         >
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <div style={{ flex: 1, minWidth: 180 }}>
-              <strong style={{ display: 'block', fontSize: 14 }}>Catalogo base por especie</strong>
+              <strong style={{ display: 'block', fontSize: 14 }}>Catálogo base por especie</strong>
               <span style={{ color: 'var(--muted)', fontSize: 13 }}>
                 Solo lectura. Usa una referencia del catalogo o registra una vacuna propia.
               </span>
@@ -202,9 +202,9 @@ const VacunasPanel: React.FC<{
           />
         </label>
         <label style={{ display: 'grid', gap: 4, fontSize: 12, color: 'var(--muted)' }}>
-          Proxima
+          Próxima
           <input
-            aria-label="Proxima dosis"
+            aria-label="Próxima dosis"
             type="date"
             value={proximaDosis}
             onChange={(e) => setProximaDosis(e.target.value)}
@@ -314,13 +314,13 @@ const VacunasPanel: React.FC<{
                   <span style={{ fontWeight: 600 }}>{v.nombre}</span>
                   {fecha && (
                     <span style={{ fontSize: 13, color: 'var(--muted)' }}>
-                      {v.aplicada ? 'Aplicada' : 'Proxima'}:{' '}
+                      {v.aplicada ? 'Aplicada' : 'Próxima'}:{' '}
                       {new Date(fecha).toLocaleDateString('es-CO')}
                     </span>
                   )}
                   {v.proximaDosis && (
                     <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-                      Proxima dosis: {new Date(v.proximaDosis).toLocaleDateString('es-CO')}
+                      Próxima dosis: {new Date(v.proximaDosis).toLocaleDateString('es-CO')}
                     </span>
                   )}
                 </div>

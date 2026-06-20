@@ -56,7 +56,7 @@ export function etiquetaNotificacion(tipo: string | null | undefined, resourceTy
     case 'suscripcion_vencida':
     case 'suscripcion_bloqueada':
     case 'cuenta_bloqueada':
-      return 'Suscripcion';
+      return 'Suscripción';
     case 'invitacion_expirada':
       return 'Invitacion';
     default:
@@ -68,7 +68,7 @@ export function etiquetaNotificacion(tipo: string | null | undefined, resourceTy
         case 'consumo':
           return 'Consumo';
         case 'suscripcion':
-          return 'Suscripcion';
+          return 'Suscripción';
         case 'invitacion':
           return 'Invitacion';
         default:

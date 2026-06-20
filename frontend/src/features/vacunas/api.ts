@@ -134,12 +134,12 @@ export const etiquetaEstadoVacuna = (estado?: EstadoVacuna): string => {
   switch (estado) {
     case 'proxima':
     case 'proxima_a_vencer':
-      return 'Proxima';
+      return 'Próxima';
     case 'vencida':
       return 'Vencida';
     case 'al_dia':
     default:
-      return 'Al dia';
+      return 'Al día';
   }
 };
 

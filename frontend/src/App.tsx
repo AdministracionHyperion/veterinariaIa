@@ -72,7 +72,7 @@ function App() {
                 element={
                   <ModulePlaceholder
                     title="Metricas"
-                    description="El resumen de metricas esta disponible en los dashboards por rol. Esta ruta queda reservada para el modulo dedicado."
+                    description="El resumen de métricas está disponible en los dashboards por rol. Esta ruta queda reservada para el módulo dedicado."
                   />
                 }
               />

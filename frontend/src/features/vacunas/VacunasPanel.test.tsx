@@ -16,7 +16,7 @@ vi.mock('./api', () => ({
   marcarVacunaAplicada: vi.fn(),
   eliminarVacuna: vi.fn(),
   etiquetaEstadoVacuna: (e?: string) =>
-    e === 'vencida' ? 'Vencida' : e === 'proxima_a_vencer' ? 'Proxima' : 'Al dia',
+    e === 'vencida' ? 'Vencida' : e === 'proxima_a_vencer' ? 'Próxima' : 'Al día',
   fechaVacuna: (v: { aplicada?: string; proximaDosis?: string }) => v.aplicada ?? v.proximaDosis,
   toDateInput: (iso?: string) => (iso ? iso.slice(0, 10) : ''),
 }));
@@ -89,14 +89,14 @@ describe('VacunasPanel', () => {
   it('muestra vacunas con nombre, fecha y estado', async () => {
     renderPanel();
     expect(await screen.findByText('Rabia')).toBeInTheDocument();
-    expect(screen.getAllByText('Proxima').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Próxima').length).toBeGreaterThan(0);
   });
 
   it('muestra catalogo base por especie y permite registrarla aplicada', async () => {
     const user = userEvent.setup();
     renderPanel('p1', 'gato');
 
-    expect(await screen.findByText('Catalogo base por especie')).toBeInTheDocument();
+    expect(await screen.findByText('Catálogo base por especie')).toBeInTheDocument();
     expect(screen.getByText('Triple felina')).toBeInTheDocument();
 
     await user.selectOptions(

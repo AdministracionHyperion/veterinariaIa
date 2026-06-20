@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
+import { Building2, CreditCard, ShieldCheck, Users } from 'lucide-react';
 import { useMe } from '../features/tenant/hooks';
 import {
   crearInvitacionEntidadFreelance,
@@ -22,7 +23,7 @@ import {
 } from '../features/backoffice/api';
 import { MetricsPanel } from '../features/metricas/MetricsPanel';
 import { BusinessOverview } from '../features/saas/BusinessOverview';
-import { Badge, Button, Card } from '../components/ui/Primitives';
+import { Badge, Button, Card, EmptyState, InfoTile, SectionHeader } from '../components/ui/Primitives';
 import { getErrorMessage } from '../lib/errors';
 
 type EntidadForm = {
@@ -276,12 +277,12 @@ const AdminEntidad: React.FC = () => {
   const consumoEntidadLabel = formatoConsumo(consumosResumen);
 
   return (
-    <div style={{ display: 'grid', gap: 20, maxWidth: 1120, margin: '0 auto' }}>
+    <div className="mx-auto grid max-w-7xl gap-6">
       <section className="command-hero p-6 sm:p-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div>
             <span className="inline-flex rounded-full border border-white/15 bg-white/12 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-emerald-100">
-              Administracion
+              Administración
             </span>
             <h1 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl">Vista entidad</h1>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-white/78">
@@ -304,8 +305,36 @@ const AdminEntidad: React.FC = () => {
         </div>
       </section>
 
-      <BusinessOverview rol={rol} profile={me ?? null} />
-      <MetricsPanel rol={rol} />
+      <section aria-label="Resumen ejecutivo de entidad" className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <InfoTile
+          label="Sedes activas"
+          value={sedesTotal}
+          hint="Veterinarias bajo esta entidad"
+          icon={<Building2 className="h-5 w-5" />}
+          tone="success"
+        />
+        <InfoTile
+          label="Equipo clínico"
+          value={veterinariosTotal}
+          hint={`${freelancers.length} freelance directos`}
+          icon={<Users className="h-5 w-5" />}
+          tone="info"
+        />
+        <InfoTile
+          label="Consumo maestro"
+          value={consumoEntidadLabel}
+          hint="Sedes propias y vínculos directos"
+          icon={<CreditCard className="h-5 w-5" />}
+          tone="warn"
+        />
+        <InfoTile
+          label="Scope seguro"
+          value={entidadId ? 'V2' : 'Legacy'}
+          hint={entidadId ? 'Filtrado por entidadId' : 'Fallback controlado por orgId'}
+          icon={<ShieldCheck className="h-5 w-5" />}
+          tone="neutral"
+        />
+      </section>
 
       {error && (
         <div role="alert" style={{ color: 'var(--danger)', border: '1px solid var(--danger)', borderRadius: 10, padding: 12 }}>
@@ -313,14 +342,47 @@ const AdminEntidad: React.FC = () => {
         </div>
       )}
 
-      <Card>
-        <h2 style={{ fontWeight: 800, marginBottom: 4 }}>Perfil de entidad</h2>
-        <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 12 }}>
-          Datos administrativos guardados dentro del scope de la entidad.
-        </p>
+      <section className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
+        <BusinessOverview rol={rol} profile={me ?? null} />
+        <MetricsPanel rol={rol} />
+      </section>
+
+      <Card className="premium-card">
+        <SectionHeader
+          title="Centro de operación multi-sede"
+          description="La entidad se organiza por perfil, sedes, veterinarios, consumo y soporte. Cada bloque conserva su scope V2."
+        />
+        <div className="mt-4 grid gap-3 md:grid-cols-5">
+          {[
+            ['Resumen', 'Plan, métricas y señales operativas.'],
+            ['Sedes', 'Veterinarias y equipos vinculados.'],
+            ['Veterinarios', 'Por sede o freelance directo.'],
+            ['Consumo', 'Consolidado y uso individual.'],
+            ['Configuración', 'Perfil administrativo de entidad.'],
+          ].map(([title, copy]) => (
+            <div key={title} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+              <p className="text-sm font-black text-[var(--text)]">{title}</p>
+              <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{copy}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="premium-card" id="perfil-entidad">
+        <SectionHeader
+          title="Perfil de entidad"
+          description="Datos administrativos guardados dentro del scope de la entidad."
+          action={entidad.data ? <Badge estado={entidad.data.estado}>{entidad.data.estado}</Badge> : null}
+        />
         {entidad.isError && <p role="alert" style={{ color: 'var(--danger)' }}>No se pudo cargar la entidad.</p>}
         {!entidad.isLoading && !entidad.data && !entidad.isError && (
-          <p style={{ color: 'var(--muted)' }}>No hay entidad configurada para esta cuenta.</p>
+          <div className="mt-4">
+            <EmptyState
+              variant="controlled"
+              titulo="Entidad no configurada"
+              mensaje="La cuenta no tiene una entidad activa para editar. La navegación queda cerrada por scope."
+            />
+          </div>
         )}
         {entidad.data && (
           <form
@@ -421,17 +483,17 @@ const AdminEntidad: React.FC = () => {
               <Button type="submit" disabled={!formEntidad.nombre.trim() || actualizarEntidad.isPending}>
                 Guardar entidad
               </Button>
-              <Badge estado={entidad.data.estado}>{entidad.data.estado}</Badge>
             </div>
           </form>
         )}
       </Card>
 
-      <Card>
-        <h2 style={{ fontWeight: 800, marginBottom: 4 }}>Sedes</h2>
-        <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 12 }}>
-          Veterinarias asociadas a la entidad activa.
-        </p>
+      <Card className="premium-card" id="sedes-entidad">
+        <SectionHeader
+          title="Sedes y veterinarios"
+          description="Veterinarias asociadas a la entidad activa, con equipo clínico y consumo por sede."
+          action={<Badge estado="activa">{sedesTotal} sedes</Badge>}
+        />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
           <input
             aria-label="Nombre de nueva sede"
@@ -452,7 +514,11 @@ const AdminEntidad: React.FC = () => {
           </Button>
         </div>
         {(veterinarias.data ?? []).length === 0 && !veterinarias.isLoading && (
-          <p style={{ color: 'var(--muted)' }}>Sin sedes registradas.</p>
+          <EmptyState
+            variant="controlled"
+            titulo="Sin sedes registradas"
+            mensaje="La entidad está lista para crear veterinarias/sedes sin mezclar datos de otros tenants."
+          />
         )}
         <ul style={listStyle}>
           {(veterinarias.data ?? []).map((sede) => {
@@ -463,7 +529,19 @@ const AdminEntidad: React.FC = () => {
             const consumoSede = consumosDetalle.filter((c) => c.veterinariaId === sede.id || c.scopeId === sede.id);
             const emailSede = emailsSede[sede.id] ?? '';
             return (
-              <li key={sede.id} style={rowStyle}>
+              <li
+                key={sede.id}
+                className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_14px_35px_-32px_rgba(15,23,42,0.35)]"
+              >
+                <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-black text-[var(--text)]">{sede.nombre}</h3>
+                    <p className="mt-1 text-sm text-[var(--muted)]">
+                      {textOrEmpty(sede.ciudad) || 'Ciudad no definida'} · {vetsSede.length} veterinarios · Consumo {formatoConsumo(consumoSede)}
+                    </p>
+                  </div>
+                  <Badge estado={sede.estado}>{sede.estado}</Badge>
+                </div>
                 <div style={gridStyle}>
                   <label style={fieldStyle}>
                     Nombre de sede {sede.nombre}
@@ -511,10 +589,9 @@ const AdminEntidad: React.FC = () => {
                     </select>
                   </label>
                 </div>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <Badge estado={sede.estado}>{sede.estado}</Badge>
+                <div className="mt-3 flex flex-wrap items-center gap-3">
                   <span style={{ color: 'var(--muted)', fontSize: 13 }}>{vetsSede.length} veterinarios</span>
-                  <strong>Consumo {formatoConsumo(consumoSede)}</strong>
+                  <strong className="text-sm text-[var(--text)]">Consumo {formatoConsumo(consumoSede)}</strong>
                   <Button
                     variant="ghost"
                     onClick={() => actualizarSede.mutate({ id: sede.id, payload: draft })}
@@ -523,10 +600,12 @@ const AdminEntidad: React.FC = () => {
                     Guardar sede {sede.nombre}
                   </Button>
                 </div>
-                <div>
+                <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
                   <strong style={{ fontSize: 13 }}>Veterinarios de {sede.nombre}</strong>
                   {vetsSede.length === 0 ? (
-                    <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: 6 }}>Sin veterinarios vinculados.</p>
+                    <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: 6 }}>
+                      Sin veterinarios vinculados. Usa invitación por sede para sumar equipo.
+                    </p>
                   ) : (
                     <ul style={{ ...listStyle, marginTop: 8 }}>
                       {vetsSede.map((vet) => (
@@ -542,7 +621,7 @@ const AdminEntidad: React.FC = () => {
                     </ul>
                   )}
                 </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <div className="mt-4 flex flex-wrap gap-2">
                   <input
                     type="email"
                     aria-label={`Email veterinario para ${sede.nombre}`}
@@ -565,11 +644,13 @@ const AdminEntidad: React.FC = () => {
         </ul>
       </Card>
 
-      <Card>
-        <h2 style={{ fontWeight: 800, marginBottom: 4 }}>Freelancers directos</h2>
-        <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 12 }}>
-          Veterinarios vinculados directamente a la entidad, sin sede asignada.
-        </p>
+      <section className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
+      <Card className="premium-card">
+        <SectionHeader
+          title="Freelancers directos"
+          description="Veterinarios vinculados directamente a la entidad, sin sede asignada."
+          action={<Badge estado={freelancers.length > 0 ? 'activa' : 'readonly'}>{freelancers.length} vinculados</Badge>}
+        />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
           <input
             type="email"
@@ -588,7 +669,11 @@ const AdminEntidad: React.FC = () => {
           </Button>
         </div>
         {freelancers.length === 0 ? (
-          <p style={{ color: 'var(--muted)' }}>Sin freelancers directos vinculados.</p>
+          <EmptyState
+            variant="controlled"
+            titulo="Sin freelancers directos"
+            mensaje="El espacio queda preparado para vínculos directos cuando el modelo V2 lo soporte de forma segura."
+          />
         ) : (
           <ul style={listStyle}>
             {freelancers.map((vet) => (
@@ -605,16 +690,24 @@ const AdminEntidad: React.FC = () => {
         )}
         {enlace && (
           <div style={{ marginTop: 12 }}>
-            <p style={{ fontSize: 13, color: 'var(--muted)' }}>Enlace de invitacion:</p>
+            <p style={{ fontSize: 13, color: 'var(--muted)' }}>Enlace de invitación:</p>
             <code style={{ wordBreak: 'break-all', fontSize: 12 }}>{enlace}</code>
           </div>
         )}
       </Card>
 
-      <Card>
-        <h2 style={{ fontWeight: 800, marginBottom: 4 }}>Consumo consolidado</h2>
+      <Card className="premium-card">
+        <SectionHeader
+          title="Consumo consolidado"
+          description="Uso agregado por entidad, sede y veterinario sin doble conteo de consumo maestro."
+          action={<Badge estado="activa">{formatoConsumo(consumosResumen)}</Badge>}
+        />
         {(consumos.data ?? []).length === 0 && !consumos.isLoading && (
-          <p style={{ color: 'var(--muted)' }}>Sin consumo registrado para esta entidad.</p>
+          <EmptyState
+            variant="controlled"
+            titulo="Sin consumo registrado"
+            mensaje="La entidad aún no tiene uso de IA para este periodo. El límite se mostrará cuando exista plan/trial aplicable."
+          />
         )}
         {(consumos.data ?? []).length > 0 && (
           <div style={{ display: 'grid', gap: 12 }}>
@@ -641,11 +734,20 @@ const AdminEntidad: React.FC = () => {
           </div>
         )}
       </Card>
+      </section>
 
-      <Card>
-        <h2 style={{ fontWeight: 800, marginBottom: 4 }}>Usuarios administrativos</h2>
+      <section className="grid gap-5 xl:grid-cols-[1fr_0.8fr]">
+      <Card className="premium-card">
+        <SectionHeader
+          title="Usuarios administrativos"
+          description="Cuentas de administración dentro del scope de la entidad."
+        />
         {administrativos.length === 0 && !miembros.isLoading && (
-          <p style={{ color: 'var(--muted)' }}>Sin usuarios administrativos vinculados.</p>
+          <EmptyState
+            variant="controlled"
+            titulo="Sin usuarios administrativos"
+            mensaje="No hay administradores adicionales vinculados a esta entidad."
+          />
         )}
         <ul style={listStyle}>
           {administrativos.map((m) => (
@@ -659,11 +761,18 @@ const AdminEntidad: React.FC = () => {
         </ul>
       </Card>
 
-      <Card>
-        <h2 style={{ fontWeight: 800, marginBottom: 4 }}>Solicitudes tecnicas</h2>
+      <Card className="premium-card">
+        <SectionHeader
+          title="Solicitudes técnicas"
+          description="Seguimiento de vinculaciones con conflicto, sin abrir acciones inseguras."
+        />
         {solicitudes.isLoading && <p style={{ color: 'var(--muted)' }}>Cargando...</p>}
         {(solicitudes.data ?? []).length === 0 && !solicitudes.isLoading && (
-          <p style={{ color: 'var(--muted)' }}>Sin solicitudes tecnicas.</p>
+          <EmptyState
+            variant="controlled"
+            titulo="Sin solicitudes técnicas"
+            mensaje="No hay decisiones pendientes para esta entidad."
+          />
         )}
         <ul style={listStyle}>
           {(solicitudes.data ?? []).map((s) => (
@@ -673,12 +782,13 @@ const AdminEntidad: React.FC = () => {
                 <Badge estado={s.estado}>{s.estado}</Badge>
               </div>
               <span style={{ color: 'var(--muted)', fontSize: 13 }}>
-                {s.conflicto ?? s.motivo ?? 'Revision pendiente.'}
+                {s.conflicto ?? s.motivo ?? 'Revisión pendiente.'}
               </span>
             </li>
           ))}
         </ul>
       </Card>
+      </section>
     </div>
   );
 };

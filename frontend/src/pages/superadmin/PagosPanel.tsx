@@ -22,12 +22,12 @@ export const PagosPanel: React.FC<{
             <strong className="mt-1 block text-lg text-[var(--text)]">
               {wompi?.globalSecretsPresent ? 'Credenciales server-side presentes' : 'Credenciales pendientes'}
             </strong>
-            <p className="mt-1 text-sm text-[var(--muted)]">No se muestra ni solicita ningun secreto desde frontend.</p>
+            <p className="mt-1 text-sm text-[var(--muted)]">No se muestra ni solicita ningún secreto desde frontend.</p>
           </div>
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
             <p className="text-xs font-black uppercase tracking-[0.12em] text-[var(--muted)]">Checkout global</p>
             <strong className="mt-1 block text-lg text-[var(--text)]">Deshabilitado</strong>
-            <p className="mt-1 text-sm text-[var(--muted)]">Solo puede abrirse desde flujos tenant seguros cuando haya configuracion.</p>
+            <p className="mt-1 text-sm text-[var(--muted)]">Solo puede abrirse desde flujos tenant seguros cuando haya configuración aprobada.</p>
           </div>
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
             <p className="text-xs font-black uppercase tracking-[0.12em] text-[var(--muted)]">Base URL</p>
@@ -39,7 +39,13 @@ export const PagosPanel: React.FC<{
 
       <Card className="premium-card">
         <SectionHeader title="Eventos de pago" description="Eventos/recibos registrados por API. No llama checkout real." />
-        {pagos.length === 0 ? <EmptyState titulo="Sin pagos registrados" mensaje="Cuando Wompi registre eventos, apareceran aqui para conciliacion." /> : null}
+        {pagos.length === 0 ? (
+          <EmptyState
+            variant="controlled"
+            titulo="Conciliación en espera"
+            mensaje="No hay eventos de pago confirmados. La consola mantiene el espacio de conciliación sin abrir Wompi ni ejecutar cobros reales."
+          />
+        ) : null}
         <ul style={listStyle} className="mt-4">
           {pagos.map((pago) => (
             <li key={pago.id ?? pago.transactionId ?? pago.reference} style={itemStyle}>
@@ -50,7 +56,7 @@ export const PagosPanel: React.FC<{
               <div className="flex flex-wrap gap-4 text-sm">
                 <span>Referencia {text(pago.reference)}</span>
                 <span>Monto {typeof pago.amountInCents === 'number' ? `${pago.amountInCents / 100} ${pago.currency ?? 'COP'}` : 'Sin monto'}</span>
-                <span>Suscripcion {text(pago.subscriptionId)}</span>
+                <span>Suscripción {text(pago.subscriptionId)}</span>
               </div>
             </li>
           ))}

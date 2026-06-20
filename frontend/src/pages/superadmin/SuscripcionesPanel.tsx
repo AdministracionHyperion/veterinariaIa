@@ -12,7 +12,13 @@ export const SuscripcionesPanel: React.FC<{
       title="Suscripciones"
       description="Lectura global por plan owner. Acciones sensibles quedan deshabilitadas si no hay flujo seguro completo."
     />
-    {suscripciones.length === 0 ? <EmptyState titulo="Sin suscripciones" mensaje="No hay suscripciones para listar." /> : null}
+    {suscripciones.length === 0 ? (
+      <EmptyState
+        variant="controlled"
+        titulo="Sin suscripciones activas en revisión"
+        mensaje="La consola está preparada para supervisar vigencia, consumo y plan owner cuando existan cuentas activas."
+      />
+    ) : null}
     <ul style={listStyle} className="mt-4">
       {suscripciones.map((suscripcion) => {
         const owner = planOwnerLabel(suscripcion);
@@ -32,8 +38,8 @@ export const SuscripcionesPanel: React.FC<{
               <span>Uso {consumoLabel(ownerConsumos)}</span>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="ghost" disabled>Extender trial requiere accion backend dedicada</Button>
-              <Button variant="ghost" disabled>Bloqueo/reactivacion controlado por flujo seguro</Button>
+              <Button variant="ghost" disabled>Extender trial requiere acción backend dedicada</Button>
+              <Button variant="ghost" disabled>Bloqueo/reactivación controlado por flujo seguro</Button>
             </div>
           </li>
         );

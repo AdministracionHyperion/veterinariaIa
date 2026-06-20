@@ -93,7 +93,7 @@ describe('VeterinarioCommandCenter', () => {
     expect(screen.getAllByText(/^Agenda$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Vacunas$/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/^Consulta SOAP$/i)).toBeInTheDocument();
-    expect(screen.getByText(/^PDF clinico$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^PDF cl[ií]nico$/i)).toBeInTheDocument();
     expect(screen.getByText(/^Email demo$/i)).toBeInTheDocument();
     expect(screen.getByText(/^WhatsApp seguro$/i)).toBeInTheDocument();
     expect(screen.queryByText(/Vista entidad/i)).not.toBeInTheDocument();

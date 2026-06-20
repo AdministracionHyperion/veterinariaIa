@@ -21,7 +21,7 @@ export function estadoCuentaVisual(estado: string | null | undefined): EstadoCue
     case 'trial_activa':
     case 'al_dia':
       return {
-        label: 'Al dia',
+        label: 'Al día',
         badgeEstado: estado,
         detalle: 'La cuenta puede operar dentro de su plan actual.',
       };
@@ -29,7 +29,7 @@ export function estadoCuentaVisual(estado: string | null | undefined): EstadoCue
       return {
         label: 'Por vencer',
         badgeEstado: 'por_vencer',
-        detalle: 'Revisa el ciclo de facturacion para evitar bloqueo operativo.',
+        detalle: 'Revisa el ciclo de facturación para evitar bloqueo operativo.',
       };
     case 'vencida':
     case 'vencido_1_30':
@@ -38,7 +38,7 @@ export function estadoCuentaVisual(estado: string | null | undefined): EstadoCue
       return {
         label: 'Vencido',
         badgeEstado: 'vencida',
-        detalle: 'Hay una obligacion pendiente asociada a la suscripcion.',
+        detalle: 'Hay una obligación pendiente asociada a la suscripción.',
       };
     case 'bloqueada_mora':
     case 'bloqueado_fin_trial':
@@ -46,26 +46,26 @@ export function estadoCuentaVisual(estado: string | null | undefined): EstadoCue
       return {
         label: 'Bloqueado',
         badgeEstado: 'bloqueada_mora',
-        detalle: 'La cuenta requiere regularizacion antes de usar acciones de pago.',
+        detalle: 'La cuenta requiere regularización antes de usar acciones de pago.',
       };
     case 'pendiente':
       return {
         label: 'Pendiente',
         badgeEstado: 'por_vencer',
-        detalle: 'El estado esta pendiente de confirmacion.',
+        detalle: 'El estado está pendiente de confirmación.',
       };
     case 'desactivado':
     case 'cancelada':
       return {
         label: 'Desactivado',
         badgeEstado: 'cancelada',
-        detalle: 'La suscripcion no esta activa.',
+        detalle: 'La suscripción no está activa.',
       };
     default:
       return {
-        label: 'Sin suscripcion',
+        label: 'Sin suscripción',
         badgeEstado: 'neutral',
-        detalle: 'Aun no hay una suscripcion activa para esta cuenta.',
+        detalle: 'Aún no hay una suscripción activa para esta cuenta.',
       };
   }
 }
@@ -129,11 +129,11 @@ export function formatCOPFromCents(amountInCents: number | null | undefined): st
 export function pagosEnLineaLabel(estado: string | null | undefined): string {
   switch (estado) {
     case 'configurado':
-      return 'Pagos en linea configurados';
+      return 'Pagos en línea configurados';
     case 'deshabilitado':
-      return 'Pagos en linea deshabilitados';
+      return 'Pagos en línea deshabilitados';
     default:
-      return 'Pagos en linea no configurados';
+      return 'Pagos en línea no configurados';
   }
 }
 

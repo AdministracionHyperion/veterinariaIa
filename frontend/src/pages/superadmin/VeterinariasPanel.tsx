@@ -21,7 +21,7 @@ export const VeterinariasPanel: React.FC<{
   return (
     <div className="grid gap-5" data-testid="superadmin-veterinarias-panel">
       <Card className="premium-card">
-        <SectionHeader title="Veterinarias y sedes" description="Creacion global exige entidad objetivo explicita. Edicion limitada a campos validados por backend." />
+        <SectionHeader title="Veterinarias y sedes" description="Creación global exige entidad objetivo explícita. Edición limitada a campos validados por backend." />
         <section aria-label="Crear sede global" className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-6">
           <select aria-label="Entidad objetivo sede" value={nueva.entidadId} onChange={(e) => setNueva((c) => ({ ...c, entidadId: e.target.value }))} style={inputStyle}>
             <option value="">Entidad objetivo</option>
@@ -29,7 +29,7 @@ export const VeterinariasPanel: React.FC<{
           </select>
           <input aria-label="Nombre sede global" placeholder="Nombre sede" value={nueva.nombre} onChange={(e) => setNueva((c) => ({ ...c, nombre: e.target.value }))} style={inputStyle} />
           <input aria-label="Ciudad sede global" placeholder="Ciudad" value={nueva.ciudad} onChange={(e) => setNueva((c) => ({ ...c, ciudad: e.target.value }))} style={inputStyle} />
-          <input aria-label="Pais sede global" placeholder="Pais" value={nueva.pais} onChange={(e) => setNueva((c) => ({ ...c, pais: e.target.value }))} style={inputStyle} />
+          <input aria-label="Pais sede global" placeholder="País" value={nueva.pais} onChange={(e) => setNueva((c) => ({ ...c, pais: e.target.value }))} style={inputStyle} />
           <input aria-label="Correo sede global" placeholder="Correo contacto" value={nueva.emailContacto} onChange={(e) => setNueva((c) => ({ ...c, emailContacto: e.target.value }))} style={inputStyle} />
           <Button onClick={onCreate} disabled={Boolean(nuevaError) || actionState.crearSede}>Crear sede</Button>
         </section>
@@ -38,7 +38,13 @@ export const VeterinariasPanel: React.FC<{
 
       <Card className="premium-card">
         <SectionHeader title="Sedes registradas" description="Detalle operativo, entidad asociada, veterinarios vinculados y consumo." />
-        {data.veterinarias.length === 0 ? <EmptyState titulo="Sin veterinarias" mensaje="Las sedes globales apareceran aqui cuando existan." /> : null}
+        {data.veterinarias.length === 0 ? (
+          <EmptyState
+            variant="controlled"
+            titulo="Sin sedes globales"
+            mensaje="Las veterinarias aparecerán aquí con entidad objetivo, equipo vinculado y consumo cuando existan."
+          />
+        ) : null}
         <ul style={listStyle} className="mt-4">
           {data.veterinarias.map((sede) => {
             const vets = data.relations.vetsBySede.get(sede.id) ?? [];

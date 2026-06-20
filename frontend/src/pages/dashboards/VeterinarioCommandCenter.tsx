@@ -156,7 +156,7 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
         stats={[
           { label: 'Pacientes', value: loading ? '...' : pacientes.length, hint: 'Expedientes activos', tone: 'accent' },
           { label: 'Consultas', value: loading ? '...' : consultas.length, hint: `${consultasAprobadas} con SOAP aprobado`, tone: 'success' },
-          { label: 'Citas hoy', value: loading ? '...' : citasHoy.length, hint: `${citasProximas2h.data?.length ?? 0} proximas 2h`, tone: 'info' },
+          { label: 'Citas hoy', value: loading ? '...' : citasHoy.length, hint: `${citasProximas2h.data?.length ?? 0} próximas 2h`, tone: 'info' },
           { label: 'Vacunas', value: pendientesVacunas, hint: `${vacunas.data?.vencidas ?? 0} vencidas`, tone: pendientesVacunas > 0 ? 'warn' : 'success' },
         ]}
       />

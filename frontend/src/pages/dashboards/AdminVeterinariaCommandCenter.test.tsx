@@ -62,16 +62,16 @@ function renderCenter() {
 }
 
 describe('AdminVeterinariaCommandCenter', () => {
-  it('muestra operacion de clinica y no modulos de entidad/superadmin', async () => {
+  it('muestra operación de clínica y no módulos de entidad/superadmin', async () => {
     renderCenter();
 
     expect(await screen.findByTestId('admin-veterinaria-command-center')).toBeInTheDocument();
-    expect(screen.getByText(/Operacion de Clinica/i)).toBeInTheDocument();
+    expect(screen.getByText(/Operaci[oó]n de Cl[ií]nica/i)).toBeInTheDocument();
     expect(screen.getByText(/Control de sede/i)).toBeInTheDocument();
     expect(screen.getAllByText(/^Veterinarias$/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/^Equipo clinico$/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Equipo cl[ií]nico$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Pacientes$/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/^Suscripcion$/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Suscripci[oó]n$/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Plan, consumo y estado/i)).toBeInTheDocument();
     expect(screen.queryByText(/Vista entidad/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Soporte plataforma/i)).not.toBeInTheDocument();

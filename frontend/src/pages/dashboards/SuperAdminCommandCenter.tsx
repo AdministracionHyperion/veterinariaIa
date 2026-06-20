@@ -33,16 +33,16 @@ const SuperAdminCommandCenter: React.FC<SuperAdminCommandCenterProps> = ({ me })
     <CommandCenterShell testId="superadmin-command-center">
       <CommandHero
         variant="platform"
-        eyebrow="Operacion Plataforma"
-        title="Soporte global sin operar como tenant clinico."
-        description="Panel para administrar entidades, veterinarias, usuarios, planes, suscripciones, auditoria y configuracion. Las integraciones no activas se muestran como estados premium, no como placeholders rotos."
+        eyebrow="Operación Plataforma"
+        title="Soporte global sin operar como tenant clínico."
+        description="Panel para administrar entidades, veterinarias, usuarios, planes, suscripciones, auditoría y configuración. Las integraciones no activas se muestran como estados premium, no como placeholders rotos."
         action={
           <>
             <PrimaryLink to="/admin" icon={<ShieldCheck className="h-4 w-4" />}>
               Soporte plataforma
             </PrimaryLink>
             <PrimaryLink to="/configuracion" icon={<Settings className="h-4 w-4" />}>
-              Configuracion
+              Configuración
             </PrimaryLink>
           </>
         }
@@ -50,26 +50,26 @@ const SuperAdminCommandCenter: React.FC<SuperAdminCommandCenterProps> = ({ me })
 
       <StatStrip
         stats={[
-          { label: 'Modulos globales', value: modules.length, hint: 'Capacidades visibles', tone: 'accent' },
+          { label: 'Módulos globales', value: modules.length, hint: 'Capacidades visibles', tone: 'accent' },
           { label: 'Configurables', value: pendingModules.length, hint: 'Pendientes o listos para habilitar', tone: 'warn' },
           { label: 'Consultas globales', value: metricas.data?.consultas ?? 0, hint: 'Lectura de plataforma', tone: 'info' },
-          { label: 'Auditoria', value: 'Activa', hint: 'Ruta controlada', tone: 'success' },
+          { label: 'Auditoría', value: 'Activa', hint: 'Ruta controlada', tone: 'success' },
         ]}
       />
 
       <ModuleGrid
-        title="Gestion centralizada"
-        description="Entidades, veterinarias, miembros, auditoria y configuracion desde soporte plataforma."
+        title="Gestión centralizada"
+        description="Entidades, veterinarias, miembros, auditoría y configuración desde soporte plataforma."
         modules={platformModules}
       />
       <ModuleGrid
         title="Planes, suscripciones y cobros"
-        description="Wompi productivo no se activa aqui; los modulos no listos quedan como operacion administrada."
+        description="Wompi productivo no se activa aquí; los módulos no listos quedan como operación administrada."
         modules={billingModules}
       />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.85fr]">
-        <InsightPanel title="Estados de plataforma" description="Modulo no activo no significa pantalla rota. Cada estado queda explicitado.">
+        <InsightPanel title="Estados de plataforma" description="Módulo no activo no significa pantalla rota. Cada estado queda explicitado.">
           <div className="space-y-3">
             {pendingModules.map((module) => (
               <div key={module.id} className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
@@ -89,18 +89,18 @@ const SuperAdminCommandCenter: React.FC<SuperAdminCommandCenterProps> = ({ me })
               <Activity className="h-5 w-5 text-[var(--accent)]" />
               <p className="mt-3 text-sm font-black text-slate-900">Jobs/sistema</p>
               <p className="mt-1 text-sm leading-6 text-slate-500">
-                Capacidad interna oculta de navegacion publica. No se ejecutan jobs reales desde este dashboard.
+                Capacidad interna oculta de navegación pública. No se ejecutan jobs reales desde este dashboard.
               </p>
             </div>
             <Link to="/auditoria" className="premium-card premium-card-hover block p-4">
               <ShieldCheck className="h-5 w-5 text-[var(--accent)]" />
-              <p className="mt-3 text-sm font-black text-slate-900">Auditoria</p>
+              <p className="mt-3 text-sm font-black text-slate-900">Auditoría</p>
               <p className="mt-1 text-xs text-slate-500">Ruta controlada para trazabilidad global.</p>
             </Link>
             <Link to="/suscripciones" className="premium-card premium-card-hover block p-4">
               <CreditCard className="h-5 w-5 text-[var(--accent)]" />
               <p className="mt-3 text-sm font-black text-slate-900">Suscripciones</p>
-              <p className="mt-1 text-xs text-slate-500">Operacion administrada desde soporte plataforma.</p>
+              <p className="mt-1 text-xs text-slate-500">Operación administrada desde soporte plataforma.</p>
             </Link>
           </div>
         </InsightPanel>

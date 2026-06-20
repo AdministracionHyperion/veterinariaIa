@@ -23,7 +23,7 @@ export const EntidadesPanel: React.FC<{
       <Card className="premium-card">
         <SectionHeader
           title="Entidades"
-          description="Listado, detalle y edicion global de entidades. No crea usuarios, claims ni suscripciones automaticamente."
+          description="Listado, detalle y edición global de entidades. No crea usuarios, claims ni suscripciones automáticamente."
         />
         <section aria-label="Crear entidad global" className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           <input aria-label="Nombre entidad global" placeholder="Nombre" value={nueva.nombre} onChange={(e) => setNueva((c) => ({ ...c, nombre: e.target.value }))} style={inputStyle} />
@@ -39,7 +39,13 @@ export const EntidadesPanel: React.FC<{
 
       <Card className="premium-card">
         <SectionHeader title="Entidades globales" description="Sedes, consumo y estado asociado por entidad." />
-        {data.entidades.length === 0 ? <EmptyState titulo="Sin entidades" mensaje="Cuando existan entidades, se listaran con su estado operativo." /> : null}
+        {data.entidades.length === 0 ? (
+          <EmptyState
+            variant="controlled"
+            titulo="Sin entidades registradas"
+            mensaje="La consola está lista para crear y auditar entidades globales sin crear usuarios ni claims automáticamente."
+          />
+        ) : null}
         <ul style={listStyle} className="mt-4">
           {data.entidades.map((entidad) => {
             const sedes = data.relations.sedesByEntidad.get(entidad.id) ?? [];

@@ -59,10 +59,10 @@ describe('BusinessOverview', () => {
     expect(await screen.findByText('Plan, consumo y estado')).toBeInTheDocument();
     expect(screen.getByText('Consumo agregado entidad')).toBeInTheDocument();
     expect(await screen.findByText('plan-pro')).toBeInTheDocument();
-    expect(screen.getByText('Al dia')).toBeInTheDocument();
+    expect(screen.getByText('Al día')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: /uso del plan/i })).toHaveAttribute('aria-valuenow', '80');
     expect(screen.getByText(/Alerta: consumo alto del plan/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /gestionar suscripcion/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /gestionar suscripci[o\u00f3]n/i })).toBeInTheDocument();
   });
 
   it('separa consumo de veterinaria y no muestra CTA de plan al veterinario', async () => {
@@ -74,12 +74,12 @@ describe('BusinessOverview', () => {
       planOwnerId: 'vetclin_1',
     });
     expect(await screen.findByText('Consumo de veterinaria')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /gestionar suscripcion/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /gestionar suscripci[o\u00f3]n/i })).toBeInTheDocument();
     adminView.unmount();
 
     renderOverview('veterinario', { rol: 'veterinario', orgId: 'orgA' });
     expect(await screen.findByText('Consumo personal/cuenta')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /gestionar suscripcion/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /gestionar suscripci[o\u00f3]n/i })).not.toBeInTheDocument();
   });
 
   it('admin_veterinaria con plan heredado ve estado sin CTA de gestion', async () => {
@@ -93,7 +93,7 @@ describe('BusinessOverview', () => {
     });
 
     expect(await screen.findByText('Consumo de veterinaria')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /gestionar suscripcion/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /gestionar suscripci[o\u00f3]n/i })).not.toBeInTheDocument();
     expect(screen.getByText(/Plan heredado de la entidad/i)).toBeInTheDocument();
   });
 });

@@ -100,11 +100,11 @@ describe('Navbar (roles y entidad)', () => {
     expect(screen.getByRole('link', { name: /brigadas/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /entidad/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /veterinarias/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /suscripcion/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /suscripci[o\u00f3]n/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /soporte plataforma/i })).not.toBeInTheDocument();
   });
 
-  it('vet independiente conserva acceso a su suscripcion propia', () => {
+  it('vet independiente conserva acceso a su suscripción propia', () => {
     mockUseMe.mockReturnValue({
       data: { ...meAdmin, rol: 'vet', orgId: null },
       isLoading: false,
@@ -112,7 +112,7 @@ describe('Navbar (roles y entidad)', () => {
     });
     renderNavbar();
     expect(screen.getByRole('link', { name: /pacientes/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /suscripcion/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /suscripci[o\u00f3]n/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /entidad/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /veterinarias/i })).not.toBeInTheDocument();
   });
@@ -123,7 +123,7 @@ describe('Navbar (roles y entidad)', () => {
     expect(screen.getByRole('link', { name: /sedes/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^brigadas$/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /veterinarias/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /suscripcion/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /suscripci[o\u00f3]n/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /pacientes/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^agenda$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^vacunas$/i })).not.toBeInTheDocument();
@@ -175,7 +175,7 @@ describe('Navbar (roles y entidad)', () => {
     expect(screen.getByText('Admin Veterinaria')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /veterinarias/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /pacientes/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /suscripcion/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /suscripci[o\u00f3]n/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /vista entidad/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /soporte plataforma/i })).not.toBeInTheDocument();
   });
@@ -237,7 +237,7 @@ describe('Navbar (roles y entidad)', () => {
     expect(screen.queryByRole('link', { name: /nuevo paciente/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /entidad/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /veterinarias/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /suscripcion/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /suscripci[o\u00f3]n/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /soporte plataforma/i })).not.toBeInTheDocument();
   });
 });

@@ -37,15 +37,15 @@ describe('SuperAdminCommandCenter', () => {
     renderCenter();
 
     expect(await screen.findByTestId('superadmin-command-center')).toBeInTheDocument();
-    expect(screen.getByText(/Operacion Plataforma/i)).toBeInTheDocument();
+    expect(screen.getByText(/Operaci[oó]n Plataforma/i)).toBeInTheDocument();
     expect(screen.getAllByText(/^Entidades$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Veterinarias$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Usuarios y miembros$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Planes$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Suscripciones$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Pagos y cobros$/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Gestion centralizada/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Configuracion pendiente/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Gesti[oó]n centralizada/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Configuraci[oó]n pendiente/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Nueva consulta/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/^Pacientes$/i)).not.toBeInTheDocument();
   });

@@ -22,10 +22,10 @@ export const ModulePlaceholder: React.FC<ModulePlaceholderProps> = ({
     <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/15 bg-white/12 text-white">
       <Info className="h-5 w-5" />
     </div>
-    <p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-100">Operacion centralizada</p>
+    <p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-100">Operación centralizada</p>
     <h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">{title}</h1>
     <p className="mt-3 max-w-2xl text-sm leading-7 text-white/78">
-      {description} Gestion administrada por soporte plataforma.
+      {description} Gestión administrada por soporte plataforma.
     </p>
     <div className="mt-6">
       <Link
@@ -47,7 +47,7 @@ export const NotFound: React.FC = () => (
     <p className="text-xs font-black uppercase tracking-[0.18em] text-amber-100">404</p>
     <h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">Ruta no encontrada</h1>
     <p className="mt-3 max-w-2xl text-sm leading-7 text-white/78">
-      Esta direccion no existe o no esta disponible para el rol actual.
+      Esta dirección no existe o no está disponible para el rol actual.
     </p>
     <div className="mt-6">
       <Link

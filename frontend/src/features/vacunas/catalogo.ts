@@ -80,8 +80,8 @@ export const vacunasCatalogoPorEspecie = (
 };
 
 export const etiquetaIntervalo = (dias?: number): string => {
-  if (!dias) return 'Segun criterio medico';
+  if (!dias) return 'Según criterio médico';
   if (dias === 365) return 'Cada 12 meses';
   if (dias % 30 === 0) return `Cada ${dias / 30} meses`;
-  return `Cada ${dias} dias`;
+  return `Cada ${dias} días`;
 };

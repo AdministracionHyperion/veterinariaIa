@@ -27,7 +27,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
         <FileSearch className="mx-auto mb-2 h-8 w-8 text-slate-300" />
         <p className="text-sm font-semibold text-slate-600">No hay notas SOAP generadas para esta consulta.</p>
         <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
-          Cuando exista una nota clinica, se mostrara aqui en formato Subjetivo, Objetivo, Analisis y Plan.
+          Cuando exista una nota clínica, se mostrará aquí en formato Subjetivo, Objetivo, Análisis y Plan.
         </p>
       </div>
     );
@@ -100,7 +100,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
         <div>
           <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-100">Expediente inteligente</p>
           <h3 className="mt-1 font-black text-white">Nota Medica SOAP</h3>
-          <p className="text-xs text-white/70">Estructura clinica editable, compatible con texto existente.</p>
+          <p className="text-xs text-white/70">Estructura clínica editable, compatible con texto existente.</p>
         </div>
         {onSave && (
           <div className="flex flex-wrap gap-2">

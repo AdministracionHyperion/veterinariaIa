@@ -15,21 +15,27 @@ export const PlanesPanel: React.FC<{
     <Card className="premium-card">
       <SectionHeader
         title="Planes"
-        description="Catalogo comercial real. Define reglas comerciales; no ejecuta cobros ni checkout por si solo."
+        description="Catálogo comercial controlado. Define reglas comerciales; no ejecuta cobros ni checkout por sí solo."
       />
       <section aria-label="Crear plan" className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-6">
         <input aria-label="Nombre del plan" placeholder="Nombre" value={draft.nombre} onChange={(e) => setDraft((c) => ({ ...c, nombre: e.target.value }))} style={inputStyle} />
         <input aria-label="Precio mensual" type="number" value={draft.precioMensualCOP} onChange={(e) => setDraft((c) => ({ ...c, precioMensualCOP: Number(e.target.value) }))} style={inputStyle} />
         <input aria-label="Precio anual" type="number" value={draft.precioAnualCOP} onChange={(e) => setDraft((c) => ({ ...c, precioAnualCOP: Number(e.target.value) }))} style={inputStyle} />
-        <input aria-label="Asientos maximos" type="number" value={draft.asientosMax} onChange={(e) => setDraft((c) => ({ ...c, asientosMax: Number(e.target.value) }))} style={inputStyle} />
+        <input aria-label="Asientos máximos" type="number" value={draft.asientosMax} onChange={(e) => setDraft((c) => ({ ...c, asientosMax: Number(e.target.value) }))} style={inputStyle} />
         <input aria-label="Limite historias por mes" type="number" value={draft.limiteHistoriasMes} onChange={(e) => setDraft((c) => ({ ...c, limiteHistoriasMes: Number(e.target.value) }))} style={inputStyle} />
         <Button onClick={onCreate} disabled={!draft.nombre.trim() || actionState.crearPlan}>Crear plan</Button>
       </section>
       <p className="mt-3 text-sm text-[var(--muted)]">Wompi real permanece server-side y no se activa desde este formulario.</p>
     </Card>
     <Card className="premium-card">
-      <SectionHeader title="Catalogo de planes" description="Planes activos e inactivos visibles para soporte plataforma." />
-      {planes.length === 0 ? <EmptyState titulo="Sin planes" mensaje="Crea un plan para administrar limites, asientos y precios." /> : null}
+      <SectionHeader title="Catálogo de planes" description="Planes activos e inactivos visibles para soporte plataforma." />
+      {planes.length === 0 ? (
+        <EmptyState
+          variant="controlled"
+          titulo="Catálogo listo para activar"
+          mensaje="Aún no hay planes publicados. El módulo queda preparado para cargar límites, asientos y precios cuando se apruebe la oferta comercial."
+        />
+      ) : null}
       <ul style={listStyle} className="mt-4">
         {planes.map((plan) => (
           <li key={plan.id} style={itemStyle}>

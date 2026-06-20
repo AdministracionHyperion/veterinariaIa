@@ -79,7 +79,7 @@ describe('features/vacunas/api', () => {
   });
 
   it('helpers de presentacion', () => {
-    expect(etiquetaEstadoVacuna('proxima_a_vencer')).toBe('Proxima');
+    expect(etiquetaEstadoVacuna('proxima_a_vencer')).toBe('Próxima');
     expect(etiquetaEstadoVacuna('vencida')).toBe('Vencida');
     expect(fechaVacuna({ id: 'v1', pacienteId: 'p1', nombre: 'X', aplicada: '2026-01-01' })).toBe(
       '2026-01-01',

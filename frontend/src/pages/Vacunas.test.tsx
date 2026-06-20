@@ -16,7 +16,7 @@ vi.mock('../hooks/usePacientes', () => ({
 vi.mock('../features/vacunas/api', () => ({
   listarVacunas: vi.fn(),
   marcarVacunaAplicada: vi.fn(),
-  etiquetaEstadoVacuna: (e?: string) => (e === 'vencida' ? 'Vencida' : 'Proxima'),
+  etiquetaEstadoVacuna: (e?: string) => (e === 'vencida' ? 'Vencida' : 'Próxima'),
   toDateInput: (iso?: string) => (iso ? iso.slice(0, 10) : ''),
 }));
 

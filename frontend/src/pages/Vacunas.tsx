@@ -19,9 +19,9 @@ const inputClasses =
 
 const ESTADOS: Array<{ value: EstadoVacuna | ''; label: string }> = [
   { value: '', label: 'Todos' },
-  { value: 'proxima_a_vencer', label: 'Proximas' },
+  { value: 'proxima_a_vencer', label: 'Próximas' },
   { value: 'vencida', label: 'Vencidas' },
-  { value: 'al_dia', label: 'Al dia' },
+  { value: 'al_dia', label: 'Al día' },
 ];
 
 const ESPECIES: Array<Paciente['especie'] | ''> = ['', 'perro', 'gato', 'ave', 'reptil', 'otro'];

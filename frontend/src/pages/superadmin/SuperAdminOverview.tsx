@@ -24,18 +24,18 @@ export const SuperAdminOverview: React.FC<{ data: SuperAdminDataset }> = ({ data
         <Card className="premium-card">
           <SectionHeader
             title="Mapa operativo de plataforma"
-            description="Accesos directos a modulos reales de administracion global. Cada modulo conserva RBAC server-side."
+            description="Accesos directos a módulos reales de administración global. Cada módulo conserva RBAC server-side."
           />
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {[
               ['Entidades', '/admin?panel=entidades', 'Alta, detalle, estado, sedes y consumo asociado.'],
               ['Veterinarias', '/admin?panel=veterinarias', 'Sedes globales, miembros vinculados y scope entidad.'],
-              ['Usuarios', '/admin?panel=usuarios', 'Roles V2, bloqueo/reactivacion y self-damage bloqueado.'],
-              ['Planes', '/planes', 'Catalogo comercial sin activar pagos reales.'],
+              ['Usuarios', '/admin?panel=usuarios', 'Roles V2, bloqueo/reactivación y self-damage bloqueado.'],
+              ['Planes', '/planes', 'Catálogo comercial sin activar pagos reales.'],
               ['Suscripciones', '/suscripciones', 'Estado, vigencia, owner y uso/consumo.'],
               ['Pagos', '/admin?panel=pagos', 'Estado Wompi server-side y checkout no habilitado globalmente.'],
-              ['Auditoria', '/auditoria', 'Eventos criticos y trazabilidad.'],
-              ['Configuracion', '/configuracion', 'Defaults operativos e integraciones en modo seguro.'],
+              ['Auditoría', '/auditoria', 'Eventos críticos y trazabilidad.'],
+              ['Configuración', '/configuracion', 'Defaults operativos e integraciones en modo seguro.'],
             ].map(([label, to, copy]) => (
               <Link key={label} to={to} className="premium-card premium-card-hover block p-4">
                 <strong className="text-[var(--text)]">{label}</strong>
@@ -51,15 +51,15 @@ export const SuperAdminOverview: React.FC<{ data: SuperAdminDataset }> = ({ data
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
               <p className="text-xs font-black uppercase tracking-[0.12em] text-[var(--muted)]">Alertas</p>
               <strong className="mt-1 block text-2xl text-[var(--text)]">{alertas}</strong>
-              <p className="mt-1 text-sm text-[var(--muted)]">Usuarios bloqueados + solicitudes tecnicas pendientes.</p>
+              <p className="mt-1 text-sm text-[var(--muted)]">Usuarios bloqueados + solicitudes técnicas pendientes.</p>
             </div>
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
-              <p className="text-xs font-black uppercase tracking-[0.12em] text-[var(--muted)]">Facturacion</p>
+              <p className="text-xs font-black uppercase tracking-[0.12em] text-[var(--muted)]">Facturación</p>
               <strong className="mt-1 block text-2xl text-[var(--text)]">{data.suscripciones.length}</strong>
               <p className="mt-1 text-sm text-[var(--muted)]">Suscripciones observadas. Wompi real no se activa desde esta consola.</p>
             </div>
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
-              <p className="text-xs font-black uppercase tracking-[0.12em] text-[var(--muted)]">Auditoria</p>
+              <p className="text-xs font-black uppercase tracking-[0.12em] text-[var(--muted)]">Auditoría</p>
               <strong className="mt-1 block text-2xl text-[var(--text)]">{data.auditoria.length}</strong>
               <p className="mt-1 text-sm text-[var(--muted)]">Eventos recientes listados por API.</p>
             </div>

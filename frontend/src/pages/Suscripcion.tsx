@@ -37,7 +37,7 @@ const Suscripcion: React.FC = () => {
 
   const pagar = async () => {
     if (!checkoutOk) {
-      setError('Pagos en linea no configurados para esta cuenta.');
+      setError('Pagos en línea no configurados para esta cuenta.');
       return;
     }
     if (!planId) {
@@ -60,7 +60,7 @@ const Suscripcion: React.FC = () => {
     <div className="mx-auto grid max-w-5xl gap-5">
       <div className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_18px_45px_-32px_rgba(15,23,42,0.45)]">
         <p className="text-xs font-bold uppercase tracking-wider text-[#0F6E56]">Cuenta y plan</p>
-        <h1 className="mt-2 text-2xl font-black tracking-tight text-slate-950">Suscripcion</h1>
+        <h1 className="mt-2 text-2xl font-black tracking-tight text-slate-950">Suscripción</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
           Plan, consumo, estado de cuenta y checkout seguro para la cuenta activa.
         </p>
@@ -87,7 +87,7 @@ const Suscripcion: React.FC = () => {
             </p>
             {!checkoutOk && pagosConfig.data && (
               <p className="mt-2 text-sm font-medium text-amber-700">
-                Pagos en linea no configurados. El checkout permanece deshabilitado hasta configurar Wompi.
+                Pagos en línea no configurados. El checkout permanece deshabilitado hasta configurar Wompi.
               </p>
             )}
           </div>
@@ -123,9 +123,9 @@ const Suscripcion: React.FC = () => {
                 </select>
               </label>
               <label className="grid gap-2">
-                <span className="text-sm font-bold text-slate-800">Ciclo de facturacion</span>
+                <span className="text-sm font-bold text-slate-800">Ciclo de facturación</span>
                 <select
-                  aria-label="Ciclo de facturacion"
+                  aria-label="Ciclo de facturación"
                   value={ciclo}
                   onChange={(e) => {
                     setCiclo(e.target.value as CicloFacturacion);
@@ -164,7 +164,7 @@ const Suscripcion: React.FC = () => {
                 Checkout listo (referencia <code>{checkout.reference}</code>).
               </p>
               <p className="mt-1">
-                Firma de integridad generada server-side. En produccion se abre el widget de Wompi
+                Firma de integridad generada server-side. En producción se abre el widget de Wompi
                 con esta referencia y firma.
               </p>
             </div>
@@ -173,8 +173,8 @@ const Suscripcion: React.FC = () => {
       </Card>
       ) : (
         <Card>
-          <section aria-label="Suscripcion heredada" className="space-y-2">
-            <h2 className="text-base font-black text-slate-900">Suscripcion solo lectura</h2>
+          <section aria-label="Suscripción heredada" className="space-y-2">
+            <h2 className="text-base font-black text-slate-900">Suscripción solo lectura</h2>
             <p className="text-sm leading-6 text-slate-500">
               Esta veterinaria opera con un plan heredado. Puedes consultar consumo y estado de cuenta,
               pero no cambiar plan, pagar ni configurar Wompi desde este perfil.

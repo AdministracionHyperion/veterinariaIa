@@ -48,7 +48,7 @@ const MetricsPanel: React.FC<{ rol?: Rol | null }> = ({ rol }) => {
     { label: 'Citas realizadas', valor: m.citasRealizadas ?? 0 },
     { label: 'No asistio', valor: m.citasNoAsistio ?? 0 },
     { label: 'Vacunas vencidas', valor: m.vacunasVencidas ?? 0 },
-    { label: 'Vacunas proximas', valor: m.vacunasProximas ?? 0 },
+    { label: 'Vacunas próximas', valor: m.vacunasProximas ?? 0 },
     { label: 'Cumplimiento vacunas', valor: `${m.cumplimientoVacunacion ?? 100}%` },
   ];
 

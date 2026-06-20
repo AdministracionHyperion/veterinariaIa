@@ -61,13 +61,13 @@ describe('AdminEntidadCommandCenter', () => {
     renderCenter();
 
     expect(await screen.findByTestId('admin-entidad-command-center')).toBeInTheDocument();
-    expect(screen.getByText(/Operacion Multi-sede/i)).toBeInTheDocument();
+    expect(screen.getByText(/Operaci[oó]n Multi-sede/i)).toBeInTheDocument();
     expect(screen.getAllByText(/^Sedes$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Veterinarios por sede$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Freelancers$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Consumo consolidado$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Cobertura territorial/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Configuracion pendiente/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Configuraci[oó]n pendiente/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Soporte plataforma/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nueva consulta/i)).not.toBeInTheDocument();
   });

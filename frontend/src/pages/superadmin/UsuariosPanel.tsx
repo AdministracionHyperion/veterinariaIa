@@ -40,7 +40,13 @@ export const UsuariosPanel: React.FC<{
         </select>
         <input aria-label="Filtrar usuarios por scope" placeholder="Buscar entidad, sede, cuenta u org" value={scopeFiltro} onChange={(e) => setScopeFiltro(e.target.value)} style={inputStyle} />
       </div>
-      {filtrados.length === 0 ? <EmptyState titulo="Sin usuarios para el filtro" mensaje="Ajusta rol o scope para revisar miembros globales." /> : null}
+      {filtrados.length === 0 ? (
+        <EmptyState
+          variant="controlled"
+          titulo="Sin usuarios para el filtro"
+          mensaje="Ajusta rol o scope para revisar miembros globales sin relajar permisos."
+        />
+      ) : null}
       <ul style={listStyle} className="mt-4">
         {filtrados.map((miembro) => {
           const actual = esCuentaActual(data.me, miembro);

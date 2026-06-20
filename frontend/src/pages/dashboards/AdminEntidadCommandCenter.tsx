@@ -34,7 +34,7 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
     <CommandCenterShell testId="admin-entidad-command-center">
       <CommandHero
         variant="entity"
-        eyebrow="Operacion Multi-sede"
+        eyebrow="Operación Multi-sede"
         title="Gestiona sedes, veterinarios, brigadas y consumo maestro."
         description="Centro de mando para entidades con varias veterinarias o profesionales vinculados. Prioriza alcance territorial, consumo consolidado y salud operativa por sede."
         action={
@@ -61,19 +61,19 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.9fr]">
         <InsightPanel
           title="Mapa operativo sin mapas avanzados"
-          description="Cobertura territorial queda representada como modulo pendiente profesional, sin implementar mapas P2."
+          description="Cobertura territorial queda representada como módulo pendiente profesional, sin implementar mapas P2."
           action={<Link to="/entidad" className="text-sm font-black text-[var(--accent)]">Gestionar sedes</Link>}
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <Map className="h-5 w-5 text-[var(--accent)]" />
               <p className="mt-3 text-sm font-black text-slate-900">Cobertura territorial</p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">Configuracion pendiente; se muestra como capacidad preparada, no como pantalla rota.</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">Configuración pendiente; se muestra como capacidad preparada, no como pantalla rota.</p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <Users className="h-5 w-5 text-[var(--accent)]" />
               <p className="mt-3 text-sm font-black text-slate-900">Freelancers directos</p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">Lectura segura cuando el modelo V2 trae vinculos directos a entidad.</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">Lectura segura cuando el modelo V2 trae vínculos directos a entidad.</p>
             </div>
           </div>
         </InsightPanel>
@@ -82,13 +82,13 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
       </div>
 
       <ModuleGrid
-        title="Gestion multi-sede"
-        description="Sedes, veterinarios, brigadas, metricas y cobertura segun capacidades del rol."
+        title="Gestión multi-sede"
+        description="Sedes, veterinarios, brigadas, métricas y cobertura según capacidades del rol."
         modules={multiSedeModules}
       />
       <ModuleGrid
         title="Plan maestro y consumo"
-        description="Suscripcion maestra y consumo consolidado de sedes propias y freelancers directos."
+        description="Suscripción maestra y consumo consolidado de sedes propias y freelancers directos."
         modules={billingModules}
       />
 
