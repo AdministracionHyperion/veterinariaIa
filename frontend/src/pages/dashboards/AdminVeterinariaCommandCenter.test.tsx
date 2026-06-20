@@ -72,11 +72,14 @@ describe('AdminVeterinariaCommandCenter', () => {
     expect(hero).not.toHaveClass('premium-card');
     expect(screen.getByText(/Operaci[oó]n de Cl[ií]nica/i)).toBeInTheDocument();
     expect(screen.getByText(/Control de sede/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/^Veterinarias$/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Centro de mando/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sede, equipo y operaci[oó]n/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/^Mi veterinaria$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Equipo cl[ií]nico$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Pacientes$/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/^Suscripci[oó]n$/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Consumo y plan$/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Plan, consumo y estado/i)).toBeInTheDocument();
+    expect(screen.getByText(/Prioridades operativas/i)).toBeInTheDocument();
     expect(screen.queryByText(/Vista entidad/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Soporte plataforma/i)).not.toBeInTheDocument();
   });
