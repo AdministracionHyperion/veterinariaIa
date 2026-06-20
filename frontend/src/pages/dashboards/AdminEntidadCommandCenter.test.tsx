@@ -61,6 +61,10 @@ describe('AdminEntidadCommandCenter', () => {
     renderCenter();
 
     expect(await screen.findByTestId('admin-entidad-command-center')).toBeInTheDocument();
+    const hero = screen.getByText(/Gestiona sedes/i).closest('section');
+    expect(hero).toBeTruthy();
+    expect(hero).toHaveClass('command-hero');
+    expect(hero).not.toHaveClass('premium-card');
     expect(screen.getByText(/Operaci[oó]n Multi-sede/i)).toBeInTheDocument();
     expect(screen.getAllByText(/^Sedes$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Veterinarios por sede$/i).length).toBeGreaterThan(0);

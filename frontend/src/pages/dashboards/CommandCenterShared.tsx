@@ -60,16 +60,12 @@ export const CommandHero: React.FC<{
   action?: React.ReactNode;
   variant: 'clinical' | 'clinic' | 'entity' | 'platform';
 }> = ({ eyebrow, title, description, action, variant }) => {
-  const variantClass =
-    variant === 'clinical'
-      ? 'command-hero text-white'
-      : variant === 'platform'
-        ? 'command-hero text-white'
-        : 'premium-card bg-white';
-  const textClass = variant === 'clinical' || variant === 'platform' ? 'text-white/78' : 'text-slate-600';
-  const titleClass = variant === 'clinical' || variant === 'platform' ? 'text-white' : 'text-slate-950';
+  const elevatedHero = ['clinical', 'clinic', 'entity', 'platform'].includes(variant);
+  const variantClass = elevatedHero ? 'command-hero text-white' : 'premium-card bg-white';
+  const textClass = elevatedHero ? 'text-white/78' : 'text-slate-600';
+  const titleClass = elevatedHero ? 'text-white' : 'text-slate-950';
   const badgeClass =
-    variant === 'clinical' || variant === 'platform'
+    elevatedHero
       ? 'border-white/15 bg-white/10 text-white'
       : 'border-[color-mix(in_srgb,var(--accent)_20%,transparent)] bg-[var(--accent-soft)] text-[var(--accent)]';
 
