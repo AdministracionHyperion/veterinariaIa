@@ -84,10 +84,20 @@ const getSpeciesLabel = (esp: string) => {
 const pickModules = (modules: RoleModule[], ids: string[]) =>
   ids.map((id) => modules.find((module) => module.id === id)).filter((module): module is RoleModule => !!module);
 
-const CompactConsultaAction: React.FC<{ to: string; children: React.ReactNode }> = ({ to, children }) => (
+const CompactConsultaAction: React.FC<{
+  to: string;
+  children: React.ReactNode;
+  primary?: boolean;
+  ariaLabel?: string;
+}> = ({ to, children, primary = false, ariaLabel }) => (
   <Link
     to={to}
-    className="inline-flex shrink-0 items-center rounded-full border border-[color-mix(in_srgb,var(--accent)_18%,var(--border))] bg-white px-3 py-1.5 text-xs font-bold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
+    aria-label={ariaLabel}
+    className={`inline-flex shrink-0 items-center rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+      primary
+        ? 'border border-transparent bg-[var(--accent)] text-white shadow-[var(--shadow-accent)] hover:bg-[var(--accent-strong)]'
+        : 'border border-[color-mix(in_srgb,var(--accent)_18%,var(--border))] bg-white text-[var(--accent)] hover:bg-[var(--accent-soft)]'
+    }`}
   >
     {children}
   </Link>
@@ -95,16 +105,27 @@ const CompactConsultaAction: React.FC<{ to: string; children: React.ReactNode }>
 
 const ConsultaRecienteRow: React.FC<{
   consulta: Consulta;
+  paciente?: Paciente;
   patientName: string;
-}> = ({ consulta, patientName }) => {
+}> = ({ consulta, paciente, patientName }) => {
   const aprobada = isConsultaAprobada(consulta);
   const detallePath = consultaDetailPath(consulta);
+  const pacientePath = `/pacientes/${paciente?.id ?? consulta.pacienteId}`;
+  const propietario = paciente?.propietario;
+  const puedeEnviarEmail = Boolean(propietario?.email);
+  const puedeEnviarWhatsApp = Boolean(propietario?.whatsapp || propietario?.telefono);
 
   return (
     <article className="py-4" data-testid={`consulta-reciente-${consulta.id}`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <Link to={detallePath} className="min-w-0 flex-1">
-          <p className="truncate text-sm font-black text-slate-900">{patientName}</p>
+        <Link
+          to={pacientePath}
+          className="group min-w-0 flex-1"
+          aria-label={`Abrir ficha de ${patientName}`}
+        >
+          <p className="truncate text-sm font-black text-slate-900 group-hover:text-[var(--accent)]">
+            {patientName}
+          </p>
           <p className="mt-0.5 text-xs text-slate-500">{formatClinicalDateTime(consulta.fechaHora)}</p>
         </Link>
         <span
@@ -117,10 +138,31 @@ const ConsultaRecienteRow: React.FC<{
       </div>
       {aprobada ? (
         <div className="mt-3 flex flex-wrap gap-2">
-          <CompactConsultaAction to={detallePath}>Ver SOAP</CompactConsultaAction>
-          <CompactConsultaAction to={consultaDocumentPath(consulta, 'pdf')}>PDF</CompactConsultaAction>
-          <CompactConsultaAction to={consultaDocumentPath(consulta, 'email')}>Email demo</CompactConsultaAction>
-          <CompactConsultaAction to={consultaDocumentPath(consulta, 'whatsapp')}>WhatsApp seguro</CompactConsultaAction>
+          <CompactConsultaAction to={detallePath} primary>
+            Ver SOAP
+          </CompactConsultaAction>
+          <CompactConsultaAction
+            to={consultaDocumentPath(consulta, 'pdf')}
+            ariaLabel={`Preparar PDF de ${patientName}`}
+          >
+            PDF
+          </CompactConsultaAction>
+          {puedeEnviarEmail && (
+            <CompactConsultaAction
+              to={consultaDocumentPath(consulta, 'email')}
+              ariaLabel={`Preparar email demo de ${patientName}`}
+            >
+              Email demo
+            </CompactConsultaAction>
+          )}
+          {puedeEnviarWhatsApp && (
+            <CompactConsultaAction
+              to={consultaDocumentPath(consulta, 'whatsapp')}
+              ariaLabel={`Preparar WhatsApp seguro de ${patientName}`}
+            >
+              WhatsApp seguro
+            </CompactConsultaAction>
+          )}
         </div>
       ) : (
         <p className="mt-2 text-xs leading-5 text-slate-500">
@@ -201,6 +243,8 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
   const getPatientName = (pacienteId: string) =>
     formatClinicalName(pacientes.find((p) => p.id === pacienteId)?.nombre, 'Paciente');
 
+  const getPatient = (pacienteId: string) => pacientes.find((p) => p.id === pacienteId);
+
   const getPatientSpecies = (pacienteId: string): Paciente['especie'] =>
     pacientes.find((p) => p.id === pacienteId)?.especie ?? 'otro';
 
@@ -266,6 +310,7 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
                 <ConsultaRecienteRow
                   key={consulta.id}
                   consulta={consulta}
+                  paciente={getPatient(consulta.pacienteId)}
                   patientName={getPatientName(consulta.pacienteId)}
                 />
               ))}

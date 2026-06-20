@@ -5,6 +5,7 @@ import { getFeatureFlags } from '../../../lib/featureFlags';
 import { CheckCircle2, Trash2, Download, MessageCircle, Mail } from 'lucide-react';
 import { ActionBar, Button, Badge } from '../../../components/ui/Primitives';
 import type { Consulta, Paciente } from '../../../types';
+import type { ClinicalDocumentAction } from '../../../lib/clinicalDocuments';
 
 interface Props {
   consulta: Consulta;
@@ -20,6 +21,7 @@ interface Props {
   onSendWhatsApp: () => void;
   onSendEmail: () => void;
   onDownloadPDF: () => void;
+  documentIntent?: ClinicalDocumentAction | null;
 }
 
 const ConsultaActions: React.FC<Props> = ({
@@ -36,6 +38,7 @@ const ConsultaActions: React.FC<Props> = ({
   onSendWhatsApp,
   onSendEmail,
   onDownloadPDF,
+  documentIntent = null,
 }) => {
   const { data: me } = useMe();
   const puedeBorrar = puedeEliminar(me ?? null);
@@ -44,6 +47,13 @@ const ConsultaActions: React.FC<Props> = ({
   const emailRealEnabled = getFeatureFlags().emailRealEnabled;
   const esBorrador = consulta.estado === 'borrador';
   const esAprobada = consulta.estado === 'aprobada';
+  const intentStyle = (action: ClinicalDocumentAction): React.CSSProperties | undefined =>
+    documentIntent === action
+      ? {
+          boxShadow:
+            '0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent), var(--shadow-sm)',
+        }
+      : undefined;
 
   return (
     <ActionBar sticky className="w-full sm:w-auto sm:justify-end">
@@ -68,6 +78,8 @@ const ConsultaActions: React.FC<Props> = ({
             size="md"
             onClick={onSendWhatsApp}
             disabled={isSendingWhatsApp}
+            style={intentStyle('whatsapp')}
+            data-active-document-intent={documentIntent === 'whatsapp' ? 'whatsapp' : undefined}
             title="Compartir historia clínica por WhatsApp"
           >
             <MessageCircle className="h-4 w-4" />
@@ -87,13 +99,15 @@ const ConsultaActions: React.FC<Props> = ({
               }
               style={
                 emailRealEnabled
-                  ? undefined
+                  ? intentStyle('email')
                   : {
                       background: 'var(--info-soft)',
                       color: 'var(--info)',
                       border: '1px solid color-mix(in srgb, var(--info) 24%, transparent)',
+                      ...intentStyle('email'),
                     }
               }
+              data-active-document-intent={documentIntent === 'email' ? 'email' : undefined}
             >
               <Mail className="h-4 w-4" />
               {isSendingEmail ? 'Enviando...' : 'Enviar por Email'}
@@ -105,7 +119,14 @@ const ConsultaActions: React.FC<Props> = ({
             </Button>
           )}
 
-          <Button variant="primary" size="md" onClick={onDownloadPDF} title="Descargar PDF de historia clínica">
+          <Button
+            variant="primary"
+            size="md"
+            onClick={onDownloadPDF}
+            title="Descargar PDF de historia clínica"
+            style={intentStyle('pdf')}
+            data-active-document-intent={documentIntent === 'pdf' ? 'pdf' : undefined}
+          >
             <Download className="h-4 w-4" />
             Descargar PDF
           </Button>

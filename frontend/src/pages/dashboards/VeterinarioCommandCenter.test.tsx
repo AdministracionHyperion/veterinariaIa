@@ -17,7 +17,7 @@ vi.mock('../../hooks/usePacientes', () => ({
         especie: 'perro',
         sexo: 'hembra',
         estadoReproductivo: 'entero',
-        propietario: { nombre: 'Demo', telefono: '300' },
+        propietario: { nombre: 'Demo', telefono: '300', email: 'demo@example.com' },
         veterinarioId: 'vet1',
         creadoEn: new Date(),
       },
@@ -110,19 +110,23 @@ describe('VeterinarioCommandCenter', () => {
     renderCenter();
 
     const row = await screen.findByTestId('consulta-reciente-c1');
+    expect(within(row).getByRole('link', { name: /^Abrir ficha de Luna$/i })).toHaveAttribute(
+      'href',
+      '/pacientes/p1',
+    );
     expect(within(row).getByRole('link', { name: /^Ver SOAP$/i })).toHaveAttribute(
       'href',
       '/pacientes/p1/consultas/c1',
     );
-    expect(within(row).getByRole('link', { name: /^PDF$/i })).toHaveAttribute(
+    expect(within(row).getByRole('link', { name: /^Preparar PDF de Luna$/i })).toHaveAttribute(
       'href',
       '/pacientes/p1/consultas/c1?documento=pdf',
     );
-    expect(within(row).getByRole('link', { name: /^Email demo$/i })).toHaveAttribute(
+    expect(within(row).getByRole('link', { name: /^Preparar email demo de Luna$/i })).toHaveAttribute(
       'href',
       '/pacientes/p1/consultas/c1?documento=email',
     );
-    expect(within(row).getByRole('link', { name: /^WhatsApp seguro$/i })).toHaveAttribute(
+    expect(within(row).getByRole('link', { name: /^Preparar WhatsApp seguro de Luna$/i })).toHaveAttribute(
       'href',
       '/pacientes/p1/consultas/c1?documento=whatsapp',
     );

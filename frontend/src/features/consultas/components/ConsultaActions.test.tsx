@@ -160,12 +160,16 @@ describe('ConsultaActions (documentos aprobados)', () => {
           onSendWhatsApp={noop}
           onSendEmail={noop}
           onDownloadPDF={noop}
+          documentIntent="pdf"
         />
       </QueryClientProvider>,
     );
 
     expect(screen.getByRole('button', { name: /whatsapp/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /enviar por email/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /descargar pdf/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /descargar pdf/i })).toHaveAttribute(
+      'data-active-document-intent',
+      'pdf',
+    );
   });
 });

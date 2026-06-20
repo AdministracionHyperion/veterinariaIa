@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useConsultas } from '../hooks/useConsultas';
 import { usePacientes } from '../hooks/usePacientes';
 import { useAuth } from '../hooks/useAuth';
@@ -36,16 +36,32 @@ import ColumnaIzquierda from '../features/consultas/components/ColumnaIzquierda'
 import PanelMedicamentos from '../features/consultas/components/PanelMedicamentos';
 import DiagnosticoEstructuradoPanel from '../features/consultas/components/DiagnosticoEstructuradoPanel';
 import { useToast, useConfirm } from '../components/ui/Primitives';
+import type { ClinicalDocumentAction } from '../lib/clinicalDocuments';
+
+const DOCUMENT_INTENT_COPY: Record<ClinicalDocumentAction, string> = {
+  pdf: 'PDF seleccionado. Usa Descargar PDF para generar el archivo.',
+  email: 'Email seleccionado. Usa Enviar por Email para compartir la historia.',
+  whatsapp: 'WhatsApp seleccionado. Usa WhatsApp para abrir el mensaje seguro.',
+};
+
+const getDocumentIntent = (value: string | null): ClinicalDocumentAction | null => {
+  if (value === 'pdf' || value === 'email' || value === 'whatsapp') return value;
+  return null;
+};
 
 const DetalleConsulta: React.FC = () => {
   const { pacienteId, consultaId } = useParams<{ pacienteId: string; consultaId: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const documentIntent = getDocumentIntent(searchParams.get('documento'));
   const { user } = useAuth();
 
   const { getPaciente } = usePacientes();
   const { getConsulta, actualizarConsulta, aprobarConsulta, eliminarConsulta, error: apiError } = useConsultas();
   const { toast } = useToast();
   const { confirm } = useConfirm();
+  const actionsRef = useRef<HTMLDivElement | null>(null);
+  const lastHandledDocumentIntent = useRef<string | null>(null);
 
   const [consulta, setConsulta] = useState<Consulta | null>(null);
   const [paciente, setPaciente] = useState<Paciente | null>(null);
@@ -64,6 +80,15 @@ const DetalleConsulta: React.FC = () => {
   const [isSavingDatos, setIsSavingDatos] = useState(false);
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
+
+  useEffect(() => {
+    if (loading || !consulta || consulta.estado !== 'aprobada' || !documentIntent) return;
+    const key = `${consulta.id}:${documentIntent}`;
+    if (lastHandledDocumentIntent.current === key) return;
+    lastHandledDocumentIntent.current = key;
+    actionsRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    toast(DOCUMENT_INTENT_COPY[documentIntent], 'info');
+  }, [consulta, documentIntent, loading, toast]);
 
   useEffect(() => {
     const fetchVet = async () => {
@@ -403,21 +428,24 @@ const DetalleConsulta: React.FC = () => {
             </div>
           </div>
 
-          <ConsultaActions
-          consulta={consulta}
-          paciente={paciente}
-          isDeleting={isDeleting}
-          isSavingDatos={isSavingDatos}
-          isApproving={isApproving}
-          isSendingWhatsApp={isSendingWhatsApp}
-          isSendingEmail={isSendingEmail}
-          onDelete={handleDelete}
-          onSaveDatos={handleSaveDatos}
-          onApprove={handleApprove}
-          onSendWhatsApp={handleSendWhatsApp}
-          onSendEmail={handleSendEmail}
-          onDownloadPDF={handleDownloadPDF}
-        />
+          <div ref={actionsRef} className="w-full scroll-mt-28 sm:w-auto lg:shrink-0">
+            <ConsultaActions
+              consulta={consulta}
+              paciente={paciente}
+              isDeleting={isDeleting}
+              isSavingDatos={isSavingDatos}
+              isApproving={isApproving}
+              isSendingWhatsApp={isSendingWhatsApp}
+              isSendingEmail={isSendingEmail}
+              onDelete={handleDelete}
+              onSaveDatos={handleSaveDatos}
+              onApprove={handleApprove}
+              onSendWhatsApp={handleSendWhatsApp}
+              onSendEmail={handleSendEmail}
+              onDownloadPDF={handleDownloadPDF}
+              documentIntent={documentIntent}
+            />
+          </div>
         </div>
       </div>
 
