@@ -334,7 +334,7 @@ const Brigadas: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className={gridBrigadasClass}>
+          <div className={`${gridBrigadasClass} self-start`}>
           {brigadas.map((brigada) => {
             const estado = ESTADO_CONFIG[brigada.estado] || ESTADO_CONFIG.planificada;
             return (
