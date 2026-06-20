@@ -1,6 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
-import { Activity, Building2, CreditCard, Mail, PlusCircle, ShieldCheck, UserPlus, Users } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  BarChart3,
+  Building2,
+  CreditCard,
+  Mail,
+  PlusCircle,
+  ShieldCheck,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { useMe } from '../features/tenant/hooks';
 import {
   crearInvitacionEntidadFreelance,
@@ -67,7 +78,6 @@ const fieldClass = 'grid gap-1.5 text-sm font-bold text-slate-700';
 const inlineFormClass = 'grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,0.55fr)_auto]';
 const softPanelClass = 'rounded-2xl border border-slate-200/75 bg-white/72 p-4 shadow-[0_18px_50px_-44px_rgba(7,17,31,0.62)]';
 const workspacePanelClass = 'premium-card overflow-hidden';
-const workspaceSectionClass = 'rounded-3xl border border-slate-200/80 bg-white/72 p-5 shadow-[0_18px_48px_-42px_rgba(7,17,31,0.64)]';
 
 function textOrEmpty(value: string | null | undefined): string {
   return value ?? '';
@@ -387,61 +397,64 @@ const AdminEntidad: React.FC = () => {
         </div>
       )}
 
-      <section className={workspacePanelClass} aria-label="Módulos de administración de entidad">
-        <div className="grid gap-5 border-b border-slate-200/80 p-4 sm:p-5 lg:grid-cols-[0.42fr_1fr]">
-          <div className="rounded-3xl bg-[linear-gradient(135deg,rgba(12,107,90,0.10),rgba(23,59,115,0.07))] p-5">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">{activeModule.eyebrow}</p>
-            <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">{activeModule.label}</h2>
-            <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">{activeModule.description}</p>
-          </div>
-          <div role="tablist" aria-label="Secciones de entidad" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {moduleTabs.map((module) => (
-              <ModuleTab
-                key={module.id}
-                module={module}
-                active={module.id === activeSection}
-                onClick={() => setActiveSection(module.id)}
-              />
-            ))}
-          </div>
-        </div>
-      </section>
+      <EntitySectionNavigator
+        modules={moduleTabs}
+        activeModule={activeModule}
+        activeSection={activeSection}
+        onSelect={setActiveSection}
+      />
 
       <section className={activeSection === 'resumen' ? 'grid gap-5' : 'hidden'}>
-        <div className={workspaceSectionClass}>
-          <WorkspaceHeader
-            eyebrow="Vista ejecutiva"
-            title="Control maestro de entidad"
-            description="Lectura compacta de sedes, equipo, consumo y alcance seguro antes de entrar a cada módulo operativo."
-          />
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <ModuleMetric label="Sedes activas" value={sedesTotal} icon={<Building2 className="h-4 w-4" />} />
-            <ModuleMetric label="Equipo clínico" value={veterinariosTotal} icon={<Users className="h-4 w-4" />} />
-            <ModuleMetric label="Consumo maestro" value={consumoEntidadLabel} icon={<CreditCard className="h-4 w-4" />} />
-            <ModuleMetric label="Scope seguro" value={entidadId ? 'V2' : 'Legacy'} icon={<ShieldCheck className="h-4 w-4" />} />
-          </div>
-          <div className="mt-5 grid gap-3 lg:grid-cols-3">
-            <ExternalModuleLink
-              href="/metricas"
-              icon={<Activity className="h-5 w-5" />}
-              title="Métricas operativas"
-              description="Detalle multi-sede, consultas, SOAP y comportamiento clínico consolidado."
-              action="Abrir métricas"
-            />
-            <ExternalModuleLink
-              href="/suscripcion"
-              icon={<CreditCard className="h-5 w-5" />}
-              title="Plan y consumo"
-              description="Cupos, estado del plan, consumo del periodo y gestión de suscripción."
-              action="Abrir plan"
-            />
-            <ExternalModuleLink
-              href="/brigadas"
-              icon={<Activity className="h-5 w-5" />}
-              title="Brigadas"
-              description="Jornadas clínicas y operación de campo fuera del expediente individual."
-              action="Gestionar brigadas"
-            />
+        <div className="premium-card overflow-hidden">
+          <div className="grid gap-0 xl:grid-cols-[0.72fr_1.28fr]">
+            <aside className="relative overflow-hidden bg-[linear-gradient(135deg,rgba(231,246,241,0.96),rgba(255,255,255,0.88))] p-5 sm:p-6">
+              <div className="absolute inset-y-0 right-0 w-28 bg-[radial-gradient(circle_at_100%_20%,rgba(12,107,90,0.18),transparent_58%)]" />
+              <div className="relative">
+                <span className="inline-flex rounded-full border border-[color-mix(in_srgb,var(--accent)_20%,transparent)] bg-white/70 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">
+                  Vista ejecutiva
+                </span>
+                <h2 className="mt-4 text-3xl font-black tracking-tight text-slate-950">Control maestro</h2>
+                <p className="mt-3 max-w-md text-sm leading-7 text-slate-600">
+                  Lectura compacta de sedes, equipo, consumo y alcance seguro antes de entrar a cada módulo operativo.
+                </p>
+                <div className="mt-5 grid grid-cols-2 gap-3">
+                  <ExecutiveFact label="Scope" value={entidadId ? 'V2' : 'Legacy'} />
+                  <ExecutiveFact label="Estado" value={entidad.data?.estado ?? 'activo'} />
+                </div>
+              </div>
+            </aside>
+
+            <div className="p-5 sm:p-6">
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <ModuleMetric label="Sedes activas" value={sedesTotal} icon={<Building2 className="h-4 w-4" />} tone="accent" />
+                <ModuleMetric label="Equipo clínico" value={veterinariosTotal} icon={<Users className="h-4 w-4" />} tone="info" />
+                <ModuleMetric label="Consumo maestro" value={consumoEntidadLabel} icon={<CreditCard className="h-4 w-4" />} tone="warn" />
+                <ModuleMetric label="Solicitudes" value={solicitudesData.length} icon={<ShieldCheck className="h-4 w-4" />} tone="success" />
+              </div>
+              <div className="mt-5 grid gap-3 lg:grid-cols-3">
+                <ExternalModuleLink
+                  href="/metricas"
+                  icon={<BarChart3 className="h-5 w-5" />}
+                  title="Métricas operativas"
+                  description="Detalle multi-sede, consultas, SOAP y comportamiento clínico consolidado."
+                  action="Abrir métricas"
+                />
+                <ExternalModuleLink
+                  href="/suscripcion"
+                  icon={<CreditCard className="h-5 w-5" />}
+                  title="Plan y consumo"
+                  description="Cupos, estado del plan, consumo del periodo y gestión de suscripción."
+                  action="Abrir plan"
+                />
+                <ExternalModuleLink
+                  href="/brigadas"
+                  icon={<Activity className="h-5 w-5" />}
+                  title="Brigadas"
+                  description="Jornadas clínicas y operación de campo fuera del expediente individual."
+                  action="Gestionar brigadas"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -897,6 +910,56 @@ function HeroStat({
   );
 }
 
+function EntitySectionNavigator({
+  modules,
+  activeModule,
+  activeSection,
+  onSelect,
+}: {
+  modules: EntidadModuleTab[];
+  activeModule: EntidadModuleTab;
+  activeSection: EntidadSectionId;
+  onSelect: (section: EntidadSectionId) => void;
+}) {
+  return (
+    <section className="premium-card overflow-hidden p-4 sm:p-5" aria-label="Módulos de administración de entidad">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,var(--accent-soft),rgba(255,255,255,0.92))] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_18%,transparent)]">
+            {activeModule.icon}
+          </span>
+          <div className="min-w-0">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">
+              {activeModule.eyebrow}
+            </p>
+            <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950">{activeModule.label}</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">{activeModule.description}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
+            {modules.length} áreas
+          </span>
+          <span className="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-[var(--accent)]">
+            Sin duplicados
+          </span>
+        </div>
+      </div>
+
+      <div role="tablist" aria-label="Secciones de entidad" className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+        {modules.map((module) => (
+          <ModuleTab
+            key={module.id}
+            module={module}
+            active={module.id === activeSection}
+            onClick={() => onSelect(module.id)}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function ModuleTab({
   module,
   active,
@@ -912,21 +975,21 @@ function ModuleTab({
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={`group min-h-[124px] rounded-3xl border p-4 text-left transition-all duration-200 ${
+      className={`group min-h-[104px] rounded-2xl border p-3 text-left transition-all duration-200 ${
         active
-          ? 'border-[color-mix(in_srgb,var(--accent)_34%,var(--border))] bg-[linear-gradient(135deg,rgba(231,246,241,0.96),rgba(255,255,255,0.94))] shadow-[0_22px_52px_-40px_rgba(12,107,90,0.72)]'
+          ? 'border-[color-mix(in_srgb,var(--accent)_36%,var(--border))] bg-[linear-gradient(135deg,rgba(231,246,241,0.96),rgba(255,255,255,0.94))] shadow-[0_18px_42px_-34px_rgba(12,107,90,0.72)]'
           : 'border-slate-200/80 bg-white/72 hover:border-[color-mix(in_srgb,var(--accent)_24%,var(--border))] hover:bg-white'
       }`}
     >
-      <span className="flex items-start justify-between gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_14%,transparent)]">
+      <span className="flex items-center justify-between gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_14%,transparent)]">
           {module.icon}
         </span>
-        <strong className="max-w-[9rem] truncate text-right text-lg font-black text-slate-950">{module.value}</strong>
+        <strong className="max-w-[7rem] truncate text-right text-base font-black text-slate-950">{module.value}</strong>
       </span>
-      <span className="mt-4 block text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">{module.eyebrow}</span>
-      <span className="mt-1 block text-base font-black text-slate-950">{module.label}</span>
-      <span className="mt-1 block text-xs leading-5 text-slate-500">{module.description}</span>
+      <span className="mt-3 block text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">{module.eyebrow}</span>
+      <span className="mt-1 block text-sm font-black text-slate-950">{module.label}</span>
+      <span className="mt-1 block truncate text-xs text-slate-500">{module.description}</span>
     </button>
   );
 }
@@ -958,20 +1021,38 @@ function ModuleMetric({
   label,
   value,
   icon,
+  tone = 'accent',
 }: {
   label: string;
   value: React.ReactNode;
   icon: React.ReactNode;
+  tone?: 'accent' | 'info' | 'warn' | 'success';
 }) {
+  const toneClass = {
+    accent: 'bg-[var(--accent-soft)] text-[var(--accent)]',
+    info: 'bg-[var(--info-soft)] text-[var(--info)]',
+    warn: 'bg-[var(--warn-soft)] text-[var(--warn)]',
+    success: 'bg-[var(--success-soft)] text-[var(--success)]',
+  }[tone];
+
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white/78 p-4">
+    <div className="rounded-2xl border border-slate-200/80 bg-white/78 p-4 shadow-[0_18px_44px_-42px_rgba(7,17,31,0.62)]">
       <div className="flex items-center justify-between gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${toneClass}`}>
           {icon}
         </span>
         <strong className="truncate text-xl font-black text-slate-950">{value}</strong>
       </div>
       <p className="mt-3 text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">{label}</p>
+    </div>
+  );
+}
+
+function ExecutiveFact({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-white/70 bg-white/65 p-3 shadow-[0_18px_44px_-40px_rgba(7,17,31,0.55)]">
+      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">{label}</p>
+      <p className="mt-1 truncate text-sm font-black text-slate-950">{value}</p>
     </div>
   );
 }
@@ -1001,6 +1082,7 @@ function ExternalModuleLink({
       <span className="mt-1 block text-sm leading-6 text-slate-500">{description}</span>
       <span className="mt-4 inline-flex items-center text-xs font-black uppercase tracking-[0.14em] text-[var(--accent)]">
         {action}
+        <ArrowRight className="ml-2 h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
       </span>
     </a>
   );
