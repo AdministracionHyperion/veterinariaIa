@@ -170,8 +170,24 @@ function directDemoConsultaPath(estado: 'borrador' | 'aprobada'): string {
 }
 
 async function ensureLoggedInIfNeeded(page: Page, creds?: DemoCredentials | null): Promise<void> {
-  await page.waitForTimeout(600);
+  await page
+    .waitForFunction(
+      () => {
+        const text = document.body.innerText.trim();
+        const loadingSession = /^Cargando sesi.n\.\.\.$/i.test(text);
+        return !loadingSession || /\/login(?:\?|$)/.test(window.location.pathname);
+      },
+      undefined,
+      { timeout: 15_000 },
+    )
+    .catch(() => undefined);
   if (/\/login(?:\?|$)/.test(page.url()) && creds) {
+    await loginDemoUI(page, creds);
+    return;
+  }
+
+  const bodyText = await page.locator('body').innerText().catch(() => '');
+  if (/^Cargando sesi.n\.\.\.$/i.test(bodyText.trim()) && creds) {
     await loginDemoUI(page, creds);
   }
 }
