@@ -1,8 +1,22 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { obtenerMetricas, obtenerConsumo } from './api';
-import { Card, Skeleton } from '../../components/ui/Primitives';
+import {
+  Activity,
+  AlertTriangle,
+  BarChart3,
+  Building2,
+  CalendarCheck,
+  Clock3,
+  Gauge,
+  Stethoscope,
+  Syringe,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+import { Badge, Skeleton } from '../../components/ui/Primitives';
+import { formatSedeLabel } from '../../lib/clinicalLabels';
 import { rolLabel, type Rol } from '../../lib/rbac';
+import { obtenerConsumo, obtenerMetricas } from './api';
 
 const ALCANCE_LABEL: Record<string, string> = {
   global: 'Toda la plataforma',
@@ -11,156 +25,318 @@ const ALCANCE_LABEL: Record<string, string> = {
   individual: 'Tu actividad',
 };
 
-// Panel de metricas + consumo, alcance segun rol (Super Admin: global; Admin: entidad;
-// Vet: individual). Los datos vienen de /v1/metricas y /v1/consumo (server-side).
+type MetricTone = 'accent' | 'info' | 'success' | 'warn' | 'danger';
+
+const TONE_CLASS: Record<MetricTone, string> = {
+  accent: 'bg-[var(--accent-soft)] text-[var(--accent)]',
+  info: 'bg-[var(--info-soft)] text-[var(--info)]',
+  success: 'bg-[var(--success-soft)] text-[var(--success)]',
+  warn: 'bg-[var(--warn-soft)] text-[var(--warn)]',
+  danger: 'bg-[var(--danger-soft)] text-[var(--danger)]',
+};
+
+function boundedPercent(value: number | null | undefined): number {
+  const n = Number.isFinite(value) ? Number(value) : 0;
+  return Math.min(100, Math.max(0, Math.round(n)));
+}
+
 const MetricsPanel: React.FC<{ rol?: Rol | null }> = ({ rol }) => {
   const metricas = useQuery({ queryKey: ['metricas'], queryFn: () => obtenerMetricas() });
   const consumo = useQuery({ queryKey: ['consumo'], queryFn: obtenerConsumo });
 
   if (metricas.isLoading) {
     return (
-      <Card>
-        <Skeleton height={20} width={180} />
-      </Card>
+      <section aria-label="Panel de métricas" className="space-y-5">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <div key={index} className="metric-tile min-h-[142px] p-5">
+              <Skeleton height={18} width="46%" />
+              <Skeleton className="mt-4" height={34} width="34%" />
+              <Skeleton className="mt-3" height={14} width="72%" />
+            </div>
+          ))}
+        </div>
+      </section>
     );
   }
+
   if (metricas.isError || !metricas.data) {
     return (
-      <Card>
-        <div style={{ color: 'var(--muted)' }}>No se pudieron cargar las métricas.</div>
-      </Card>
+      <section
+        role="alert"
+        className="premium-card border-[color-mix(in_srgb,var(--danger)_22%,var(--border))] p-5"
+      >
+        <div className="flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--danger-soft)] text-[var(--danger)]">
+            <AlertTriangle className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 className="text-base font-black text-slate-950">No se pudieron cargar las métricas</h2>
+            <p className="mt-1 text-sm leading-6 text-slate-500">
+              La ruta está activa, pero el servicio no devolvió información para este contexto.
+            </p>
+          </div>
+        </div>
+      </section>
     );
   }
 
   const m = metricas.data;
   const c = consumo.data;
+  const consumoUsados = m.soapUsados ?? c?.usados ?? 0;
+  const consumoLimite = m.soapLimite ?? c?.limite ?? 0;
+  const consumoRestante = Math.max(0, consumoLimite - consumoUsados);
+  const consumoPorcentaje = boundedPercent(m.soapPorcentaje ?? c?.porcentaje ?? 0);
+  const periodoLabel = m.periodo?.consumo ?? c?.periodo ?? 'Periodo actual';
+  const alcanceLabel = ALCANCE_LABEL[m.alcance] ?? 'Contexto activo';
   const topDiagnosticos = m.topDiagnosticos ?? [];
   const especies = m.distribucionEspecies ?? [];
   const consumoPorVet = m.consumoIaPorVeterinario ?? [];
   const consolidadoVeterinarias = m.consolidadoVeterinarias ?? [];
-  const tarjetas = [
-    { label: 'Pacientes', valor: m.pacientes },
-    { label: 'Pacientes atendidos', valor: m.pacientesAtendidos ?? 0 },
-    { label: 'Consultas/SOAP', valor: `${m.consultas}/${m.soapGenerados ?? 0}` },
-    { label: 'SOAP usados', valor: `${m.soapUsados ?? c?.usados ?? 0}/${m.soapLimite ?? c?.limite ?? 0}` },
-    { label: 'Ahorro IA', valor: `${m.tiempoAhorradoMinutos ?? 0} min` },
-    { label: 'Citas programadas', valor: m.citasProgramadas ?? 0 },
-    { label: 'Citas realizadas', valor: m.citasRealizadas ?? 0 },
-    { label: 'No asistio', valor: m.citasNoAsistio ?? 0 },
-    { label: 'Vacunas vencidas', valor: m.vacunasVencidas ?? 0 },
-    { label: 'Vacunas próximas', valor: m.vacunasProximas ?? 0 },
-    { label: 'Cumplimiento vacunas', valor: `${m.cumplimientoVacunacion ?? 100}%` },
-  ];
+  const consumoBloqueado = Boolean(c?.bloqueado);
+  const consumoAlto = Boolean(c?.alcanzo80);
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>
-          Panel — {rolLabel(rol)}
-        </h2>
-        <span style={{ color: 'var(--muted)', fontSize: 13 }}>{ALCANCE_LABEL[m.alcance]}</span>
+    <section aria-label="Panel de métricas" className="space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">
+            Panel — {rolLabel(rol)}
+          </p>
+          <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">Rendimiento operativo</h2>
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
+            {alcanceLabel}: pacientes, consultas, SOAP, agenda, vacunas y consumo de IA consolidados.
+          </p>
+        </div>
+        <Badge estado={consumoBloqueado ? 'bloqueado' : 'activa'}>
+          {consumoBloqueado ? 'Bloqueado' : 'Al día'}
+        </Badge>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
-        {tarjetas.map((t) => (
-          <Card key={t.label}>
-            <div style={{ fontSize: 28, fontWeight: 800, color: 'var(--text)' }}>{t.valor}</div>
-            <div style={{ color: 'var(--muted)', fontSize: 13 }}>{t.label}</div>
-          </Card>
-        ))}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+        <MetricCard
+          label="Pacientes"
+          value={m.pacientes}
+          hint={`${m.pacientesAtendidos ?? 0} atendidos`}
+          icon={Users}
+          tone="accent"
+        />
+        <MetricCard
+          label="Consultas"
+          value={m.consultas}
+          hint={`${m.consultasAprobadas ?? 0} aprobadas`}
+          icon={Stethoscope}
+          tone="success"
+        />
+        <MetricCard
+          label="SOAP"
+          value={m.soapGenerados ?? 0}
+          hint={`${consumoUsados}/${consumoLimite || 0} usados`}
+          icon={BarChart3}
+          tone="info"
+        />
+        <MetricCard
+          label="Agenda"
+          value={m.citasProgramadas ?? m.citas}
+          hint={`${m.citasRealizadas ?? 0} realizadas, ${m.citasNoAsistio ?? 0} no asistió`}
+          icon={CalendarCheck}
+          tone="accent"
+        />
+        <MetricCard
+          label="Vacunas"
+          value={m.vacunas}
+          hint={`${m.vacunasProximas ?? 0} próximas, ${m.vacunasVencidas ?? 0} vencidas`}
+          icon={Syringe}
+          tone={m.vacunasVencidas > 0 ? 'warn' : 'success'}
+        />
+        <MetricCard
+          label="Ahorro IA"
+          value={`${m.tiempoAhorradoMinutos ?? 0} min`}
+          hint={`${m.cumplimientoVacunacion ?? 0}% vacunas al día`}
+          icon={Clock3}
+          tone="info"
+        />
       </div>
 
-      {c && (
-        <Card>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-            <span style={{ fontWeight: 600 }}>Consumo IA ({c.periodo})</span>
-            <span style={{ color: c.bloqueado ? 'var(--danger)' : 'var(--muted)' }}>
-              {c.usados}/{c.limite}
+      <section className="premium-card p-5" aria-label="Consumo de IA">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+              <Gauge className="h-5 w-5" />
             </span>
+            <div>
+              <h3 className="text-base font-black text-slate-950">Consumo de IA del periodo</h3>
+              <p className="mt-1 text-sm text-slate-500">{periodoLabel}</p>
+            </div>
           </div>
-          <div style={{ height: 8, borderRadius: 999, background: 'var(--surface-2)' }}>
+          <strong className="text-sm text-slate-700">
+            {consumoUsados}/{consumoLimite || 0}
+          </strong>
+        </div>
+
+        <div className="mt-5 space-y-3">
+          <div
+            role="progressbar"
+            aria-label="Uso de IA"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={consumoPorcentaje}
+            className="h-3 overflow-hidden rounded-full bg-slate-100 ring-1 ring-slate-200/80"
+          >
             <div
-              style={{
-                height: 8,
-                width: `${Math.min(100, c.porcentaje)}%`,
-                borderRadius: 999,
-                background: c.bloqueado ? 'var(--danger)' : c.alcanzo80 ? 'var(--warn)' : 'var(--success)',
-              }}
+              className={`h-full rounded-full ${
+                consumoBloqueado ? 'bg-red-500' : consumoAlto ? 'bg-amber-500' : 'bg-[var(--accent)]'
+              }`}
+              style={{ width: `${consumoPorcentaje}%` }}
             />
           </div>
-          {c.bloqueado && (
-            <div style={{ color: 'var(--danger)', fontSize: 13, marginTop: 8 }}>
-              Límite alcanzado: la generación con IA está bloqueada hasta el próximo periodo o cambio de plan.
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+            <span>{consumoLimite ? `${consumoRestante} disponibles` : 'Sin límite informado'}</span>
+            <span className="font-black text-slate-900">{consumoPorcentaje}%</span>
+          </div>
+          {(consumoBloqueado || consumoAlto) && (
+            <div
+              className={`flex items-start gap-2 rounded-2xl border p-3 text-sm ${
+                consumoBloqueado
+                  ? 'border-red-200 bg-red-50 text-red-800'
+                  : 'border-amber-200 bg-amber-50 text-amber-800'
+              }`}
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                {consumoBloqueado
+                  ? 'La cuenta alcanzó el límite de IA para este periodo.'
+                  : 'La cuenta superó el 80% del consumo de IA.'}
+              </span>
             </div>
           )}
-        </Card>
-      )}
-
-      {topDiagnosticos.length > 0 && (
-        <Card>
-          <div style={{ fontWeight: 700, marginBottom: 10 }}>Top diagnosticos</div>
-          <div style={{ display: 'grid', gap: 8 }}>
-            {topDiagnosticos.map((d) => (
-              <div
-                key={d.nombre}
-                style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13 }}
-              >
-                <span style={{ color: 'var(--text)' }}>{d.nombre}</span>
-                <span style={{ color: 'var(--muted)', fontWeight: 700 }}>{d.total}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {(especies.length > 0 || consumoPorVet.length > 0 || consolidadoVeterinarias.length > 0) && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-          {especies.length > 0 && (
-            <Card>
-              <div style={{ fontWeight: 700, marginBottom: 10 }}>Distribucion por especie</div>
-              <div style={{ display: 'grid', gap: 8 }}>
-                {especies.map((e) => (
-                  <div key={e.clave} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                    <span style={{ color: 'var(--text)' }}>{e.clave}</span>
-                    <strong>{e.total}</strong>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
-          {consumoPorVet.length > 0 && (
-            <Card>
-              <div style={{ fontWeight: 700, marginBottom: 10 }}>Consumo por veterinario</div>
-              <div style={{ display: 'grid', gap: 8 }}>
-                {consumoPorVet.slice(0, 6).map((v) => (
-                  <div key={v.veterinarioId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                    <span style={{ color: 'var(--text)' }}>{v.veterinarioId}</span>
-                    <strong>{v.usados}/{v.limite}</strong>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
-          {consolidadoVeterinarias.length > 0 && (
-            <Card>
-              <div style={{ fontWeight: 700, marginBottom: 10 }}>Consolidado por sede</div>
-              <div style={{ display: 'grid', gap: 8 }}>
-                {consolidadoVeterinarias.slice(0, 6).map((v) => (
-                  <div key={v.veterinariaId} style={{ display: 'grid', gap: 2, fontSize: 13 }}>
-                    <strong style={{ color: 'var(--text)' }}>{v.veterinariaId}</strong>
-                    <span style={{ color: 'var(--muted)' }}>
-                      {v.pacientes} pacientes · {v.consultas} consultas · {v.vacunasVencidas} vacunas vencidas
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
         </div>
-      )}
-    </div>
+      </section>
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <MetricList
+          title="Diagnósticos frecuentes"
+          description="Patrones clínicos detectados en consultas registradas."
+          icon={Activity}
+          empty="Sin diagnósticos destacados todavía."
+          items={topDiagnosticos.map((d) => ({ label: d.nombre, value: d.total }))}
+        />
+        <MetricList
+          title="Distribución por especie"
+          description="Composición de pacientes dentro del alcance activo."
+          icon={Users}
+          empty="Sin distribución de especies disponible."
+          items={especies.map((e) => ({ label: e.clave, value: e.total }))}
+        />
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <MetricList
+          title="Consolidado por sede"
+          description="Sedes con pacientes, consultas, SOAP y vacunas vencidas."
+          icon={Building2}
+          empty="Sin sedes consolidadas para este contexto."
+          items={consolidadoVeterinarias.slice(0, 6).map((v) => ({
+            label: formatSedeLabel(v.veterinariaId),
+            value: `${v.pacientes} pacientes`,
+            detail: `${v.consultas} consultas, ${v.soapGenerados} SOAP, ${v.vacunasVencidas} vacunas vencidas`,
+          }))}
+        />
+        <MetricList
+          title="Consumo por veterinario"
+          description="Uso individual de IA dentro del alcance autorizado."
+          icon={Stethoscope}
+          empty="Sin consumo por veterinario registrado."
+          items={consumoPorVet.slice(0, 6).map((v) => ({
+            label: v.veterinarioId,
+            value: `${v.usados}/${v.limite}`,
+            detail: `${boundedPercent(v.porcentaje)}% usado${v.bloqueado ? ' - bloqueado' : ''}`,
+          }))}
+        />
+      </div>
+    </section>
   );
 };
+
+function MetricCard({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  tone,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint: string;
+  icon: LucideIcon;
+  tone: MetricTone;
+}) {
+  return (
+    <article className="metric-tile min-h-[142px] p-5">
+      <div className="flex h-full flex-col justify-between gap-4">
+        <div className="flex items-start justify-between gap-3">
+          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${TONE_CLASS[tone]}`}>
+            <Icon className="h-5 w-5" />
+          </span>
+        </div>
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">{label}</p>
+          <strong className="mt-1 block break-words text-2xl font-black text-slate-950">{value}</strong>
+          <p className="mt-1 text-xs leading-5 text-slate-500">{hint}</p>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function MetricList({
+  title,
+  description,
+  icon: Icon,
+  empty,
+  items,
+}: {
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  empty: string;
+  items: Array<{ label: string; value: React.ReactNode; detail?: string }>;
+}) {
+  return (
+    <section className="premium-card p-5">
+      <div className="mb-4 flex items-start gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+          <Icon className="h-5 w-5" />
+        </span>
+        <div>
+          <h3 className="text-base font-black text-slate-950">{title}</h3>
+          <p className="mt-1 text-sm leading-6 text-slate-500">{description}</p>
+        </div>
+      </div>
+
+      {items.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 text-sm text-slate-500">
+          {empty}
+        </div>
+      ) : (
+        <ul className="grid gap-2">
+          {items.map((item) => (
+            <li
+              key={`${item.label}-${String(item.value)}`}
+              className="rounded-2xl border border-slate-200/80 bg-white/78 p-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <span className="min-w-0 text-sm font-bold text-slate-800">{item.label}</span>
+                <strong className="shrink-0 text-sm font-black text-slate-950">{item.value}</strong>
+              </div>
+              {item.detail ? <p className="mt-1 text-xs leading-5 text-slate-500">{item.detail}</p> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 export default MetricsPanel;
 export { MetricsPanel };

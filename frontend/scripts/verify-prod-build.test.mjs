@@ -9,6 +9,12 @@ const PROJECT_ID = 'vethosia-production';
 const LIVE_API = 'https://vetia-api-cwepwj6irq-uc.a.run.app';
 const TAGGED_API = 'https://p19-ab8fe87---vetia-api-cwepwj6irq-uc.a.run.app';
 const OLD_API = 'https://vetia-api-306398232425.us-central1.run.app';
+const LIVE_API_FLAGS = {
+  VITE_USE_API_HC: 'true',
+  VITE_USE_API_IA: 'true',
+  VITE_USE_API_DOCS: 'true',
+  VITE_USE_API_CRUD: 'true',
+};
 const FIREBASE_WEB_API_KEY = `AIza${'A'.repeat(35)}`;
 const FIREBASE_CONFIG = [
   `apiKey:"${FIREBASE_WEB_API_KEY}"`,
@@ -50,7 +56,7 @@ afterEach(() => {
 
 describe('verify-prod-build', () => {
   it('acepta API principal en modo normal', () => {
-    const result = runVerifier(bundleWith(LIVE_API));
+    const result = runVerifier(bundleWith(LIVE_API), LIVE_API_FLAGS);
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('OK (live)');
