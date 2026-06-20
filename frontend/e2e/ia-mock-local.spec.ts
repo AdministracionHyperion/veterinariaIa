@@ -36,7 +36,7 @@ test.describe('E2E flujo clínico crítico R117 (IA mock local)', () => {
 
     // 1) Login
     await loginE2E(page);
-    await expect(page.getByRole('heading', { name: /Hola, .*SOAP y expedientes/i })).toBeVisible({
+    await expect(page.getByRole('heading', { name: /Hola, .*(consulta|SOAP|pacientes)/i })).toBeVisible({
       timeout: 15_000,
     });
     await expect(page.getByRole('link', { name: /Consulta SOAP/i })).toBeVisible();

@@ -35,6 +35,7 @@ import SuperAdmin from './pages/SuperAdmin';
 import Suscripcion from './pages/Suscripcion';
 import AdminVeterinaria from './pages/AdminVeterinaria';
 import Notificaciones from './pages/Notificaciones';
+import DocumentosClinicos from './pages/DocumentosClinicos';
 import { ModulePlaceholder, NotFound } from './pages/RouteFallback';
 
 function App() {
@@ -59,6 +60,7 @@ function App() {
                 <Route path="/pacientes/:pacienteId/consultas/:consultaId" element={<DetalleConsulta />} />
                 <Route path="/agenda" element={<Agenda />} />
                 <Route path="/vacunas" element={<Vacunas />} />
+                <Route path="/documentos" element={<DocumentosClinicos />} />
               </Route>
               <Route element={<BrigadasRoute />}>
                 <Route path="/brigadas" element={<Brigadas />} />

@@ -98,7 +98,7 @@ export function canAccessPath(
   if (path === '/entidad') return canAccessModule(profile, 'entidad');
   if (path === '/veterinaria') return canAccessModule(profile, 'veterinarias');
   if (path === '/brigadas') return canAccessBrigadas(profile);
-  if (path === '/agenda' || path === '/vacunas' || path.startsWith('/pacientes')) {
+  if (path === '/agenda' || path === '/vacunas' || path === '/documentos' || path.startsWith('/pacientes')) {
     return canAccessClinicalRoutes(profile);
   }
   if (path === '/suscripcion' || path === '/mi-plan' || path === '/plan') {

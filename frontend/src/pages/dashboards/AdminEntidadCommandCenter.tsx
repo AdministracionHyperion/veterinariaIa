@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Activity, Building2, Map, Users } from 'lucide-react';
 import { BusinessOverview } from '../../features/saas/BusinessOverview';
 import { obtenerMetricas } from '../../features/metricas/api';
+import { formatSedeLabel } from '../../lib/clinicalLabels';
 import { getDashboardModulesForProfile } from '../../lib/roleNavigation';
 import type { RbacProfileLike } from '../../lib/rbac';
 import {
@@ -34,9 +35,9 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
     <CommandCenterShell testId="admin-entidad-command-center">
       <CommandHero
         variant="entity"
-        eyebrow="Operación Multi-sede"
+        eyebrow="Operación multi-sede"
         title="Gestiona sedes, veterinarios, brigadas y consumo maestro."
-        description="Centro de mando para entidades con varias veterinarias o profesionales vinculados. Prioriza alcance territorial, consumo consolidado y salud operativa por sede."
+        description="Consola para entidades con varias veterinarias o profesionales vinculados. Separa resumen, sedes, consumo y usuarios sin mezclar formularios planos."
         action={
           <>
             <PrimaryLink to="/entidad" icon={<Building2 className="h-4 w-4" />}>
@@ -60,15 +61,15 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.9fr]">
         <InsightPanel
-          title="Mapa operativo sin mapas avanzados"
-          description="Cobertura territorial queda representada como módulo pendiente profesional, sin implementar mapas P2."
-          action={<Link to="/entidad" className="text-sm font-black text-[var(--accent)]">Gestionar sedes</Link>}
+          title="Resumen territorial"
+          description="Cobertura y freelancers directos como capacidades preparadas, sin pantallas rotas ni mapas avanzados."
+          action={<Link to="/entidad" className="text-sm font-black text-[var(--accent)]">Abrir consola entidad</Link>}
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <Map className="h-5 w-5 text-[var(--accent)]" />
               <p className="mt-3 text-sm font-black text-slate-900">Cobertura territorial</p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">Configuración pendiente; se muestra como capacidad preparada, no como pantalla rota.</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">Configuración pendiente; se presenta como módulo preparado, no como error de producto.</p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <Users className="h-5 w-5 text-[var(--accent)]" />
@@ -82,7 +83,7 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
       </div>
 
       <ModuleGrid
-        title="Gestión multi-sede"
+        title="Sedes y operación"
         description="Sedes, veterinarios, brigadas, métricas y cobertura según capacidades del rol."
         modules={multiSedeModules}
       />
@@ -92,7 +93,7 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
         modules={billingModules}
       />
 
-      <InsightPanel title="Sedes y consumo" description="Resumen de sedes propias, sin mezclar por orgId legacy.">
+      <InsightPanel title="Sedes y consumo por sede" description="Resumen operativo de sedes propias, sin mezclar por orgId legacy.">
         {sedes.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
             No hay consolidado de sedes disponible para este contexto.
@@ -101,7 +102,7 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {sedes.slice(0, 6).map((sede) => (
               <div key={sede.veterinariaId} className="rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="text-sm font-black text-slate-900">{sede.veterinariaId}</p>
+                <p className="text-sm font-black text-slate-900">{formatSedeLabel(sede.veterinariaId)}</p>
                 <p className="mt-1 text-xs text-slate-500">
                   {sede.pacientes} pacientes, {sede.consultas} consultas, {sede.soapGenerados} SOAP.
                 </p>

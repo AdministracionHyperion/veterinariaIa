@@ -16,6 +16,7 @@ import { BusinessOverview } from '../features/saas/BusinessOverview';
 import { Button, Card, EmptyState, SectionHeader } from '../components/ui/Primitives';
 import { puedeVerSuscripcion, rolLabel } from '../lib/rbac';
 import { getErrorMessage } from '../lib/errors';
+import { DEMO_ACTION_HINT, isDemoSession } from '../lib/demoSession';
 
 const acciones = [
   {
@@ -59,6 +60,7 @@ const AdminVeterinaria: React.FC = () => {
   const qc = useQueryClient();
   const accionesVisibles = acciones.filter((accion) => accion.to !== '/suscripcion' || puedeVerSuscripcion(me ?? null));
   const rol = me?.role ?? me?.rol ?? null;
+  const demoSession = isDemoSession(me ?? null);
   const [email, setEmail] = useState('');
   const [enlace, setEnlace] = useState('');
   const [error, setError] = useState('');
@@ -199,6 +201,12 @@ const AdminVeterinaria: React.FC = () => {
         </div>
       </section>
 
+      {demoSession && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {DEMO_ACTION_HINT}
+        </div>
+      )}
+
       <section className="grid gap-5 xl:grid-cols-[1fr_0.9fr]">
         <MetricsPanel rol={rol} />
         <BusinessOverview rol={rol} profile={me ?? null} />
@@ -288,7 +296,8 @@ const AdminVeterinaria: React.FC = () => {
               <span className="text-sm text-slate-500">Estado operativo protegido por scope de veterinaria.</span>
               <Button
                 onClick={() => actualizarVeterinaria.mutate()}
-                disabled={!formVeterinaria.nombre.trim() || actualizarVeterinaria.isPending}
+                disabled={demoSession || !formVeterinaria.nombre.trim() || actualizarVeterinaria.isPending}
+                title={demoSession ? DEMO_ACTION_HINT : undefined}
               >
                 Guardar
               </Button>
@@ -315,7 +324,8 @@ const AdminVeterinaria: React.FC = () => {
           <Button
             aria-label="Generar invitacion"
             onClick={() => invitarVeterinario.mutate()}
-            disabled={!email || !me?.veterinariaId || invitarVeterinario.isPending}
+            disabled={demoSession || !email || !me?.veterinariaId || invitarVeterinario.isPending}
+            title={demoSession ? DEMO_ACTION_HINT : undefined}
           >
             Generar invitación
           </Button>
@@ -364,8 +374,8 @@ const AdminVeterinaria: React.FC = () => {
                 <Button
                   variant="ghost"
                   onClick={() => bloqueo.mutate({ id, bloqueado: !m.bloqueado })}
-                  disabled={bloqueo.isPending || esUsuarioActual}
-                  title={esUsuarioActual ? 'No puedes desactivar tu propia cuenta.' : undefined}
+                  disabled={demoSession || bloqueo.isPending || esUsuarioActual}
+                  title={demoSession ? DEMO_ACTION_HINT : esUsuarioActual ? 'No puedes desactivar tu propia cuenta.' : undefined}
                 >
                   {esUsuarioActual ? 'Tu cuenta' : m.bloqueado ? 'Activar' : 'Desactivar'}
                 </Button>

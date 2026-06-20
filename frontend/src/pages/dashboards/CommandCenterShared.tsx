@@ -108,30 +108,56 @@ export const StatStrip: React.FC<{ stats: CommandStat[] }> = ({ stats }) => (
   </section>
 );
 
+type ModuleGridVariant = 'default' | 'primary' | 'secondary' | 'document';
+
+const GRID_CLASS: Record<ModuleGridVariant, string> = {
+  default: 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3',
+  primary: 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3',
+  secondary: 'grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4',
+  document: 'grid grid-cols-1 gap-3 sm:grid-cols-3',
+};
+
+const CARD_CLASS: Record<ModuleGridVariant, string> = {
+  default: 'group premium-card premium-card-hover relative min-h-[156px] overflow-hidden p-5',
+  primary: 'group premium-card premium-card-hover relative min-h-[168px] overflow-hidden p-5 ring-1 ring-[color-mix(in_srgb,var(--accent)_12%,transparent)]',
+  secondary: 'group premium-card premium-card-hover relative min-h-[132px] overflow-hidden p-4',
+  document: 'group premium-card premium-card-hover relative min-h-[128px] overflow-hidden p-4 bg-[color-mix(in_srgb,var(--surface)_88%,var(--accent-soft))]',
+};
+
 export const ModuleGrid: React.FC<{
   title: string;
   description: string;
   modules: RoleModule[];
   emptyText?: string;
-}> = ({ title, description, modules, emptyText = 'No hay módulos habilitados para este rol.' }) => (
+  variant?: ModuleGridVariant;
+  resolveHref?: (module: RoleModule) => string;
+}> = ({
+  title,
+  description,
+  modules,
+  emptyText = 'No hay módulos habilitados para este rol.',
+  variant = 'default',
+  resolveHref,
+}) => (
   <section aria-label={title} className="space-y-4">
     <SectionHeader title={title} description={description} />
     {modules.length === 0 ? (
       <div className="premium-card p-5 text-sm text-slate-500">{emptyText}</div>
     ) : (
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className={GRID_CLASS[variant]}>
         {modules.map((module) => {
           const Icon = MODULE_ICON[module.icon];
           const statusLabel = getModuleStatusLabel(module);
+          const href = resolveHref?.(module) ?? module.path;
           return (
             <Link
               key={module.id}
-              to={module.path}
-              className="group premium-card premium-card-hover relative min-h-[156px] overflow-hidden p-5"
+              to={href}
+              className={CARD_CLASS[variant]}
             >
-              <div className="flex h-full flex-col justify-between gap-5">
-                <div className="flex items-start gap-4">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_14%,transparent)]">
+              <div className="flex h-full flex-col justify-between gap-4">
+                <div className="flex items-start gap-3 sm:gap-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_14%,transparent)] sm:h-12 sm:w-12">
                     <Icon className="h-5 w-5" />
                   </div>
                   <div className="min-w-0">

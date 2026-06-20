@@ -66,7 +66,7 @@ const AdminVeterinariaCommandCenter: React.FC<AdminVeterinariaCommandCenterProps
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.9fr]">
         <InsightPanel
           title="Estado de la clínica"
-          description="Senales operativas para gerencia de sede."
+          description="Señales operativas para gerencia de sede."
           action={<Link to="/veterinaria" className="text-sm font-black text-[var(--accent)]">Gestionar equipo</Link>}
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

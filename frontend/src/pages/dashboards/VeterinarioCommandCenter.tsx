@@ -1,15 +1,21 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { FileText, Mic, Plus } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { listarCitas, listarCitasProximas2h, type Cita as CitaApi } from '../../features/citas/api';
 import { obtenerMetricas } from '../../features/metricas/api';
 import { resumenVacunasPendientes } from '../../features/vacunas/api';
 import { useConsultas } from '../../hooks/useConsultas';
 import { usePacientes } from '../../hooks/usePacientes';
 import { displayUserLabel } from '../../lib/displayUser';
+import { resolveModulePath } from '../../lib/clinicalDocuments';
+import {
+  formatClinicalDateTime,
+  formatClinicalName,
+  formatConsultaEstado,
+} from '../../lib/clinicalLabels';
 import { getDashboardModulesForProfile } from '../../lib/roleNavigation';
-import type { RbacProfileLike } from '../../lib/rbac';
+import type { RbacProfileLike, RoleModule } from '../../lib/rbac';
 import type { Cita, Consulta, Paciente, Veterinario } from '../../types';
 import { EmptyState } from '../../components/ui/Primitives';
 import {
@@ -25,6 +31,10 @@ interface VeterinarioCommandCenterProps {
   me?: RbacProfileLike & { nombre?: string | null; email?: string | null };
   user: Veterinario | null;
 }
+
+const PRIMARY_MODULE_IDS = ['nueva-consulta', 'consulta-soap', 'pacientes'];
+const SECONDARY_MODULE_IDS = ['agenda', 'vacunas', 'brigadas', 'nuevo-paciente'];
+const DOCUMENT_MODULE_IDS = ['pdf-clinico', 'email-demo', 'whatsapp-link'];
 
 const fechaDiaLocal = (iso: string): string => {
   const d = new Date(iso);
@@ -52,7 +62,7 @@ const mapCitaApi = (c: CitaApi, nombrePaciente: string): Cita => ({
   creadoEn: new Date(),
 });
 
-const getSpeciesEmoji = (esp: string) => {
+const getSpeciesLabel = (esp: string) => {
   switch (esp) {
     case 'perro':
       return 'Perro';
@@ -66,6 +76,9 @@ const getSpeciesEmoji = (esp: string) => {
       return 'Mascota';
   }
 };
+
+const pickModules = (modules: RoleModule[], ids: string[]) =>
+  ids.map((id) => modules.find((module) => module.id === id)).filter((module): module is RoleModule => !!module);
 
 const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me, user }) => {
   const { pacientes, loading: loadingPacientes } = usePacientes();
@@ -123,12 +136,20 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
 
   const nombre = displayUserLabel({ nombre: me?.nombre ?? user?.nombre, email: me?.email ?? user?.email });
   const modules = getDashboardModulesForProfile(me ?? null);
+  const primaryModules = pickModules(modules, PRIMARY_MODULE_IDS);
+  const secondaryModules = pickModules(modules, SECONDARY_MODULE_IDS);
+  const documentModules = pickModules(modules, DOCUMENT_MODULE_IDS);
   const consultasAprobadas = consultas.filter((c) => c.estado === 'aprobada' || c.soap).length;
   const pendientesVacunas = (vacunas.data?.proximas ?? 0) + (vacunas.data?.vencidas ?? 0);
   const loading = loadingPacientes || loadingClinico;
 
+  const resolveHref = useCallback(
+    (module: RoleModule) => resolveModulePath(module.id, module.path, consultas),
+    [consultas],
+  );
+
   const getPatientName = (pacienteId: string) =>
-    pacientes.find((p) => p.id === pacienteId)?.nombre ?? 'Paciente desconocido';
+    formatClinicalName(pacientes.find((p) => p.id === pacienteId)?.nombre, 'Paciente');
 
   const getPatientSpecies = (pacienteId: string): Paciente['especie'] =>
     pacientes.find((p) => p.id === pacienteId)?.especie ?? 'otro';
@@ -137,9 +158,9 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
     <CommandCenterShell testId="veterinario-command-center">
       <CommandHero
         variant="clinical"
-        eyebrow="Centro Clinico"
-        title={`Hola, ${nombre}. Prioriza consultas, SOAP y expedientes de hoy.`}
-        description="Vista operativa para atender pacientes, iniciar consulta manual o con audio, aprobar SOAP y compartir PDF, email demo o WhatsApp seguro."
+        eyebrow="Centro clínico"
+        title={`Hola, ${nombre}. Empieza por una consulta, el SOAP o tus pacientes.`}
+        description="Prioriza atención clínica y revisión SOAP. PDF, email demo y WhatsApp seguro son acciones documentales controladas, no módulos independientes."
         action={
           <>
             <PrimaryLink to="/pacientes" icon={<Mic className="h-4 w-4" />}>
@@ -156,16 +177,40 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
         stats={[
           { label: 'Pacientes', value: loading ? '...' : pacientes.length, hint: 'Expedientes activos', tone: 'accent' },
           { label: 'Consultas', value: loading ? '...' : consultas.length, hint: `${consultasAprobadas} con SOAP aprobado`, tone: 'success' },
-          { label: 'Citas hoy', value: loading ? '...' : citasHoy.length, hint: `${citasProximas2h.data?.length ?? 0} próximas 2h`, tone: 'info' },
+          { label: 'Citas hoy', value: loading ? '...' : citasHoy.length, hint: `${citasProximas2h.data?.length ?? 0} próximas 2 h`, tone: 'info' },
           { label: 'Vacunas', value: pendientesVacunas, hint: `${vacunas.data?.vencidas ?? 0} vencidas`, tone: pendientesVacunas > 0 ? 'warn' : 'success' },
         ]}
       />
 
       <ModuleGrid
-        title="Flujo clinico"
-        description="Modulos clinicos permitidos para este veterinario segun la matriz central."
-        modules={modules}
+        title="Prioridad clínica"
+        description="Lo primero del día: iniciar consulta, revisar SOAP y abrir expedientes."
+        modules={primaryModules}
+        variant="primary"
+        resolveHref={resolveHref}
       />
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.15fr_0.85fr]">
+        <ModuleGrid
+          title="Operación diaria"
+          description="Agenda, vacunas, brigadas y registro de pacientes como soporte secundario."
+          modules={secondaryModules}
+          variant="secondary"
+          resolveHref={resolveHref}
+        />
+
+        <ModuleGrid
+          title="Documentos controlados"
+          description={
+            consultasAprobadas > 0
+              ? 'Comparte PDF, email demo o WhatsApp solo desde consultas aprobadas.'
+              : 'Selecciona una consulta aprobada para generar o compartir documentos.'
+          }
+          modules={documentModules}
+          variant="document"
+          resolveHref={resolveHref}
+        />
+      </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.25fr_0.75fr]">
         <InsightPanel
@@ -189,12 +234,12 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-black text-slate-900">{getPatientName(consulta.pacienteId)}</p>
-                    <p className="text-xs text-slate-500">{new Date(consulta.fechaHora).toLocaleString()}</p>
+                    <p className="text-xs text-slate-500">{formatClinicalDateTime(consulta.fechaHora)}</p>
                   </div>
                   <span className={`rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide ${
                     consulta.estado === 'aprobada' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
                   }`}>
-                    {consulta.estado === 'aprobada' ? 'SOAP aprobado' : 'Borrador'}
+                    {formatConsultaEstado(consulta.estado)}
                   </span>
                 </Link>
               ))}
@@ -202,7 +247,7 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
           )}
         </InsightPanel>
 
-        <InsightPanel title="Agenda y alertas" description="Atenciones del dia, vacunas y consumo clinico.">
+        <InsightPanel title="Agenda y alertas" description="Atenciones del día, vacunas y consumo clínico.">
           <div className="space-y-3">
             {citasHoy.length === 0 ? (
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
@@ -211,7 +256,9 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
             ) : (
               citasHoy.slice(0, 4).map((cita) => (
                 <div key={cita.id} className="rounded-2xl border border-slate-200 bg-white p-4">
-                  <p className="text-sm font-black text-slate-900">{cita.horaInicio} - {cita.nombrePaciente}</p>
+                  <p className="text-sm font-black text-slate-900">
+                    {cita.horaInicio} · {formatClinicalName(cita.nombrePaciente, 'Paciente')}
+                  </p>
                   <p className="mt-1 text-xs text-slate-500">{cita.motivo}</p>
                 </div>
               ))
@@ -224,8 +271,8 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
             </div>
             {pacientes.slice(0, 3).map((paciente) => (
               <Link key={paciente.id} to={`/pacientes/${paciente.id ?? ''}`} className="flex items-center justify-between rounded-2xl bg-slate-50 p-3">
-                <span className="text-sm font-bold text-slate-800">{paciente.nombre}</span>
-                <span className="text-xs text-slate-500">{getSpeciesEmoji(getPatientSpecies(paciente.id ?? ''))}</span>
+                <span className="text-sm font-bold text-slate-800">{formatClinicalName(paciente.nombre, 'Paciente')}</span>
+                <span className="text-xs text-slate-500">{getSpeciesLabel(getPatientSpecies(paciente.id ?? ''))}</span>
               </Link>
             ))}
           </div>

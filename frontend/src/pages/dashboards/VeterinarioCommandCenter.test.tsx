@@ -87,8 +87,9 @@ describe('VeterinarioCommandCenter', () => {
     renderCenter();
 
     expect(await screen.findByTestId('veterinario-command-center')).toBeInTheDocument();
-    expect(screen.getByText(/Centro Clinico/i)).toBeInTheDocument();
-    expect(screen.getByText(/Nueva consulta/i)).toBeInTheDocument();
+    expect(screen.getByText(/Centro cl[ií]nico/i)).toBeInTheDocument();
+    expect(screen.getByText(/Prioridad cl[ií]nica/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Nueva consulta/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Pacientes$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Agenda$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Vacunas$/i).length).toBeGreaterThan(0);
@@ -107,6 +108,6 @@ describe('VeterinarioCommandCenter', () => {
     renderCenter();
 
     expect(await screen.findByTestId('veterinario-command-center')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Nueva consulta/i })).toHaveAttribute('href', '/pacientes');
+    expect(screen.getAllByRole('link', { name: /Nueva consulta/i })[0]).toHaveAttribute('href', '/pacientes');
   });
 });

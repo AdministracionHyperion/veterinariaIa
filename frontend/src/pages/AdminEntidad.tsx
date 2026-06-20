@@ -25,6 +25,7 @@ import { MetricsPanel } from '../features/metricas/MetricsPanel';
 import { BusinessOverview } from '../features/saas/BusinessOverview';
 import { Badge, Button, Card, EmptyState, InfoTile, SectionHeader } from '../components/ui/Primitives';
 import { getErrorMessage } from '../lib/errors';
+import { DEMO_ACTION_HINT, isDemoSession } from '../lib/demoSession';
 
 type EntidadForm = {
   nombre: string;
@@ -89,6 +90,7 @@ function esVeterinario(miembro: BackofficeMiembro): boolean {
 const AdminEntidad: React.FC = () => {
   const { data: me } = useMe();
   const rol = me?.role ?? me?.rol ?? null;
+  const demoSession = isDemoSession(me ?? null);
   const scopeKey = me?.entidadId ?? me?.orgId ?? me?.accountId ?? 'sin-scope';
   const entidadId = me?.entidadId ?? null;
   const orgId = me?.orgId ?? null;
@@ -342,6 +344,12 @@ const AdminEntidad: React.FC = () => {
         </div>
       )}
 
+      {demoSession && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {DEMO_ACTION_HINT}
+        </div>
+      )}
+
       <section className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
         <BusinessOverview rol={rol} profile={me ?? null} />
         <MetricsPanel rol={rol} />
@@ -480,7 +488,7 @@ const AdminEntidad: React.FC = () => {
               </label>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <Button type="submit" disabled={!formEntidad.nombre.trim() || actualizarEntidad.isPending}>
+              <Button type="submit" disabled={demoSession || !formEntidad.nombre.trim() || actualizarEntidad.isPending} title={demoSession ? DEMO_ACTION_HINT : undefined}>
                 Guardar entidad
               </Button>
             </div>
@@ -509,7 +517,7 @@ const AdminEntidad: React.FC = () => {
             onChange={(e) => setNuevaSede((actual) => ({ ...actual, ciudad: e.target.value }))}
             style={{ ...inputStyle, flex: 1, minWidth: 180 }}
           />
-          <Button onClick={() => crearSede.mutate()} disabled={!nuevaSede.nombre.trim() || crearSede.isPending}>
+          <Button onClick={() => crearSede.mutate()} disabled={demoSession || !nuevaSede.nombre.trim() || crearSede.isPending} title={demoSession ? DEMO_ACTION_HINT : undefined}>
             Crear sede
           </Button>
         </div>
@@ -595,7 +603,8 @@ const AdminEntidad: React.FC = () => {
                   <Button
                     variant="ghost"
                     onClick={() => actualizarSede.mutate({ id: sede.id, payload: draft })}
-                    disabled={!draft.nombre.trim() || actualizarSede.isPending}
+                    disabled={demoSession || !draft.nombre.trim() || actualizarSede.isPending}
+                    title={demoSession ? DEMO_ACTION_HINT : undefined}
                   >
                     Guardar sede {sede.nombre}
                   </Button>
@@ -615,7 +624,7 @@ const AdminEntidad: React.FC = () => {
                               {vet.estado ?? (vet.bloqueado ? 'bloqueado' : 'activo')}
                             </Badge>
                           </span>
-                          <AccionBloqueo miembro={vet} uidActual={me?.uid} bloqueo={bloqueo} />
+                          <AccionBloqueo miembro={vet} uidActual={me?.uid} bloqueo={bloqueo} demoSession={demoSession} />
                         </li>
                       ))}
                     </ul>
@@ -632,8 +641,8 @@ const AdminEntidad: React.FC = () => {
                   />
                   <Button
                     onClick={() => invitarSede.mutate({ veterinariaId: sede.id, email: emailSede })}
-                    disabled={!entidadId || !emailSede.trim() || invitarSede.isPending}
-                    title={!entidadId ? 'La invitacion V2 por sede requiere entidadId.' : undefined}
+                    disabled={demoSession || !entidadId || !emailSede.trim() || invitarSede.isPending}
+                    title={demoSession ? DEMO_ACTION_HINT : !entidadId ? 'La invitación V2 por sede requiere entidadId.' : undefined}
                   >
                     Invitar a sede
                   </Button>
@@ -662,8 +671,8 @@ const AdminEntidad: React.FC = () => {
           />
           <Button
             onClick={() => invitarFreelance.mutate()}
-            disabled={!entidadId || !emailFreelance.trim() || invitarFreelance.isPending}
-            title={!entidadId ? 'La invitacion freelance requiere entidadId.' : undefined}
+            disabled={demoSession || !entidadId || !emailFreelance.trim() || invitarFreelance.isPending}
+            title={demoSession ? DEMO_ACTION_HINT : !entidadId ? 'La invitación freelance requiere entidadId.' : undefined}
           >
             Invitar freelance
           </Button>
@@ -683,7 +692,7 @@ const AdminEntidad: React.FC = () => {
                     {vet.estado ?? (vet.bloqueado ? 'bloqueado' : 'activo')}
                   </Badge>
                 </span>
-                <AccionBloqueo miembro={vet} uidActual={me?.uid} bloqueo={bloqueo} />
+                <AccionBloqueo miembro={vet} uidActual={me?.uid} bloqueo={bloqueo} demoSession={demoSession} />
               </li>
             ))}
           </ul>
@@ -755,7 +764,7 @@ const AdminEntidad: React.FC = () => {
               <span>
                 {m.email ?? m.uid} - <strong>{m.role ?? m.rol}</strong> {m.bloqueado && '(bloqueado)'}
               </span>
-              <AccionBloqueo miembro={m} uidActual={me?.uid} bloqueo={bloqueo} />
+              <AccionBloqueo miembro={m} uidActual={me?.uid} bloqueo={bloqueo} demoSession={demoSession} />
             </li>
           ))}
         </ul>
@@ -797,10 +806,12 @@ function AccionBloqueo({
   miembro,
   uidActual,
   bloqueo,
+  demoSession = false,
 }: {
   miembro: BackofficeMiembro;
   uidActual?: string;
   bloqueo: UseMutationResult<{ id: string; uid: string; bloqueado: boolean }, Error, { id: string; bloqueado: boolean }>;
+  demoSession?: boolean;
 }) {
   const id = miembro.id ?? miembro.uid;
   const esUsuarioActual = miembro.uid === uidActual || id === uidActual;
@@ -808,8 +819,8 @@ function AccionBloqueo({
     <Button
       variant="ghost"
       onClick={() => bloqueo.mutate({ id, bloqueado: !miembro.bloqueado })}
-      disabled={bloqueo.isPending || esUsuarioActual}
-      title={esUsuarioActual ? 'No puedes desactivar tu propia cuenta.' : undefined}
+      disabled={demoSession || bloqueo.isPending || esUsuarioActual}
+      title={demoSession ? DEMO_ACTION_HINT : esUsuarioActual ? 'No puedes desactivar tu propia cuenta.' : undefined}
     >
       {esUsuarioActual ? 'Tu cuenta' : miembro.bloqueado ? 'Desbloquear' : 'Bloquear'}
     </Button>

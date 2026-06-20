@@ -244,7 +244,7 @@ describe('rbac (matriz de modulos por rol)', () => {
 
   it('nueva-consulta describe flujo desde listado de pacientes', () => {
     const modulo = modulosInicioPorRol('admin_veterinaria').find((m) => m.id === 'nueva-consulta');
-    expect(modulo?.label).toBe('Crear consulta desde paciente');
+    expect(modulo?.label).toBe('Nueva consulta');
     expect(modulo?.path).toBe('/pacientes');
   });
 });

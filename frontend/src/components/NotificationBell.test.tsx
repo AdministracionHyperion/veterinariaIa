@@ -73,6 +73,16 @@ describe('NotificationBell', () => {
     fireEvent.click(screen.getByRole('button', { name: /notificaciones \(1 sin leer\)/i }));
 
     const panel = screen.getByTestId('notification-panel');
-    expect(panel).toHaveStyle({ width: '320px', maxWidth: 'calc(100vw - 2rem)' });
+    expect(panel).toHaveStyle({ maxWidth: 'calc(100vw - 2rem)' });
+  });
+
+  it('cierra al hacer click fuera del panel', () => {
+    renderBell();
+
+    fireEvent.click(screen.getByRole('button', { name: /notificaciones \(1 sin leer\)/i }));
+    expect(screen.getByTestId('notification-panel')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('notification-backdrop'));
+    expect(screen.queryByTestId('notification-panel')).not.toBeInTheDocument();
   });
 });

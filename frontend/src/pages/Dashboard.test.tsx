@@ -105,12 +105,12 @@ describe('Dashboard role command center router', () => {
     });
   });
 
-  it('renderiza Centro Clinico para veterinario y no muestra modulos admin', async () => {
+  it('renderiza Centro clínico para veterinario y no muestra modulos admin', async () => {
     renderDashboard();
 
     expect(await screen.findByTestId('veterinario-command-center')).toBeInTheDocument();
     expect(screen.getByText(/Centro Cl[ií]nico/i)).toBeInTheDocument();
-    expect(screen.getByText(/Nueva consulta/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Nueva consulta/i).length).toBeGreaterThan(0);
     expect(screen.queryByTestId('admin-entidad-command-center')).not.toBeInTheDocument();
     expect(screen.queryByText(/Operaci[oó]n Plataforma/i)).not.toBeInTheDocument();
   });

@@ -35,7 +35,9 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             <span className="text-[var(--border-strong)]" aria-hidden="true">
               ·
             </span>
-            <span>Privacidad (próximamente)</span>
+            <Link to="/como-funciona" className="transition-colors hover:text-[var(--text-secondary)]">
+              Privacidad y datos
+            </Link>
           </div>
         </div>
       </footer>

@@ -350,7 +350,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'veterinarias',
     label: 'Veterinarias',
-    description: 'Equipo, perfil y operacion de la veterinaria activa.',
+    description: 'Equipo, perfil y operación de la veterinaria activa.',
     path: '/veterinaria',
     icon: 'veterinaria',
     roles: ['admin_veterinaria'],
@@ -396,7 +396,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'agenda',
     label: 'Agenda',
-    description: 'Citas del dia, seguimiento y atencion programada.',
+    description: 'Citas del día, seguimiento y atención programada.',
     path: '/agenda',
     icon: 'agenda',
     roles: ['admin_veterinaria', 'veterinario'],
@@ -440,7 +440,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   },
   {
     id: 'nueva-consulta',
-    label: 'Crear consulta desde paciente',
+    label: 'Nueva consulta',
     description: 'Elige un paciente para iniciar audio, modo manual, SOAP e historia médica.',
     path: '/pacientes',
     icon: 'nuevo',
@@ -452,7 +452,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
     showInDashboard: true,
     requiresTenant: true,
     rbacModulo: 'consultaIA',
-    badge: 'Clinico',
+    badge: 'Clínico',
   },
   {
     id: 'consulta-soap',
@@ -487,7 +487,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'pdf-clinico',
     label: 'PDF clínico',
-    description: 'Generación disponible después de aprobación clínica.',
+    description: 'Generación disponible después de aprobación clínica. Requiere consulta aprobada.',
     path: '/pacientes',
     icon: 'nuevo',
     roles: ['admin_veterinaria', 'veterinario'],
@@ -502,7 +502,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'email-demo',
     label: 'Email demo',
-    description: 'Salida controlada en modo demo; proveedor real no se activa desde frontend.',
+    description: 'Salida controlada en modo demo asociada a consulta aprobada; proveedor real no se activa.',
     path: '/pacientes',
     icon: 'nuevo',
     roles: ['admin_veterinaria', 'veterinario'],
@@ -517,7 +517,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
   {
     id: 'whatsapp-link',
     label: 'WhatsApp seguro',
-    description: 'Link controlado para compartir; API real de WhatsApp queda fuera de esta fase.',
+    description: 'Enlace controlado asociado a consulta aprobada; API real de WhatsApp queda fuera de esta fase.',
     path: '/pacientes',
     icon: 'nuevo',
     roles: ['admin_veterinaria', 'veterinario'],
