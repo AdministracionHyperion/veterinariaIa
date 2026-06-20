@@ -1,8 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="VetIA">
-  <rect width="512" height="512" rx="96" fill="#0a0f1a"/>
-  <circle cx="256" cy="256" r="150" fill="none" stroke="#2dd4bf" stroke-width="14" opacity="0.55"/>
-  <path d="M256 150 L256 362 M150 256 L362 256" stroke="#2dd4bf" stroke-width="10" stroke-linecap="round" opacity="0.25"/>
-  <path d="M176 196 q80 -70 160 0 q-30 120 -80 150 q-50 -30 -80 -150 z" fill="#2dd4bf"/>
-  <circle cx="256" cy="244" r="22" fill="#04221c"/>
-  <text x="256" y="430" font-family="Inter, Arial, sans-serif" font-size="64" font-weight="700" fill="#e5edf5" text-anchor="middle">VetIA</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Vethos AI">
+  <defs>
+    <linearGradient id="bg" x1="76" y1="58" x2="436" y2="470" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0f6e56"/>
+      <stop offset="0.52" stop-color="#087560"/>
+      <stop offset="1" stop-color="#153d6f"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(168 120) rotate(51) scale(336 352)">
+      <stop stop-color="#ffffff" stop-opacity="0.68"/>
+      <stop offset="0.42" stop-color="#5eead4" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#5eead4" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="28" stdDeviation="22" flood-color="#062722" flood-opacity="0.34"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="120" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="120" fill="url(#glow)"/>
+  <path d="M146 146h82l41 161 41-161h78L309 368h-82L146 146z" fill="#ffffff" filter="url(#shadow)"/>
+  <path d="M362 105l16 39 40 16-40 16-16 39-16-39-40-16 40-16 16-39z" fill="#9cff3f"/>
+  <text x="256" y="432" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="48" font-weight="800" letter-spacing="1" fill="#ecfeff">Vethos AI</text>
 </svg>
