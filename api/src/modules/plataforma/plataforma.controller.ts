@@ -3,6 +3,7 @@ import { AuditoriaService } from './auditoria.service';
 import { NotificacionesService } from './notificaciones.service';
 import { MetricasService, Metricas } from './metricas.service';
 import { SystemJobsService } from './system-jobs.service';
+import { SystemConfigService } from './system-config.service';
 import { Roles } from '../../common/auth/roles.decorator';
 import { Public } from '../../common/auth/public.decorator';
 import { WorkerGuard } from '../ia/worker.guard';
@@ -57,6 +58,17 @@ export class AuditoriaController {
   @Get()
   listar(@CurrentUser() user: AuthUser) {
     return this.auditoria.listar(user);
+  }
+}
+
+@Controller('sistema/configuracion')
+export class SystemConfigController {
+  constructor(private readonly config: SystemConfigService) {}
+
+  @Roles('superadmin')
+  @Get()
+  obtener() {
+    return this.config.obtener();
   }
 }
 

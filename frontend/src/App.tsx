@@ -90,50 +90,10 @@ function App() {
               </Route>
               <Route element={<RoleRoute min="superadmin" />}>
                 <Route path="/admin" element={<SuperAdmin />} />
-                <Route
-                  path="/planes"
-                  element={
-                    <ModulePlaceholder
-                      title="Planes"
-                      description="La gestion operativa de planes se mantiene en Soporte plataforma. Esta ruta dedicada queda preparada sin ejecutar acciones incompletas."
-                      targetLabel="Ir a soporte plataforma"
-                      targetPath="/admin"
-                    />
-                  }
-                />
-                <Route
-                  path="/suscripciones"
-                  element={
-                    <ModulePlaceholder
-                      title="Suscripciones"
-                      description="El seguimiento global de suscripciones se controla desde Soporte plataforma. Esta ruta evita una pantalla vacia mientras se completa el modulo."
-                      targetLabel="Ir a soporte plataforma"
-                      targetPath="/admin"
-                    />
-                  }
-                />
-                <Route
-                  path="/auditoria"
-                  element={
-                    <ModulePlaceholder
-                      title="Auditoria"
-                      description="La auditoria dedicada aun no esta habilitada como pantalla independiente. Usa Soporte plataforma para la operacion disponible."
-                      targetLabel="Ir a soporte plataforma"
-                      targetPath="/admin"
-                    />
-                  }
-                />
-                <Route
-                  path="/configuracion"
-                  element={
-                    <ModulePlaceholder
-                      title="Configuracion"
-                      description="La configuracion global no tiene una pantalla completa publicada. Esta ruta queda controlada para evitar errores de navegacion."
-                      targetLabel="Ir a soporte plataforma"
-                      targetPath="/admin"
-                    />
-                  }
-                />
+                <Route path="/planes" element={<SuperAdmin />} />
+                <Route path="/suscripciones" element={<SuperAdmin />} />
+                <Route path="/auditoria" element={<SuperAdmin />} />
+                <Route path="/configuracion" element={<SuperAdmin />} />
               </Route>
               <Route path="*" element={<NotFound />} />
             </Route>

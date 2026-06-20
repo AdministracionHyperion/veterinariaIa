@@ -49,13 +49,17 @@ const BUTTON_STYLES: Record<ButtonVariant, React.CSSProperties> = {
 };
 
 export const Card: React.FC<
-  React.PropsWithChildren<{ className?: string; elevated?: boolean; padding?: 'sm' | 'md' | 'lg' }>
-> = ({ children, className = '', elevated = true, padding = 'md' }) => {
+  React.PropsWithChildren<
+    React.HTMLAttributes<HTMLDivElement> & { className?: string; elevated?: boolean; padding?: 'sm' | 'md' | 'lg' }
+  >
+> = ({ children, className = '', elevated = true, padding = 'md', ...props }) => {
   const pad = padding === 'sm' ? 'var(--space-4)' : padding === 'lg' ? 'var(--space-8)' : 'var(--space-6)';
   return (
     <div
+      {...props}
       className={className}
       style={{
+        ...props.style,
         background: elevated ? 'var(--surface-elevated)' : 'var(--surface)',
         border: '1px solid color-mix(in srgb, var(--border) 88%, transparent)',
         borderRadius: 'var(--radius)',

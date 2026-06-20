@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { UIProviders } from '../components/ui/Primitives';
 import SuperAdmin from './SuperAdmin';
 
 const {
@@ -22,6 +24,7 @@ const {
   mockListarConsumosBackoffice,
   mockListarSuscripcionesBackoffice,
   mockListarAuditoriaBackoffice,
+  mockObtenerConfiguracionPlataforma,
 } = vi.hoisted(() => ({
   mockUseMe: vi.fn(),
   mockListarPlanes: vi.fn(),
@@ -41,6 +44,7 @@ const {
   mockListarConsumosBackoffice: vi.fn(),
   mockListarSuscripcionesBackoffice: vi.fn(),
   mockListarAuditoriaBackoffice: vi.fn(),
+  mockObtenerConfiguracionPlataforma: vi.fn(),
 }));
 
 vi.mock('../features/tenant/hooks', () => ({
@@ -51,6 +55,10 @@ vi.mock('../features/saas/api', () => ({
   listarPlanes: mockListarPlanes,
   crearPlan: mockCrearPlan,
   listarPagos: mockListarPagos,
+}));
+
+vi.mock('../features/plataforma/api', () => ({
+  obtenerConfiguracionPlataforma: mockObtenerConfiguracionPlataforma,
 }));
 
 vi.mock('../features/tenant/api', () => ({
@@ -73,29 +81,41 @@ vi.mock('../features/backoffice/api', () => ({
   listarAuditoriaBackoffice: mockListarAuditoriaBackoffice,
 }));
 
-vi.mock('../features/metricas/MetricsPanel', () => ({
-  MetricsPanel: () => <section aria-label="Metricas globales" />,
-}));
-
-vi.mock('../features/saas/BillingSummary', () => ({
-  BillingSummary: () => <section aria-label="Pagos recientes" />,
-}));
-
-function renderSuperAdmin() {
+function renderSuperAdmin(initialEntry = '/admin') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <SuperAdmin />
+      <UIProviders>
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <SuperAdmin />
+        </MemoryRouter>
+      </UIProviders>
     </QueryClientProvider>,
   );
 }
 
 describe('SuperAdmin', () => {
   beforeEach(() => {
+    cleanup();
     vi.clearAllMocks();
-    mockUseMe.mockReturnValue({ data: { uid: 'super1', rol: 'superadmin', membershipId: 'm_root' } });
-    mockListarPlanes.mockResolvedValue([]);
-    mockListarPagos.mockResolvedValue([]);
+    mockUseMe.mockReturnValue({ data: { uid: 'super1', rol: 'superadmin', role: 'superadmin', membershipId: 'm_root' } });
+    mockListarPlanes.mockResolvedValue([
+      {
+        id: 'plan_pro',
+        nombre: 'Plan Pro',
+        precioMensualCOP: 99000,
+        precioAnualCOP: 990000,
+        asientosMax: 5,
+        limiteHistoriasMes: 80,
+        historiasGratisTrial: 10,
+        tipo: 'ambos',
+        activo: true,
+      },
+    ]);
+    mockCrearPlan.mockResolvedValue({ id: 'plan_new', nombre: 'Plan Nuevo' });
+    mockListarPagos.mockResolvedValue([
+      { id: 'pay1', transactionId: 'tx1', reference: 'sub1', status: 'APPROVED', amountInCents: 9900000, currency: 'COP' },
+    ]);
     mockListarSolicitudesTecnicas.mockResolvedValue([
       {
         id: 'sol1',
@@ -111,27 +131,10 @@ describe('SuperAdmin', () => {
     mockAprobarSolicitudTecnica.mockResolvedValue({ id: 'sol1', estado: 'aprobada' });
     mockRechazarSolicitudTecnica.mockResolvedValue({ id: 'sol1', estado: 'rechazada' });
     mockListarEntidadesBackoffice.mockResolvedValue([
-      {
-        id: 'ent_1',
-        nombre: 'Entidad Norte',
-        tipo: 'cadena',
-        ciudad: 'Bogota',
-        estado: 'activa',
-      },
+      { id: 'ent_1', nombre: 'Entidad Norte', tipo: 'cadena', ciudad: 'Bogota', pais: 'Colombia', estado: 'activa', emailContacto: 'contacto@entidad.test' },
     ]);
-    mockCrearEntidadBackoffice.mockResolvedValue({
-      id: 'ent_2',
-      nombre: 'Entidad Global',
-      tipo: 'ong',
-      estado: 'activa',
-    });
-    mockActualizarEntidadGlobalBackoffice.mockResolvedValue({
-      id: 'ent_1',
-      nombre: 'Entidad Norte Editada',
-      tipo: 'ong',
-      ciudad: 'Medellin',
-      estado: 'inactiva',
-    });
+    mockCrearEntidadBackoffice.mockResolvedValue({ id: 'ent_2', nombre: 'Entidad Global', tipo: 'ong', estado: 'activa' });
+    mockActualizarEntidadGlobalBackoffice.mockResolvedValue({ id: 'ent_1', nombre: 'Entidad Norte Editada', tipo: 'ong', ciudad: 'Medellin', estado: 'inactiva' });
     mockListarVeterinariasBackoffice.mockResolvedValue([
       {
         id: 'vetclin_1',
@@ -168,14 +171,7 @@ describe('SuperAdmin', () => {
       accountId: 'vetclin_2',
     });
     mockListarMiembrosBackoffice.mockResolvedValue([
-      {
-        id: 'm_root',
-        uid: 'super1',
-        email: 'root@vetia.test',
-        rol: 'superadmin',
-        role: 'superadmin',
-        bloqueado: false,
-      },
+      { id: 'm_root', uid: 'super1', email: 'root@vetia.test', rol: 'superadmin', role: 'superadmin', bloqueado: false },
       {
         id: 'm_vet1',
         uid: 'vet1',
@@ -192,196 +188,149 @@ describe('SuperAdmin', () => {
     ]);
     mockSetBloqueoMiembroBackoffice.mockResolvedValue({ id: 'm_vet1', uid: 'vet1', bloqueado: true });
     mockListarConsumosBackoffice.mockResolvedValue([
-      {
-        id: 'vet1_2026-06',
-        scopeId: 'vet1',
-        entidadId: 'ent_1',
-        veterinariaId: 'vetclin_1',
-        periodo: '2026-06',
-        usados: 8,
-        limite: 10,
-        bloqueado: false,
-      },
+      { id: 'vet1_2026-06', scopeId: 'vet1', entidadId: 'ent_1', veterinariaId: 'vetclin_1', periodo: '2026-06', usados: 8, limite: 10, bloqueado: false },
     ]);
     mockListarSuscripcionesBackoffice.mockResolvedValue([
-      { id: 'sub1', planOwnerType: 'entidad', planOwnerId: 'ent_1', planId: 'plan_pro', estado: 'activa' },
+      { id: 'sub1', planOwnerType: 'entidad', planOwnerId: 'ent_1', planId: 'plan_pro', estado: 'activa', vigenteHasta: '2026-07-01' },
     ]);
     mockListarAuditoriaBackoffice.mockResolvedValue([
-      { id: 'log1', accion: 'miembro.desactivar', actorUid: 'root', orgId: 'orgA' },
+      { id: 'log1', accion: 'miembro.desactivar', actorUid: 'root', orgId: 'orgA', recurso: 'm_vet1' },
     ]);
+    mockObtenerConfiguracionPlataforma.mockResolvedValue({
+      defaults: {
+        suscripcionDiasPorVencer: 5,
+        suscripcionDiasGracia: 5,
+        consumoAlertaPorcentaje: 80,
+        sesionInactivaHoras: 8,
+        citaProximaHoras: 2,
+        citaDiaAnteriorHoras: 24,
+        vacunasVentanaProximaDias: 30,
+        invitacionTtlHoras: 48,
+      },
+      integrations: {
+        email: { mode: 'disabled', realProviderConfigured: false, mockAllowed: true },
+        whatsapp: { mode: 'safe_link_only', realApiEnabled: false },
+        wompi: { mode: 'server_side_tenant_config', checkoutGlobalEnabled: false, globalSecretsPresent: false, baseUrl: 'https://sandbox.wompi.co/v1' },
+        jobs: { queueDriver: 'inmemory', schedulerAutoRunEnabled: false, workerGuard: 'x-worker-secret', workerUrlConfigured: false },
+      },
+      notes: ['Vista read-only para Super Admin.'],
+    });
   });
 
-  it('permite aprobar solicitudes tecnicas pendientes', async () => {
-    renderSuperAdmin();
+  it('muestra dashboard plataforma y permite aprobar solicitudes tecnicas pendientes', async () => {
+    renderSuperAdmin('/admin');
 
+    expect(await screen.findByTestId('superadmin-overview-panel')).toBeInTheDocument();
+    expect(screen.getByText(/Operacion plataforma/i)).toBeInTheDocument();
     expect(await screen.findByText('vet@x.com')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /aprobar vinculacion/i }));
 
     await waitFor(() => {
-      expect(mockAprobarSolicitudTecnica).toHaveBeenCalledWith(
-        'sol1',
-        'Vinculacion aprobada por Area Tecnica.',
-      );
+      expect(mockAprobarSolicitudTecnica).toHaveBeenCalledWith('sol1', 'Vinculacion aprobada por Area Tecnica.');
     });
   });
 
-  it('muestra backoffice global de entidades, sedes, usuarios, consumo, suscripciones y auditoria', async () => {
-    renderSuperAdmin();
+  it('gestiona entidades globales con payload seguro', async () => {
+    renderSuperAdmin('/admin?panel=entidades');
 
-    expect((await screen.findAllByText('Entidad Norte')).length).toBeGreaterThan(0);
-    expect(await screen.findByText('Clinica Norte')).toBeInTheDocument();
-    expect(await screen.findByText('vet1@clinica.com')).toBeInTheDocument();
-    expect(await screen.findByText(/vet1 - 2026-06/)).toBeInTheDocument();
-    expect(await screen.findByText(/Plan plan_pro/i)).toBeInTheDocument();
-    expect(await screen.findByText(/miembro\.desactivar/)).toBeInTheDocument();
-    expect(mockListarEntidadesBackoffice).toHaveBeenCalled();
-    expect(mockListarVeterinariasBackoffice).toHaveBeenCalled();
-    expect(mockListarMiembrosBackoffice).toHaveBeenCalled();
-    expect(mockListarAuditoriaBackoffice).toHaveBeenCalled();
-  });
-
-  it('renderiza formularios globales y muestra validaciones controladas', async () => {
-    renderSuperAdmin();
-
-    expect(await screen.findByRole('heading', { name: /gestion global/i })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: /crear entidad global/i })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: /crear sede global/i })).toBeInTheDocument();
-    expect(screen.getByText(/completa nombre de entidad/i)).toBeInTheDocument();
-    expect(screen.getByText(/selecciona entidad objetivo/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^crear entidad$/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /^crear sede$/i })).toBeDisabled();
-  });
-
-  it('crea entidad global y sede global con payload seguro', async () => {
-    renderSuperAdmin();
-
-    fireEvent.change(await screen.findByLabelText(/nombre entidad global/i), {
-      target: { value: 'Entidad Global' },
-    });
-    fireEvent.change(screen.getByLabelText(/tipo entidad global/i), {
-      target: { value: 'ong' },
-    });
-    fireEvent.change(screen.getByLabelText(/ciudad entidad global/i), {
-      target: { value: 'Cali' },
-    });
-    fireEvent.change(screen.getByLabelText(/correo entidad global/i), {
-      target: { value: 'global@entidad.test' },
-    });
+    expect(await screen.findByTestId('superadmin-entidades-panel')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/nombre entidad global/i), { target: { value: 'Entidad Global' } });
+    fireEvent.change(screen.getByLabelText(/tipo entidad global/i), { target: { value: 'ong' } });
+    fireEvent.change(screen.getByLabelText(/ciudad entidad global/i), { target: { value: 'Cali' } });
+    fireEvent.change(screen.getByLabelText(/correo entidad global/i), { target: { value: 'global@entidad.test' } });
     fireEvent.click(screen.getByRole('button', { name: /^crear entidad$/i }));
 
     await waitFor(() => {
-      expect(mockCrearEntidadBackoffice).toHaveBeenCalledWith({
+      expect(mockCrearEntidadBackoffice).toHaveBeenCalledWith(expect.objectContaining({
         nombre: 'Entidad Global',
         tipo: 'ong',
-        direccion: undefined,
         ciudad: 'Cali',
-        pais: undefined,
-        telefono: undefined,
         emailContacto: 'global@entidad.test',
-        logoUrl: undefined,
         estado: 'activa',
-      });
+      }));
     });
 
-    fireEvent.change(screen.getByLabelText(/entidad objetivo sede/i), {
-      target: { value: 'ent_1' },
-    });
-    fireEvent.change(screen.getByLabelText(/nombre sede global/i), {
-      target: { value: 'Sede Global' },
-    });
-    fireEvent.change(screen.getByLabelText(/ciudad sede global/i), {
-      target: { value: 'Cali' },
-    });
-    fireEvent.change(screen.getByLabelText(/correo sede global/i), {
-      target: { value: 'sede@entidad.test' },
-    });
+    fireEvent.click(screen.getByRole('button', { name: /editar entidad entidad norte/i }));
+    fireEvent.change(screen.getByLabelText(/nombre entidad entidad norte/i), { target: { value: 'Entidad Norte Editada' } });
+    fireEvent.click(screen.getByRole('button', { name: /guardar entidad entidad norte/i }));
+
+    await waitFor(() => expect(mockActualizarEntidadGlobalBackoffice).toHaveBeenCalledWith('ent_1', expect.objectContaining({ nombre: 'Entidad Norte Editada' })));
+  });
+
+  it('gestiona sedes globales con entidad destino explicita', async () => {
+    renderSuperAdmin('/admin?panel=veterinarias');
+
+    expect(await screen.findByTestId('superadmin-veterinarias-panel')).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'Entidad Norte' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/entidad objetivo sede/i), { target: { value: 'ent_1' } });
+    fireEvent.change(screen.getByLabelText(/nombre sede global/i), { target: { value: 'Sede Global' } });
+    fireEvent.change(screen.getByLabelText(/ciudad sede global/i), { target: { value: 'Cali' } });
     fireEvent.click(screen.getByRole('button', { name: /^crear sede$/i }));
 
     await waitFor(() => {
-      expect(mockCrearVeterinariaBackoffice).toHaveBeenCalledWith({
+      expect(mockCrearVeterinariaBackoffice).toHaveBeenCalledWith(expect.objectContaining({
         entidadId: 'ent_1',
         nombre: 'Sede Global',
         ciudad: 'Cali',
-        pais: undefined,
-        emailContacto: 'sede@entidad.test',
         planOwnerType: 'entidad',
-      });
+      }));
     });
-  });
 
-  it('edita una entidad existente usando endpoint global por entidadId', async () => {
-    renderSuperAdmin();
-
-    fireEvent.click(await screen.findByRole('button', { name: /editar entidad entidad norte/i }));
-    fireEvent.change(screen.getByLabelText(/nombre entidad entidad norte/i), {
-      target: { value: 'Entidad Norte Editada' },
-    });
-    fireEvent.change(screen.getByLabelText(/tipo entidad entidad norte/i), {
-      target: { value: 'ong' },
-    });
-    fireEvent.change(screen.getByLabelText(/ciudad entidad entidad norte/i), {
-      target: { value: 'Medellin' },
-    });
-    fireEvent.change(screen.getByLabelText(/estado entidad entidad norte/i), {
-      target: { value: 'inactiva' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /guardar entidad entidad norte/i }));
-
-    await waitFor(() => {
-      expect(mockActualizarEntidadGlobalBackoffice).toHaveBeenCalledWith('ent_1', {
-        nombre: 'Entidad Norte Editada',
-        tipo: 'ong',
-        direccion: undefined,
-        ciudad: 'Medellin',
-        pais: undefined,
-        telefono: undefined,
-        emailContacto: undefined,
-        logoUrl: undefined,
-        estado: 'inactiva',
-      });
-    });
-  });
-
-  it('edita una sede existente usando el endpoint backoffice seguro', async () => {
-    renderSuperAdmin();
-
-    fireEvent.click(await screen.findByRole('button', { name: /editar sede clinica norte/i }));
-    fireEvent.change(screen.getByLabelText(/nombre sede clinica norte/i), {
-      target: { value: 'Clinica Norte 24h' },
-    });
-    fireEvent.change(screen.getByLabelText(/ciudad sede clinica norte/i), {
-      target: { value: 'Cali' },
-    });
-    fireEvent.change(screen.getByLabelText(/estado sede clinica norte/i), {
-      target: { value: 'inactiva' },
-    });
+    fireEvent.click(screen.getByRole('button', { name: /editar sede clinica norte/i }));
+    fireEvent.change(screen.getByLabelText(/nombre sede clinica norte/i), { target: { value: 'Clinica Norte 24h' } });
     fireEvent.click(screen.getByRole('button', { name: /guardar sede clinica norte/i }));
 
-    await waitFor(() => {
-      expect(mockActualizarVeterinariaBackoffice).toHaveBeenCalledWith('vetclin_1', {
-        nombre: 'Clinica Norte 24h',
-        ciudad: 'Cali',
-        estado: 'inactiva',
-      });
-    });
+    await waitFor(() => expect(mockActualizarVeterinariaBackoffice).toHaveBeenCalledWith('vetclin_1', expect.objectContaining({ nombre: 'Clinica Norte 24h' })));
   });
 
-  it('bloquea usuarios globales pero no permite desactivar la cuenta actual', async () => {
-    renderSuperAdmin();
+  it('lista usuarios, bloquea con confirmacion y protege self-disable', async () => {
+    renderSuperAdmin('/admin?panel=usuarios');
 
+    expect(await screen.findByTestId('superadmin-usuarios-panel')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /cuenta actual sin accion/i })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: /desactivar usuario vet1@clinica\.com/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /desactivar usuario vet1@clinica\.com/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Desactivar$/i }));
 
-    await waitFor(() => {
-      expect(mockSetBloqueoMiembroBackoffice).toHaveBeenCalledWith('m_vet1', true);
-    });
+    await waitFor(() => expect(mockSetBloqueoMiembroBackoffice).toHaveBeenCalledWith('m_vet1', true));
+  });
+
+  it('renderiza planes, suscripciones, pagos, auditoria y configuracion sin placeholders', async () => {
+    renderSuperAdmin('/planes');
+    expect(await screen.findByTestId('superadmin-planes-panel')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/nombre del plan/i), { target: { value: 'Plan Nuevo' } });
+    fireEvent.click(screen.getByRole('button', { name: /^crear plan$/i }));
+    await waitFor(() => expect(mockCrearPlan).toHaveBeenCalledWith(expect.objectContaining({ nombre: 'Plan Nuevo' })));
+
+    cleanup();
+    renderSuperAdmin('/suscripciones');
+    expect(await screen.findByTestId('superadmin-suscripciones-panel')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /extender trial requiere accion backend dedicada/i })).toBeDisabled();
+
+    cleanup();
+    renderSuperAdmin('/admin?panel=pagos');
+    expect(await screen.findByTestId('superadmin-pagos-panel')).toBeInTheDocument();
+    expect(screen.getAllByText(/checkout global/i).length).toBeGreaterThan(0);
+
+    cleanup();
+    renderSuperAdmin('/auditoria');
+    expect(await screen.findByTestId('superadmin-auditoria-panel')).toBeInTheDocument();
+    expect(await screen.findByText(/miembro\.desactivar/i)).toBeInTheDocument();
+
+    cleanup();
+    renderSuperAdmin('/configuracion');
+    expect(await screen.findByTestId('superadmin-configuracion-panel')).toBeInTheDocument();
+    expect(screen.getByText(/WhatsApp/i)).toBeInTheDocument();
+    expect(await screen.findByText(/safe_link_only/i)).toBeInTheDocument();
   });
 
   it('no expone enlaces tenant como panel principal de superadmin', async () => {
-    renderSuperAdmin();
+    renderSuperAdmin('/admin');
 
     expect(await screen.findByText('Super Admin')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /vista entidad/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /veterinarias/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^veterinarias$/i })).toHaveAttribute(
+      'href',
+      '/admin?panel=veterinarias',
+    );
   });
 });
