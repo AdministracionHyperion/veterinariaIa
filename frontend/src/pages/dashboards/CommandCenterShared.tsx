@@ -64,7 +64,7 @@ export const CommandHero: React.FC<{
     variant === 'clinical'
       ? 'command-hero text-white'
       : variant === 'platform'
-        ? 'premium-card border-slate-900/10 bg-slate-950 text-white'
+        ? 'command-hero text-white'
         : 'premium-card bg-white';
   const textClass = variant === 'clinical' || variant === 'platform' ? 'text-white/78' : 'text-slate-600';
   const titleClass = variant === 'clinical' || variant === 'platform' ? 'text-white' : 'text-slate-950';

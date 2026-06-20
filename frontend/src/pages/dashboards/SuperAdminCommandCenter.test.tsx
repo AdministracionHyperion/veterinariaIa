@@ -37,6 +37,9 @@ describe('SuperAdminCommandCenter', () => {
     renderCenter();
 
     expect(await screen.findByTestId('superadmin-command-center')).toBeInTheDocument();
+    const hero = screen.getByLabelText(/Operaci[oó]n Plataforma/i);
+    expect(hero).toHaveClass('command-hero');
+    expect(hero).not.toHaveClass('premium-card');
     expect(screen.getByText(/Operaci[oó]n Plataforma/i)).toBeInTheDocument();
     expect(screen.getAllByText(/^Entidades$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Veterinarias$/i).length).toBeGreaterThan(0);
