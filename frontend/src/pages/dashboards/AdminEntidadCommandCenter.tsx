@@ -60,7 +60,7 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
         ]}
       />
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.9fr]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <section aria-label="Resumen territorial" className="space-y-4">
           <SectionHeader
             title="Resumen territorial"

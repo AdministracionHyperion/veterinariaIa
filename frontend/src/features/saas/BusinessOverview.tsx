@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight, CreditCard, Gauge } from 'lucide-react';
 import { miSuscripcion } from './api';
 import { obtenerConsumo } from '../metricas/api';
-import { Badge, Skeleton } from '../../components/ui/Primitives';
+import { Badge, SectionHeader, Skeleton } from '../../components/ui/Primitives';
 import { puedeGestionarSuscripcion, type RbacProfileLike, type Rol } from '../../lib/rbac';
 import {
   consumoPorcentaje,
@@ -50,24 +50,40 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, profile, compa
   const manageLinkClass = compact
     ? 'inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[color-mix(in_srgb,var(--accent)_16%,transparent)] bg-white/70 px-3 py-2.5 text-xs font-black uppercase tracking-[0.12em] text-[var(--accent)] transition-colors hover:border-[color-mix(in_srgb,var(--accent)_30%,transparent)] hover:bg-[var(--accent-soft)] sm:w-auto'
     : 'inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#0F6E56]/20 bg-[#0F6E56]/5 px-3 py-2 text-sm font-bold text-[#0F6E56] transition-colors hover:border-[#0F6E56]/40 hover:bg-[#0F6E56]/10 sm:w-auto';
+  const scopeLabel = consumoScopeLabel(rol);
+  const description = `${scopeLabel} con datos reales de la cuenta activa.`;
+  const usagePanelClass = compact
+    ? 'premium-card p-4'
+    : 'rounded-2xl border border-slate-200/70 bg-slate-50/70 p-4';
+  const footerClass = compact
+    ? 'premium-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between'
+    : 'flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between';
 
   return (
-    <section aria-label="Resumen de negocio" className={`premium-card space-y-5 ${compact ? 'p-5' : 'p-6'}`}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_14%,transparent)] sm:h-12 sm:w-12">
-            <CreditCard className="h-5 w-5" />
+    <section aria-label="Resumen de negocio" className={compact ? 'space-y-4' : 'premium-card space-y-5 p-6'}>
+      {compact ? (
+        <SectionHeader
+          title="Plan, consumo y estado"
+          description={description}
+          action={<Badge estado={estado.badgeEstado}>{estado.label}</Badge>}
+        />
+      ) : (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_14%,transparent)] sm:h-12 sm:w-12">
+              <CreditCard className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-black text-slate-900">Plan, consumo y estado</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                <span>{scopeLabel}</span>
+                <span> con datos reales de la cuenta activa.</span>
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-base font-black text-slate-900">Plan, consumo y estado</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              <span>{consumoScopeLabel(rol)}</span>
-              <span> con datos reales de la cuenta activa.</span>
-            </p>
-          </div>
+          <Badge estado={estado.badgeEstado}>{estado.label}</Badge>
         </div>
-        <Badge estado={estado.badgeEstado}>{estado.label}</Badge>
-      </div>
+      )}
 
       {suscripcion.isLoading && <Skeleton height={40} />}
       {!suscripcion.isLoading && suscripcion.isError && (
@@ -85,7 +101,7 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, profile, compa
         </div>
       )}
 
-      <div className="rounded-2xl border border-slate-200/70 bg-slate-50/70 p-4">
+      <div className={usagePanelClass}>
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <Gauge className="h-4 w-4 text-[#0F6E56]" />
@@ -145,7 +161,7 @@ const BusinessOverview: React.FC<BusinessOverviewProps> = ({ rol, profile, compa
         )}
       </div>
 
-      <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className={footerClass}>
         <p className="text-sm text-slate-500">
           {rol === 'admin_veterinaria' && !puedeGestionarPlan
             ? 'Plan heredado de la entidad. Puedes consultar el estado, pero la gestión de pagos pertenece al admin de entidad.'
