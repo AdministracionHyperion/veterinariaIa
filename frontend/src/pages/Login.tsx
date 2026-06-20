@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import { ShieldCheck, Loader2, Sparkles, Lock } from 'lucide-react';
 import { getErrorMessage } from '../lib/errors';
 import { isFirebaseConfigured, missingFirebaseConfig } from '../lib/firebase';
+import BrandMark from '../components/BrandMark';
 
 const Login: React.FC = () => {
   const { user, loginWithGoogle, loginWithEmail, registerWithEmail, resetPassword, loading, accessDeniedMessage } =
@@ -96,9 +97,7 @@ const Login: React.FC = () => {
         <div className="pointer-events-none absolute -bottom-[15%] -right-[15%] h-[70%] w-[70%] rounded-full bg-white/8 blur-3xl" />
 
         <div className="relative z-10 flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-xl font-extrabold text-[var(--accent)] shadow-lg">
-            V
-          </span>
+          <BrandMark className="h-11 w-11 rounded-xl shadow-lg" />
           <span className="text-xl font-extrabold tracking-tight">
             Vethos<span className="text-emerald-200"> AI</span>
           </span>
@@ -165,9 +164,7 @@ const Login: React.FC = () => {
           {/* Mobile hero compacto */}
           <div className="command-hero p-5 lg:hidden">
             <div className="mb-3 flex items-center gap-2">
-              <span className="brand-orb flex h-9 w-9 items-center justify-center rounded-xl text-lg font-bold text-white">
-                V
-              </span>
+              <BrandMark className="h-9 w-9 rounded-xl" />
               <span className="text-lg font-extrabold text-[var(--text)]">
                 Vethos<span className="text-[var(--accent)]"> AI</span>
               </span>

@@ -57,6 +57,7 @@ describe('Navbar (roles y entidad)', () => {
 
   it('muestra email, rol y tenant desde /v1/me (no nombre genérico stale)', () => {
     renderNavbar();
+    expect(screen.getByTestId('navbar-brand-logo').querySelector('img')).toHaveAttribute('src', '/favicon.svg');
     expect(screen.getByText('gerencia@vethosia.com')).toBeInTheDocument();
     expect(screen.getByText('Admin Entidad')).toBeInTheDocument();
     expect(screen.getByText('Vethosia Operaciones')).toBeInTheDocument();

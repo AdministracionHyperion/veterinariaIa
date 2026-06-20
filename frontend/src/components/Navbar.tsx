@@ -8,6 +8,7 @@ import { rolLabel } from '../lib/rbac';
 import type { NavIcon } from '../lib/rbac';
 import type { MeProfile } from '../features/tenant/api';
 import NotificationBell from './NotificationBell';
+import BrandMark from './BrandMark';
 import {
   LogOut,
   User,
@@ -139,9 +140,10 @@ const Navbar: React.FC = () => {
         <div className="flex min-h-16 min-w-0 items-center justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-4 lg:gap-6 xl:gap-8">
             <Link to="/" className="group flex shrink-0 items-center gap-3">
-              <span className="brand-orb flex h-11 w-11 items-center justify-center rounded-2xl text-xl font-black text-white transition-transform group-hover:scale-[1.03]">
-                V
-              </span>
+              <BrandMark
+                testId="navbar-brand-logo"
+                className="h-11 w-11 rounded-2xl shadow-[0_16px_34px_-18px_rgba(12,107,90,0.74)] transition-transform group-hover:scale-[1.03]"
+              />
               <span className="hidden min-w-0 sm:block">
                 <span className="block text-lg font-black leading-none tracking-tight text-[var(--ink)]">
                   Vethos<span className="text-[var(--accent)]"> AI</span>
