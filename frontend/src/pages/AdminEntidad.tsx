@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
-import { Building2, CreditCard, ShieldCheck, Users } from 'lucide-react';
+import { Activity, Building2, CreditCard, Mail, PlusCircle, ShieldCheck, UserPlus, Users } from 'lucide-react';
 import { useMe } from '../features/tenant/hooks';
 import {
   crearInvitacionEntidadFreelance,
@@ -23,7 +23,7 @@ import {
 } from '../features/backoffice/api';
 import { MetricsPanel } from '../features/metricas/MetricsPanel';
 import { BusinessOverview } from '../features/saas/BusinessOverview';
-import { Badge, Button, Card, EmptyState, InfoTile, SectionHeader } from '../components/ui/Primitives';
+import { Badge, Button, Card, EmptyState, SectionHeader } from '../components/ui/Primitives';
 import { getErrorMessage } from '../lib/errors';
 import { DEMO_ACTION_HINT, isDemoSession } from '../lib/demoSession';
 import { uploadAccountLogo } from '../lib/logoStorage';
@@ -52,17 +52,11 @@ const entidadTipos: Array<{ value: Exclude<BackofficeEntidad['tipo'], null | und
   { value: 'ong', label: 'ONG' },
 ];
 
-const listStyle: React.CSSProperties = { listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 10 };
-const rowStyle: React.CSSProperties = {
-  display: 'grid',
-  gap: 10,
-  padding: 12,
-  border: '1px solid var(--border)',
-  borderRadius: 10,
-};
-const fieldStyle: React.CSSProperties = { display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 };
-const inputStyle: React.CSSProperties = { padding: 9, border: '1px solid var(--border)', borderRadius: 8 };
-const gridStyle: React.CSSProperties = { display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' };
+const inputClass =
+  'min-h-11 rounded-xl border border-slate-200 bg-white/80 px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[var(--accent)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--accent)_16%,transparent)] disabled:bg-slate-50 disabled:text-slate-400';
+const fieldClass = 'grid gap-1.5 text-sm font-bold text-slate-700';
+const inlineFormClass = 'grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,0.55fr)_auto]';
+const softPanelClass = 'rounded-2xl border border-slate-200/75 bg-white/72 p-4 shadow-[0_18px_50px_-44px_rgba(7,17,31,0.62)]';
 
 function textOrEmpty(value: string | null | undefined): string {
   return value ?? '';
@@ -297,62 +291,58 @@ const AdminEntidad: React.FC = () => {
   const consumoEntidadLabel = formatoConsumo(consumosResumen);
 
   return (
-    <div className="mx-auto grid max-w-7xl gap-6">
-      <section className="command-hero p-6 sm:p-8">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <div>
-            <span className="inline-flex rounded-full border border-white/15 bg-white/12 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-emerald-100">
-              Administración
-            </span>
-            <h1 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl">Vista entidad</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-7 text-white/78">
-              Panel ejecutivo para sedes, veterinarios vinculados, freelancers y consumo consolidado.
+    <div className="mx-auto grid max-w-7xl gap-8">
+      <section className="command-hero p-6 sm:p-8 lg:p-10">
+        <div className="grid gap-8 xl:grid-cols-[1.05fr_0.95fr] xl:items-end">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex rounded-full border border-white/15 bg-white/12 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-emerald-100">
+                Administración entidad
+              </span>
+              <span className="inline-flex rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-white/75">
+                {entidadId ? 'Scope V2' : 'Scope legacy'}
+              </span>
+            </div>
+            <h1 className="mt-4 max-w-3xl text-3xl font-black leading-[1.04] tracking-tight text-white sm:text-5xl">
+              Vista entidad
+            </h1>
+            <p className="mt-4 max-w-3xl text-sm leading-7 text-white/78 sm:text-base">
+              Consola ejecutiva para coordinar sedes, equipo clínico, freelancers, consumo y configuración sin mezclar scopes.
             </p>
           </div>
-          <div className="grid min-w-[min(100%,560px)] grid-cols-2 gap-3 lg:grid-cols-4">
-            {[
-              ['Sedes', sedesTotal],
-              ['Veterinarios', veterinariosTotal],
-              ['Freelance', freelancers.length],
-              ['Consumo', consumoEntidadLabel],
-            ].map(([label, value]) => (
-              <div key={String(label)} className="command-panel-dark p-3">
-                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">{label}</p>
-                <strong className="mt-1 block text-xl font-black text-white">{value}</strong>
-              </div>
-            ))}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-2">
+            <HeroStat label="Sedes" value={sedesTotal} hint="bajo entidad" icon={<Building2 className="h-4 w-4" />} />
+            <HeroStat label="Equipo" value={veterinariosTotal} hint={`${freelancers.length} freelance`} icon={<Users className="h-4 w-4" />} />
+            <HeroStat label="Consumo" value={consumoEntidadLabel} hint="maestro" icon={<CreditCard className="h-4 w-4" />} />
+            <HeroStat label="Solicitudes" value={(solicitudes.data ?? []).length} hint="técnicas" icon={<Activity className="h-4 w-4" />} />
           </div>
         </div>
       </section>
 
-      <section aria-label="Resumen ejecutivo de entidad" className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <InfoTile
+      <section aria-label="Resumen ejecutivo de entidad" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <ExecutiveMetric
           label="Sedes activas"
           value={sedesTotal}
           hint="Veterinarias bajo esta entidad"
           icon={<Building2 className="h-5 w-5" />}
-          tone="success"
         />
-        <InfoTile
+        <ExecutiveMetric
           label="Equipo clínico"
           value={veterinariosTotal}
           hint={`${freelancers.length} freelance directos`}
           icon={<Users className="h-5 w-5" />}
-          tone="info"
         />
-        <InfoTile
+        <ExecutiveMetric
           label="Consumo maestro"
           value={consumoEntidadLabel}
           hint="Sedes propias y vínculos directos"
           icon={<CreditCard className="h-5 w-5" />}
-          tone="warn"
         />
-        <InfoTile
+        <ExecutiveMetric
           label="Scope seguro"
           value={entidadId ? 'V2' : 'Legacy'}
           hint={entidadId ? 'Filtrado por entidadId' : 'Fallback controlado por orgId'}
           icon={<ShieldCheck className="h-5 w-5" />}
-          tone="neutral"
         />
       </section>
 
@@ -368,31 +358,34 @@ const AdminEntidad: React.FC = () => {
         </div>
       )}
 
-      <section className="grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
-        <BusinessOverview rol={rol} profile={me ?? null} />
+      <section className="grid items-start gap-5 xl:grid-cols-2">
+        <BusinessOverview rol={rol} profile={me ?? null} compact />
         <MetricsPanel rol={rol} />
       </section>
 
-      <Card className="premium-card">
+      <section aria-label="Centro de operación multi-sede" className="space-y-5">
         <SectionHeader
           title="Centro de operación multi-sede"
           description="La entidad se organiza por perfil, sedes, veterinarios, consumo y soporte. Cada bloque conserva su scope V2."
         />
-        <div className="mt-4 grid gap-3 md:grid-cols-5">
+        <div className="grid gap-3 md:grid-cols-5">
           {[
-            ['Resumen', 'Plan, métricas y señales operativas.'],
-            ['Sedes', 'Veterinarias y equipos vinculados.'],
-            ['Veterinarios', 'Por sede o freelance directo.'],
-            ['Consumo', 'Consolidado y uso individual.'],
-            ['Configuración', 'Perfil administrativo de entidad.'],
-          ].map(([title, copy]) => (
-            <div key={title} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
-              <p className="text-sm font-black text-[var(--text)]">{title}</p>
-              <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{copy}</p>
+            { title: 'Resumen', copy: 'Plan, métricas y señales operativas.', icon: <Activity className="h-5 w-5" /> },
+            { title: 'Sedes', copy: 'Veterinarias y equipos vinculados.', icon: <Building2 className="h-5 w-5" /> },
+            { title: 'Veterinarios', copy: 'Por sede o freelance directo.', icon: <Users className="h-5 w-5" /> },
+            { title: 'Consumo', copy: 'Consolidado y uso individual.', icon: <CreditCard className="h-5 w-5" /> },
+            { title: 'Configuración', copy: 'Perfil administrativo de entidad.', icon: <ShieldCheck className="h-5 w-5" /> },
+          ].map((item) => (
+            <div key={item.title} className="rounded-2xl border border-slate-200/75 bg-white/75 p-4">
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+                {item.icon}
+              </span>
+              <p className="mt-3 text-sm font-black text-[var(--text)]">{item.title}</p>
+              <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{item.copy}</p>
             </div>
           ))}
         </div>
-      </Card>
+      </section>
 
       <Card className="premium-card" id="perfil-entidad">
         <SectionHeader
@@ -412,150 +405,156 @@ const AdminEntidad: React.FC = () => {
         )}
         {entidad.data && (
           <form
-            style={{ display: 'grid', gap: 12 }}
+            className="mt-5 grid gap-5 lg:grid-cols-[0.72fr_1.28fr]"
             onSubmit={(e) => {
               e.preventDefault();
               actualizarEntidad.mutate();
             }}
           >
-            <div style={gridStyle}>
-              <label style={fieldStyle}>
-                Nombre de la entidad
-                <input
-                  aria-label="Nombre de la entidad"
+            <aside className="rounded-3xl border border-slate-200/80 bg-white/75 p-5">
+              <div className="flex items-center gap-4">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-3xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_18%,transparent)]">
+                  {formEntidad.logoUrl ? (
+                    <img src={formEntidad.logoUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <Building2 className="h-7 w-7" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-lg font-black text-slate-950">{formEntidad.nombre || entidad.data.nombre}</p>
+                  <p className="mt-1 text-sm text-slate-500">{formEntidad.ciudad || 'Ciudad no definida'}</p>
+                </div>
+              </div>
+              <div className="mt-5 grid gap-3">
+                <EntityFact label="Tipo" value={formEntidad.tipo || 'Sin clasificar'} />
+                <EntityFact label="Contacto" value={formEntidad.emailContacto || 'Sin correo'} />
+                <EntityFact label="Teléfono" value={formEntidad.telefono || 'Sin teléfono'} />
+              </div>
+            </aside>
+
+            <div className="grid gap-5">
+              <div className="grid gap-3 md:grid-cols-2">
+                <CampoEntidad
+                  label="Nombre de la entidad"
+                  ariaLabel="Nombre de la entidad"
                   value={formEntidad.nombre}
-                  onChange={(e) => setFormEntidad((actual) => ({ ...actual, nombre: e.target.value }))}
-                  style={inputStyle}
+                  onChange={(value) => setFormEntidad((actual) => ({ ...actual, nombre: value }))}
                 />
-              </label>
-              <label style={fieldStyle}>
+                <label className={fieldClass}>
                 Tipo de entidad
-                <select
-                  aria-label="Tipo de entidad"
-                  value={formEntidad.tipo ?? ''}
-                  onChange={(e) =>
-                    setFormEntidad((actual) => ({
-                      ...actual,
-                      tipo: e.target.value as EntidadForm['tipo'],
-                    }))
-                  }
-                  style={inputStyle}
-                >
-                  <option value="">Sin clasificar</option>
-                  {entidadTipos.map((tipo) => (
-                    <option key={tipo.value} value={tipo.value}>
-                      {tipo.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label style={fieldStyle}>
-                Direccion principal
-                <input
-                  aria-label="Direccion principal"
+                  <select
+                    aria-label="Tipo de entidad"
+                    value={formEntidad.tipo ?? ''}
+                    onChange={(e) =>
+                      setFormEntidad((actual) => ({
+                        ...actual,
+                        tipo: e.target.value as EntidadForm['tipo'],
+                      }))
+                    }
+                    className={inputClass}
+                  >
+                    <option value="">Sin clasificar</option>
+                    {entidadTipos.map((tipo) => (
+                      <option key={tipo.value} value={tipo.value}>
+                        {tipo.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <CampoEntidad
+                  label="Dirección principal"
+                  ariaLabel="Direccion principal"
                   value={formEntidad.direccion}
-                  onChange={(e) => setFormEntidad((actual) => ({ ...actual, direccion: e.target.value }))}
-                  style={inputStyle}
+                  onChange={(value) => setFormEntidad((actual) => ({ ...actual, direccion: value }))}
                 />
-              </label>
-              <label style={fieldStyle}>
-                Ciudad
-                <input
-                  aria-label="Ciudad de la entidad"
+                <CampoEntidad
+                  label="Ciudad"
+                  ariaLabel="Ciudad de la entidad"
                   value={formEntidad.ciudad}
-                  onChange={(e) => setFormEntidad((actual) => ({ ...actual, ciudad: e.target.value }))}
-                  style={inputStyle}
+                  onChange={(value) => setFormEntidad((actual) => ({ ...actual, ciudad: value }))}
                 />
-              </label>
-              <label style={fieldStyle}>
-                Pais
-                <input
-                  aria-label="Pais de la entidad"
+                <CampoEntidad
+                  label="País"
+                  ariaLabel="Pais de la entidad"
                   value={formEntidad.pais}
-                  onChange={(e) => setFormEntidad((actual) => ({ ...actual, pais: e.target.value }))}
-                  style={inputStyle}
+                  onChange={(value) => setFormEntidad((actual) => ({ ...actual, pais: value }))}
                 />
-              </label>
-              <label style={fieldStyle}>
-                Telefono
-                <input
-                  aria-label="Telefono de la entidad"
+                <CampoEntidad
+                  label="Teléfono"
+                  ariaLabel="Telefono de la entidad"
                   value={formEntidad.telefono}
-                  onChange={(e) => setFormEntidad((actual) => ({ ...actual, telefono: e.target.value }))}
-                  style={inputStyle}
+                  onChange={(value) => setFormEntidad((actual) => ({ ...actual, telefono: value }))}
                 />
-              </label>
-              <label style={fieldStyle}>
-                Correo de contacto
-                <input
+                <CampoEntidad
+                  label="Correo de contacto"
+                  ariaLabel="Correo de contacto"
                   type="email"
-                  aria-label="Correo de contacto"
                   value={formEntidad.emailContacto}
-                  onChange={(e) => setFormEntidad((actual) => ({ ...actual, emailContacto: e.target.value }))}
-                  style={inputStyle}
+                  onChange={(value) => setFormEntidad((actual) => ({ ...actual, emailContacto: value }))}
                 />
-              </label>
-              <label style={fieldStyle}>
-                Logo URL
-                <input
-                  aria-label="Logo URL"
+                <CampoEntidad
+                  label="Logo URL"
+                  ariaLabel="Logo URL"
                   value={formEntidad.logoUrl}
-                  onChange={(e) => setFormEntidad((actual) => ({ ...actual, logoUrl: e.target.value }))}
-                  style={inputStyle}
+                  onChange={(value) => setFormEntidad((actual) => ({ ...actual, logoUrl: value }))}
                 />
-              </label>
-              <label style={fieldStyle}>
-                Subir logo
-                <input
-                  aria-label="Subir logo de la entidad"
-                  type="file"
-                  accept="image/*"
-                  disabled={demoSession || subirLogoEntidad.isPending}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) subirLogoEntidad.mutate(file);
-                    e.currentTarget.value = '';
-                  }}
-                  style={inputStyle}
-                />
-                <span style={{ color: 'var(--muted)', fontSize: 12, fontWeight: 500 }}>
-                  {subirLogoEntidad.isPending ? 'Subiendo logo...' : 'PNG, JPG, WEBP o SVG hasta 2 MB.'}
-                </span>
-              </label>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <Button type="submit" disabled={demoSession || !formEntidad.nombre.trim() || actualizarEntidad.isPending} title={demoSession ? DEMO_ACTION_HINT : undefined}>
-                Guardar entidad
-              </Button>
+                <label className={fieldClass}>
+                  Subir logo
+                  <input
+                    aria-label="Subir logo de la entidad"
+                    type="file"
+                    accept="image/*"
+                    disabled={demoSession || subirLogoEntidad.isPending}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) subirLogoEntidad.mutate(file);
+                      e.currentTarget.value = '';
+                    }}
+                    className={`${inputClass} file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1 file:text-sm file:font-bold`}
+                  />
+                  <span className="text-xs font-medium text-slate-500">
+                    {subirLogoEntidad.isPending ? 'Subiendo logo...' : 'PNG, JPG, WEBP o SVG hasta 2 MB.'}
+                  </span>
+                </label>
+              </div>
+              <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <span className="text-sm text-slate-500">Cambios guardados dentro del scope activo de entidad.</span>
+                <Button type="submit" disabled={demoSession || !formEntidad.nombre.trim() || actualizarEntidad.isPending} title={demoSession ? DEMO_ACTION_HINT : undefined}>
+                  Guardar entidad
+                </Button>
+              </div>
             </div>
           </form>
         )}
       </Card>
 
-      <Card className="premium-card" id="sedes-entidad">
+      <section id="sedes-entidad" className="space-y-5">
         <SectionHeader
           title="Sedes y veterinarios"
           description="Veterinarias asociadas a la entidad activa, con equipo clínico y consumo por sede."
           action={<Badge estado="activa">{sedesTotal} sedes</Badge>}
         />
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+        <div className={softPanelClass}>
+          <div className={inlineFormClass}>
           <input
             aria-label="Nombre de nueva sede"
             placeholder="Nueva sede"
             value={nuevaSede.nombre}
             onChange={(e) => setNuevaSede((actual) => ({ ...actual, nombre: e.target.value }))}
-            style={{ ...inputStyle, flex: 1, minWidth: 220 }}
+            className={inputClass}
           />
           <input
             aria-label="Ciudad de nueva sede"
             placeholder="Ciudad"
             value={nuevaSede.ciudad}
             onChange={(e) => setNuevaSede((actual) => ({ ...actual, ciudad: e.target.value }))}
-            style={{ ...inputStyle, flex: 1, minWidth: 180 }}
+            className={inputClass}
           />
-          <Button onClick={() => crearSede.mutate()} disabled={demoSession || !nuevaSede.nombre.trim() || crearSede.isPending} title={demoSession ? DEMO_ACTION_HINT : undefined}>
+          <Button className="min-h-11" onClick={() => crearSede.mutate()} disabled={demoSession || !nuevaSede.nombre.trim() || crearSede.isPending} title={demoSession ? DEMO_ACTION_HINT : undefined}>
+            <PlusCircle className="h-4 w-4" />
             Crear sede
           </Button>
+          </div>
         </div>
         {(veterinarias.data ?? []).length === 0 && !veterinarias.isLoading && (
           <EmptyState
@@ -564,7 +563,7 @@ const AdminEntidad: React.FC = () => {
             mensaje="La entidad está lista para crear veterinarias/sedes sin mezclar datos de otros tenants."
           />
         )}
-        <ul style={listStyle}>
+        <ul className="grid gap-4">
           {(veterinarias.data ?? []).map((sede) => {
             const draft = sedesForm[sede.id] ?? { nombre: sede.nombre, ciudad: textOrEmpty(sede.ciudad), estado: sede.estado };
             const vetsSede = veterinarios.filter(
@@ -575,19 +574,24 @@ const AdminEntidad: React.FC = () => {
             return (
               <li
                 key={sede.id}
-                className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[0_14px_35px_-32px_rgba(15,23,42,0.35)]"
+                className="premium-card p-5"
               >
                 <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                  <div>
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+                      <Building2 className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
                     <h3 className="text-base font-black text-[var(--text)]">{sede.nombre}</h3>
                     <p className="mt-1 text-sm text-[var(--muted)]">
                       {textOrEmpty(sede.ciudad) || 'Ciudad no definida'} · {vetsSede.length} veterinarios · Consumo {formatoConsumo(consumoSede)}
                     </p>
+                    </div>
                   </div>
                   <Badge estado={sede.estado}>{sede.estado}</Badge>
                 </div>
-                <div style={gridStyle}>
-                  <label style={fieldStyle}>
+                <div className="grid gap-3 md:grid-cols-3">
+                  <label className={fieldClass}>
                     Nombre de sede {sede.nombre}
                     <input
                       aria-label={`Nombre de sede ${sede.nombre}`}
@@ -598,10 +602,10 @@ const AdminEntidad: React.FC = () => {
                           [sede.id]: { ...draft, nombre: e.target.value },
                         }))
                       }
-                      style={inputStyle}
+                      className={inputClass}
                     />
                   </label>
-                  <label style={fieldStyle}>
+                  <label className={fieldClass}>
                     Ciudad de sede {sede.nombre}
                     <input
                       aria-label={`Ciudad de sede ${sede.nombre}`}
@@ -612,10 +616,10 @@ const AdminEntidad: React.FC = () => {
                           [sede.id]: { ...draft, ciudad: e.target.value },
                         }))
                       }
-                      style={inputStyle}
+                      className={inputClass}
                     />
                   </label>
-                  <label style={fieldStyle}>
+                  <label className={fieldClass}>
                     Estado de sede {sede.nombre}
                     <select
                       aria-label={`Estado de sede ${sede.nombre}`}
@@ -626,15 +630,15 @@ const AdminEntidad: React.FC = () => {
                           [sede.id]: { ...draft, estado: e.target.value as BackofficeVeterinaria['estado'] },
                         }))
                       }
-                      style={inputStyle}
+                      className={inputClass}
                     >
                       <option value="activa">activa</option>
                       <option value="inactiva">inactiva</option>
                     </select>
                   </label>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-3">
-                  <span style={{ color: 'var(--muted)', fontSize: 13 }}>{vetsSede.length} veterinarios</span>
+                <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
+                  <span className="text-sm text-slate-500">{vetsSede.length} veterinarios</span>
                   <strong className="text-sm text-[var(--text)]">Consumo {formatoConsumo(consumoSede)}</strong>
                   <Button
                     variant="ghost"
@@ -645,17 +649,17 @@ const AdminEntidad: React.FC = () => {
                     Guardar sede {sede.nombre}
                   </Button>
                 </div>
-                <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
-                  <strong style={{ fontSize: 13 }}>Veterinarios de {sede.nombre}</strong>
+                <div className="mt-4 rounded-2xl border border-slate-200/75 bg-slate-50/70 p-4">
+                  <strong className="text-sm text-slate-950">Veterinarios de {sede.nombre}</strong>
                   {vetsSede.length === 0 ? (
-                    <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: 6 }}>
+                    <p className="mt-2 text-sm text-slate-500">
                       Sin veterinarios vinculados. Usa invitación por sede para sumar equipo.
                     </p>
                   ) : (
-                    <ul style={{ ...listStyle, marginTop: 8 }}>
+                    <ul className="mt-3 grid gap-2">
                       {vetsSede.map((vet) => (
-                        <li key={vet.id} style={{ ...rowStyle, gridTemplateColumns: '1fr auto', alignItems: 'center' }}>
-                          <span>
+                        <li key={vet.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+                          <span className="min-w-0 text-sm text-slate-700">
                             {vet.email ?? vet.uid} - <Badge estado={vet.estado ?? (vet.bloqueado ? 'bloqueado' : 'activo')}>
                               {vet.estado ?? (vet.bloqueado ? 'bloqueado' : 'activo')}
                             </Badge>
@@ -673,13 +677,14 @@ const AdminEntidad: React.FC = () => {
                     placeholder="veterinario@clinica.com"
                     value={emailSede}
                     onChange={(e) => setEmailsSede((actual) => ({ ...actual, [sede.id]: e.target.value }))}
-                    style={{ ...inputStyle, flex: 1, minWidth: 240 }}
+                    className={`${inputClass} min-w-[240px] flex-1`}
                   />
                   <Button
                     onClick={() => invitarSede.mutate({ veterinariaId: sede.id, email: emailSede })}
                     disabled={demoSession || !entidadId || !emailSede.trim() || invitarSede.isPending}
                     title={demoSession ? DEMO_ACTION_HINT : !entidadId ? 'La invitación V2 por sede requiere entidadId.' : undefined}
                   >
+                    <UserPlus className="h-4 w-4" />
                     Invitar a sede
                   </Button>
                 </div>
@@ -687,29 +692,30 @@ const AdminEntidad: React.FC = () => {
             );
           })}
         </ul>
-      </Card>
+      </section>
 
-      <section className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
+      <section className="grid gap-5 xl:grid-cols-[0.92fr_1.08fr]">
       <Card className="premium-card">
         <SectionHeader
           title="Freelancers directos"
           description="Veterinarios vinculados directamente a la entidad, sin sede asignada."
           action={<Badge estado={freelancers.length > 0 ? 'activa' : 'readonly'}>{freelancers.length} vinculados</Badge>}
         />
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+        <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-slate-200/75 bg-white/72 p-4 sm:flex-row">
           <input
             type="email"
             aria-label="Email freelance"
             placeholder="freelance@entidad.com"
             value={emailFreelance}
             onChange={(e) => setEmailFreelance(e.target.value)}
-            style={{ ...inputStyle, flex: 1, minWidth: 240 }}
+            className={`${inputClass} flex-1`}
           />
           <Button
             onClick={() => invitarFreelance.mutate()}
             disabled={demoSession || !entidadId || !emailFreelance.trim() || invitarFreelance.isPending}
             title={demoSession ? DEMO_ACTION_HINT : !entidadId ? 'La invitación freelance requiere entidadId.' : undefined}
           >
+            <Mail className="h-4 w-4" />
             Invitar freelance
           </Button>
         </div>
@@ -720,10 +726,10 @@ const AdminEntidad: React.FC = () => {
             mensaje="El espacio queda preparado para vínculos directos cuando el modelo V2 lo soporte de forma segura."
           />
         ) : (
-          <ul style={listStyle}>
+          <ul className="mt-4 grid gap-3">
             {freelancers.map((vet) => (
-              <li key={vet.id} style={{ ...rowStyle, gridTemplateColumns: '1fr auto', alignItems: 'center' }}>
-                <span>
+              <li key={vet.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/75 bg-white/75 p-4">
+                <span className="min-w-0 text-sm text-slate-700">
                   {vet.email ?? vet.uid} - <Badge estado={vet.estado ?? (vet.bloqueado ? 'bloqueado' : 'activo')}>
                     {vet.estado ?? (vet.bloqueado ? 'bloqueado' : 'activo')}
                   </Badge>
@@ -734,9 +740,9 @@ const AdminEntidad: React.FC = () => {
           </ul>
         )}
         {enlace && (
-          <div style={{ marginTop: 12 }}>
-            <p style={{ fontSize: 13, color: 'var(--muted)' }}>Enlace de invitación:</p>
-            <code style={{ wordBreak: 'break-all', fontSize: 12 }}>{enlace}</code>
+          <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
+            <p className="text-xs font-black uppercase tracking-[0.12em] text-[var(--accent)]">Enlace de invitación</p>
+            <code className="mt-2 block break-all text-xs text-slate-700">{enlace}</code>
           </div>
         )}
       </Card>
@@ -755,22 +761,24 @@ const AdminEntidad: React.FC = () => {
           />
         )}
         {(consumos.data ?? []).length > 0 && (
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div style={{ ...rowStyle, gridTemplateColumns: '1fr auto', alignItems: 'center' }}>
+          <div className="mt-5 grid gap-4">
+            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/80 p-4">
+              <div className="flex items-center justify-between gap-4">
               <strong>Consolidado entidad</strong>
-              <strong>{formatoConsumo(consumosResumen)}</strong>
+                <strong className="text-xl text-slate-950">{formatoConsumo(consumosResumen)}</strong>
+              </div>
             </div>
             <div>
-              <strong style={{ fontSize: 13 }}>Por veterinario</strong>
-              <ul style={{ ...listStyle, marginTop: 8 }}>
+              <strong className="text-sm text-slate-950">Por veterinario</strong>
+              <ul className="mt-3 grid gap-2">
                 {veterinarios.map((vet) => {
                   const consumoVet = consumosDetalle.filter(
                     (c) => c.veterinarioId === vet.uid || c.scopeId === vet.uid || c.scopeId === `vet_${vet.uid}`,
                   );
                   return (
-                    <li key={vet.id} style={{ ...rowStyle, gridTemplateColumns: '1fr auto', alignItems: 'center' }}>
-                      <span>{vet.email ?? vet.uid}</span>
-                      <strong>{formatoConsumo(consumoVet)}</strong>
+                    <li key={vet.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+                      <span className="min-w-0 text-sm text-slate-700">{vet.email ?? vet.uid}</span>
+                      <strong className="text-sm text-slate-950">{formatoConsumo(consumoVet)}</strong>
                     </li>
                   );
                 })}
@@ -781,7 +789,7 @@ const AdminEntidad: React.FC = () => {
       </Card>
       </section>
 
-      <section className="grid gap-5 xl:grid-cols-[1fr_0.8fr]">
+      <section className="grid gap-5 xl:grid-cols-[1fr_0.82fr]">
       <Card className="premium-card">
         <SectionHeader
           title="Usuarios administrativos"
@@ -794,10 +802,10 @@ const AdminEntidad: React.FC = () => {
             mensaje="No hay administradores adicionales vinculados a esta entidad."
           />
         )}
-        <ul style={listStyle}>
+        <ul className="mt-4 grid gap-3">
           {administrativos.map((m) => (
-            <li key={m.id} style={{ ...rowStyle, gridTemplateColumns: '1fr auto', alignItems: 'center' }}>
-              <span>
+            <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/75 bg-white/75 p-4">
+              <span className="min-w-0 text-sm text-slate-700">
                 {m.email ?? m.uid} - <strong>{m.role ?? m.rol}</strong> {m.bloqueado && '(bloqueado)'}
               </span>
               <AccionBloqueo miembro={m} uidActual={me?.uid} bloqueo={bloqueo} demoSession={demoSession} />
@@ -819,14 +827,14 @@ const AdminEntidad: React.FC = () => {
             mensaje="No hay decisiones pendientes para esta entidad."
           />
         )}
-        <ul style={listStyle}>
+        <ul className="mt-4 grid gap-3">
           {(solicitudes.data ?? []).map((s) => (
-            <li key={s.id} style={rowStyle}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                <strong>{s.emailInvitado}</strong>
+            <li key={s.id} className="rounded-2xl border border-slate-200/75 bg-white/75 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <strong className="text-sm text-slate-950">{s.emailInvitado}</strong>
                 <Badge estado={s.estado}>{s.estado}</Badge>
               </div>
-              <span style={{ color: 'var(--muted)', fontSize: 13 }}>
+              <span className="mt-2 block text-sm text-slate-500">
                 {s.conflicto ?? s.motivo ?? 'Revisión pendiente.'}
               </span>
             </li>
@@ -837,6 +845,96 @@ const AdminEntidad: React.FC = () => {
     </div>
   );
 };
+
+function HeroStat({
+  label,
+  value,
+  hint,
+  icon,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <div className="command-panel-dark p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">{label}</p>
+          <strong className="mt-1 block truncate text-2xl font-black text-white">{value}</strong>
+          <p className="mt-1 text-xs text-white/55">{hint}</p>
+        </div>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white/78">
+          {icon}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function ExecutiveMetric({
+  label,
+  value,
+  hint,
+  icon,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <div className="metric-tile p-5">
+      <div className="flex items-start gap-4">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_14%,transparent)]">
+          {icon}
+        </span>
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">{label}</p>
+          <strong className="mt-2 block text-2xl font-black text-slate-950">{value}</strong>
+          <p className="mt-1 text-sm leading-5 text-slate-500">{hint}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EntityFact({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white/80 p-3">
+      <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">{label}</p>
+      <p className="mt-1 break-words text-sm font-bold text-slate-800">{value}</p>
+    </div>
+  );
+}
+
+function CampoEntidad({
+  label,
+  ariaLabel,
+  value,
+  onChange,
+  type = 'text',
+}: {
+  label: string;
+  ariaLabel: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: React.HTMLInputTypeAttribute;
+}) {
+  return (
+    <label className={fieldClass}>
+      {label}
+      <input
+        type={type}
+        aria-label={ariaLabel}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={inputClass}
+      />
+    </label>
+  );
+}
 
 function AccionBloqueo({
   miembro,
