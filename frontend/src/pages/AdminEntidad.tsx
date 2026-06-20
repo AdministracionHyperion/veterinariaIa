@@ -23,10 +23,21 @@ import {
 } from '../features/backoffice/api';
 import { MetricsPanel } from '../features/metricas/MetricsPanel';
 import { BusinessOverview } from '../features/saas/BusinessOverview';
-import { Badge, Button, Card, EmptyState, SectionHeader } from '../components/ui/Primitives';
+import { Badge, Button, Card, EmptyState } from '../components/ui/Primitives';
 import { getErrorMessage } from '../lib/errors';
 import { DEMO_ACTION_HINT, isDemoSession } from '../lib/demoSession';
 import { uploadAccountLogo } from '../lib/logoStorage';
+
+type EntidadSectionId = 'resumen' | 'perfil' | 'sedes' | 'equipo' | 'consumo' | 'soporte';
+
+type EntidadModuleTab = {
+  id: EntidadSectionId;
+  label: string;
+  eyebrow: string;
+  value: React.ReactNode;
+  description: string;
+  icon: React.ReactNode;
+};
 
 type EntidadForm = {
   nombre: string;
@@ -57,6 +68,8 @@ const inputClass =
 const fieldClass = 'grid gap-1.5 text-sm font-bold text-slate-700';
 const inlineFormClass = 'grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,0.55fr)_auto]';
 const softPanelClass = 'rounded-2xl border border-slate-200/75 bg-white/72 p-4 shadow-[0_18px_50px_-44px_rgba(7,17,31,0.62)]';
+const workspacePanelClass = 'premium-card overflow-hidden';
+const workspaceSectionClass = 'rounded-3xl border border-slate-200/80 bg-white/72 p-5 shadow-[0_18px_48px_-42px_rgba(7,17,31,0.64)]';
 
 function textOrEmpty(value: string | null | undefined): string {
   return value ?? '';
@@ -107,6 +120,7 @@ const AdminEntidad: React.FC = () => {
   const [emailFreelance, setEmailFreelance] = useState('');
   const [enlace, setEnlace] = useState('');
   const [error, setError] = useState('');
+  const [activeSection, setActiveSection] = useState<EntidadSectionId>('resumen');
 
   const scopeListo = Boolean(me?.entidadId ?? me?.orgId ?? me?.accountId);
   const entidad = useQuery({
@@ -289,6 +303,59 @@ const AdminEntidad: React.FC = () => {
   const sedesTotal = (veterinarias.data ?? []).length;
   const veterinariosTotal = veterinarios.length;
   const consumoEntidadLabel = formatoConsumo(consumosResumen);
+  const sedes = veterinarias.data ?? [];
+  const solicitudesData = solicitudes.data ?? [];
+  const moduleTabs = [
+    {
+      id: 'resumen',
+      label: 'Resumen',
+      eyebrow: 'Control',
+      value: `${sedesTotal}/${veterinariosTotal}`,
+      description: 'Plan, métricas y lectura ejecutiva.',
+      icon: <Activity className="h-4 w-4" />,
+    },
+    {
+      id: 'perfil',
+      label: 'Perfil',
+      eyebrow: 'Entidad',
+      value: entidad.data?.estado ?? 'scope',
+      description: 'Datos, logo y contacto institucional.',
+      icon: <ShieldCheck className="h-4 w-4" />,
+    },
+    {
+      id: 'sedes',
+      label: 'Sedes',
+      eyebrow: 'Operación',
+      value: sedesTotal,
+      description: 'Veterinarias, equipos e invitaciones.',
+      icon: <Building2 className="h-4 w-4" />,
+    },
+    {
+      id: 'equipo',
+      label: 'Equipo',
+      eyebrow: 'Usuarios',
+      value: veterinariosTotal + administrativos.length,
+      description: 'Freelancers y administradores.',
+      icon: <Users className="h-4 w-4" />,
+    },
+    {
+      id: 'consumo',
+      label: 'Consumo',
+      eyebrow: 'Plan',
+      value: consumoEntidadLabel,
+      description: 'Uso maestro y detalle por profesional.',
+      icon: <CreditCard className="h-4 w-4" />,
+    },
+    {
+      id: 'soporte',
+      label: 'Soporte',
+      eyebrow: 'Scope',
+      value: solicitudesData.length,
+      description: 'Solicitudes y seguridad operativa.',
+      icon: <ShieldCheck className="h-4 w-4" />,
+    },
+  ] satisfies EntidadModuleTab[];
+  const activeModule = moduleTabs.find((module) => module.id === activeSection) ?? moduleTabs[0]!;
 
   return (
     <div className="mx-auto grid max-w-7xl gap-8">
@@ -319,33 +386,6 @@ const AdminEntidad: React.FC = () => {
         </div>
       </section>
 
-      <section aria-label="Resumen ejecutivo de entidad" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <ExecutiveMetric
-          label="Sedes activas"
-          value={sedesTotal}
-          hint="Veterinarias bajo esta entidad"
-          icon={<Building2 className="h-5 w-5" />}
-        />
-        <ExecutiveMetric
-          label="Equipo clínico"
-          value={veterinariosTotal}
-          hint={`${freelancers.length} freelance directos`}
-          icon={<Users className="h-5 w-5" />}
-        />
-        <ExecutiveMetric
-          label="Consumo maestro"
-          value={consumoEntidadLabel}
-          hint="Sedes propias y vínculos directos"
-          icon={<CreditCard className="h-5 w-5" />}
-        />
-        <ExecutiveMetric
-          label="Scope seguro"
-          value={entidadId ? 'V2' : 'Legacy'}
-          hint={entidadId ? 'Filtrado por entidadId' : 'Fallback controlado por orgId'}
-          icon={<ShieldCheck className="h-5 w-5" />}
-        />
-      </section>
-
       {error && (
         <div role="alert" style={{ color: 'var(--danger)', border: '1px solid var(--danger)', borderRadius: 10, padding: 12 }}>
           {error}
@@ -358,37 +398,49 @@ const AdminEntidad: React.FC = () => {
         </div>
       )}
 
-      <section className="grid items-start gap-5 xl:grid-cols-2">
-        <BusinessOverview rol={rol} profile={me ?? null} compact />
-        <MetricsPanel rol={rol} />
-      </section>
-
-      <section aria-label="Centro de operación multi-sede" className="space-y-5">
-        <SectionHeader
-          title="Centro de operación multi-sede"
-          description="La entidad se organiza por perfil, sedes, veterinarios, consumo y soporte. Cada bloque conserva su scope V2."
-        />
-        <div className="grid gap-3 md:grid-cols-5">
-          {[
-            { title: 'Resumen', copy: 'Plan, métricas y señales operativas.', icon: <Activity className="h-5 w-5" /> },
-            { title: 'Sedes', copy: 'Veterinarias y equipos vinculados.', icon: <Building2 className="h-5 w-5" /> },
-            { title: 'Veterinarios', copy: 'Por sede o freelance directo.', icon: <Users className="h-5 w-5" /> },
-            { title: 'Consumo', copy: 'Consolidado y uso individual.', icon: <CreditCard className="h-5 w-5" /> },
-            { title: 'Configuración', copy: 'Perfil administrativo de entidad.', icon: <ShieldCheck className="h-5 w-5" /> },
-          ].map((item) => (
-            <div key={item.title} className="rounded-2xl border border-slate-200/75 bg-white/75 p-4">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
-                {item.icon}
-              </span>
-              <p className="mt-3 text-sm font-black text-[var(--text)]">{item.title}</p>
-              <p className="mt-1 text-xs leading-5 text-[var(--muted)]">{item.copy}</p>
-            </div>
-          ))}
+      <section className={workspacePanelClass} aria-label="Módulos de administración de entidad">
+        <div className="grid gap-5 border-b border-slate-200/80 p-4 sm:p-5 lg:grid-cols-[0.42fr_1fr]">
+          <div className="rounded-3xl bg-[linear-gradient(135deg,rgba(12,107,90,0.10),rgba(23,59,115,0.07))] p-5">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">{activeModule.eyebrow}</p>
+            <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">{activeModule.label}</h2>
+            <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">{activeModule.description}</p>
+          </div>
+          <div role="tablist" aria-label="Secciones de entidad" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {moduleTabs.map((module) => (
+              <ModuleTab
+                key={module.id}
+                module={module}
+                active={module.id === activeSection}
+                onClick={() => setActiveSection(module.id)}
+              />
+            ))}
+          </div>
         </div>
       </section>
 
-      <Card className="premium-card" id="perfil-entidad">
-        <SectionHeader
+      <section className={activeSection === 'resumen' ? 'grid gap-5' : 'hidden'}>
+        <div className={workspaceSectionClass}>
+          <WorkspaceHeader
+            eyebrow="Vista ejecutiva"
+            title="Control maestro de entidad"
+            description="Lectura compacta de sedes, equipo, consumo y alcance seguro antes de entrar a cada módulo operativo."
+          />
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <ModuleMetric label="Sedes activas" value={sedesTotal} icon={<Building2 className="h-4 w-4" />} />
+            <ModuleMetric label="Equipo clínico" value={veterinariosTotal} icon={<Users className="h-4 w-4" />} />
+            <ModuleMetric label="Consumo maestro" value={consumoEntidadLabel} icon={<CreditCard className="h-4 w-4" />} />
+            <ModuleMetric label="Scope seguro" value={entidadId ? 'V2' : 'Legacy'} icon={<ShieldCheck className="h-4 w-4" />} />
+          </div>
+        </div>
+        <div className="grid items-start gap-5 xl:grid-cols-2">
+          <BusinessOverview rol={rol} profile={me ?? null} compact />
+          <MetricsPanel rol={rol} />
+        </div>
+      </section>
+
+      <Card className={activeSection === 'perfil' ? 'premium-card' : 'hidden'} id="perfil-entidad">
+        <WorkspaceHeader
+          eyebrow="Configuración"
           title="Perfil de entidad"
           description="Datos administrativos guardados dentro del scope de la entidad."
           action={entidad.data ? <Badge estado={entidad.data.estado}>{entidad.data.estado}</Badge> : null}
@@ -528,8 +580,9 @@ const AdminEntidad: React.FC = () => {
         )}
       </Card>
 
-      <section id="sedes-entidad" className="space-y-5">
-        <SectionHeader
+      <section id="sedes-entidad" className={activeSection === 'sedes' ? `${workspacePanelClass} p-5 sm:p-6` : 'hidden'}>
+        <WorkspaceHeader
+          eyebrow="Operación"
           title="Sedes y veterinarios"
           description="Veterinarias asociadas a la entidad activa, con equipo clínico y consumo por sede."
           action={<Badge estado="activa">{sedesTotal} sedes</Badge>}
@@ -564,7 +617,7 @@ const AdminEntidad: React.FC = () => {
           />
         )}
         <ul className="grid gap-4">
-          {(veterinarias.data ?? []).map((sede) => {
+          {sedes.map((sede) => {
             const draft = sedesForm[sede.id] ?? { nombre: sede.nombre, ciudad: textOrEmpty(sede.ciudad), estado: sede.estado };
             const vetsSede = veterinarios.filter(
               (m) => m.veterinariaId === sede.id || (m.accountType === 'veterinaria' && m.accountId === sede.id),
@@ -694,153 +747,157 @@ const AdminEntidad: React.FC = () => {
         </ul>
       </section>
 
-      <section className="grid gap-5 xl:grid-cols-[0.92fr_1.08fr]">
-      <Card className="premium-card">
-        <SectionHeader
-          title="Freelancers directos"
-          description="Veterinarios vinculados directamente a la entidad, sin sede asignada."
-          action={<Badge estado={freelancers.length > 0 ? 'activa' : 'readonly'}>{freelancers.length} vinculados</Badge>}
-        />
-        <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-slate-200/75 bg-white/72 p-4 sm:flex-row">
-          <input
-            type="email"
-            aria-label="Email freelance"
-            placeholder="freelance@entidad.com"
-            value={emailFreelance}
-            onChange={(e) => setEmailFreelance(e.target.value)}
-            className={`${inputClass} flex-1`}
+      <section className={activeSection === 'equipo' || activeSection === 'consumo' ? 'grid gap-5' : 'hidden'}>
+        <Card className={activeSection === 'equipo' ? 'premium-card' : 'hidden'}>
+          <WorkspaceHeader
+            eyebrow="Equipo"
+            title="Freelancers directos"
+            description="Veterinarios vinculados directamente a la entidad, sin sede asignada."
+            action={<Badge estado={freelancers.length > 0 ? 'activa' : 'readonly'}>{freelancers.length} vinculados</Badge>}
           />
-          <Button
-            onClick={() => invitarFreelance.mutate()}
-            disabled={demoSession || !entidadId || !emailFreelance.trim() || invitarFreelance.isPending}
-            title={demoSession ? DEMO_ACTION_HINT : !entidadId ? 'La invitación freelance requiere entidadId.' : undefined}
-          >
-            <Mail className="h-4 w-4" />
-            Invitar freelance
-          </Button>
-        </div>
-        {freelancers.length === 0 ? (
-          <EmptyState
-            variant="controlled"
-            titulo="Sin freelancers directos"
-            mensaje="El espacio queda preparado para vínculos directos cuando el modelo V2 lo soporte de forma segura."
+          <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-slate-200/75 bg-white/72 p-4 sm:flex-row">
+            <input
+              type="email"
+              aria-label="Email freelance"
+              placeholder="freelance@entidad.com"
+              value={emailFreelance}
+              onChange={(e) => setEmailFreelance(e.target.value)}
+              className={`${inputClass} flex-1`}
+            />
+            <Button
+              onClick={() => invitarFreelance.mutate()}
+              disabled={demoSession || !entidadId || !emailFreelance.trim() || invitarFreelance.isPending}
+              title={demoSession ? DEMO_ACTION_HINT : !entidadId ? 'La invitación freelance requiere entidadId.' : undefined}
+            >
+              <Mail className="h-4 w-4" />
+              Invitar freelance
+            </Button>
+          </div>
+          {freelancers.length === 0 ? (
+            <EmptyState
+              variant="controlled"
+              titulo="Sin freelancers directos"
+              mensaje="El espacio queda preparado para vínculos directos cuando el modelo V2 lo soporte de forma segura."
+            />
+          ) : (
+            <ul className="mt-4 grid gap-3">
+              {freelancers.map((vet) => (
+                <li key={vet.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/75 bg-white/75 p-4">
+                  <span className="min-w-0 text-sm text-slate-700">
+                    {vet.email ?? vet.uid} - <Badge estado={vet.estado ?? (vet.bloqueado ? 'bloqueado' : 'activo')}>
+                      {vet.estado ?? (vet.bloqueado ? 'bloqueado' : 'activo')}
+                    </Badge>
+                  </span>
+                  <AccionBloqueo miembro={vet} uidActual={me?.uid} bloqueo={bloqueo} demoSession={demoSession} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {enlace && (
+            <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
+              <p className="text-xs font-black uppercase tracking-[0.12em] text-[var(--accent)]">Enlace de invitación</p>
+              <code className="mt-2 block break-all text-xs text-slate-700">{enlace}</code>
+            </div>
+          )}
+        </Card>
+
+        <Card className={activeSection === 'consumo' ? 'premium-card' : 'hidden'}>
+          <WorkspaceHeader
+            eyebrow="Plan maestro"
+            title="Consumo consolidado"
+            description="Uso agregado por entidad, sede y veterinario sin doble conteo de consumo maestro."
+            action={<Badge estado="activa">{formatoConsumo(consumosResumen)}</Badge>}
           />
-        ) : (
+          {(consumos.data ?? []).length === 0 && !consumos.isLoading && (
+            <EmptyState
+              variant="controlled"
+              titulo="Sin consumo registrado"
+              mensaje="La entidad aún no tiene uso de IA para este periodo. El límite se mostrará cuando exista plan/trial aplicable."
+            />
+          )}
+          {(consumos.data ?? []).length > 0 && (
+            <div className="mt-5 grid gap-4">
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/80 p-4">
+                <div className="flex items-center justify-between gap-4">
+                  <strong>Consolidado entidad</strong>
+                  <strong className="text-xl text-slate-950">{formatoConsumo(consumosResumen)}</strong>
+                </div>
+              </div>
+              <div>
+                <strong className="text-sm text-slate-950">Por veterinario</strong>
+                <ul className="mt-3 grid gap-2">
+                  {veterinarios.map((vet) => {
+                    const consumoVet = consumosDetalle.filter(
+                      (c) => c.veterinarioId === vet.uid || c.scopeId === vet.uid || c.scopeId === `vet_${vet.uid}`,
+                    );
+                    return (
+                      <li key={vet.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+                        <span className="min-w-0 text-sm text-slate-700">{vet.email ?? vet.uid}</span>
+                        <strong className="text-sm text-slate-950">{formatoConsumo(consumoVet)}</strong>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </div>
+          )}
+        </Card>
+      </section>
+
+      <section className={activeSection === 'equipo' || activeSection === 'soporte' ? 'grid gap-5' : 'hidden'}>
+        <Card className={activeSection === 'equipo' ? 'premium-card' : 'hidden'}>
+          <WorkspaceHeader
+            eyebrow="Accesos"
+            title="Usuarios administrativos"
+            description="Cuentas de administración dentro del scope de la entidad."
+          />
+          {administrativos.length === 0 && !miembros.isLoading && (
+            <EmptyState
+              variant="controlled"
+              titulo="Sin usuarios administrativos"
+              mensaje="No hay administradores adicionales vinculados a esta entidad."
+            />
+          )}
           <ul className="mt-4 grid gap-3">
-            {freelancers.map((vet) => (
-              <li key={vet.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/75 bg-white/75 p-4">
+            {administrativos.map((m) => (
+              <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/75 bg-white/75 p-4">
                 <span className="min-w-0 text-sm text-slate-700">
-                  {vet.email ?? vet.uid} - <Badge estado={vet.estado ?? (vet.bloqueado ? 'bloqueado' : 'activo')}>
-                    {vet.estado ?? (vet.bloqueado ? 'bloqueado' : 'activo')}
-                  </Badge>
+                  {m.email ?? m.uid} - <strong>{m.role ?? m.rol}</strong> {m.bloqueado && '(bloqueado)'}
                 </span>
-                <AccionBloqueo miembro={vet} uidActual={me?.uid} bloqueo={bloqueo} demoSession={demoSession} />
+                <AccionBloqueo miembro={m} uidActual={me?.uid} bloqueo={bloqueo} demoSession={demoSession} />
               </li>
             ))}
           </ul>
-        )}
-        {enlace && (
-          <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
-            <p className="text-xs font-black uppercase tracking-[0.12em] text-[var(--accent)]">Enlace de invitación</p>
-            <code className="mt-2 block break-all text-xs text-slate-700">{enlace}</code>
-          </div>
-        )}
-      </Card>
+        </Card>
 
-      <Card className="premium-card">
-        <SectionHeader
-          title="Consumo consolidado"
-          description="Uso agregado por entidad, sede y veterinario sin doble conteo de consumo maestro."
-          action={<Badge estado="activa">{formatoConsumo(consumosResumen)}</Badge>}
-        />
-        {(consumos.data ?? []).length === 0 && !consumos.isLoading && (
-          <EmptyState
-            variant="controlled"
-            titulo="Sin consumo registrado"
-            mensaje="La entidad aún no tiene uso de IA para este periodo. El límite se mostrará cuando exista plan/trial aplicable."
+        <Card className={activeSection === 'soporte' ? 'premium-card' : 'hidden'}>
+          <WorkspaceHeader
+            eyebrow="Soporte"
+            title="Solicitudes técnicas"
+            description="Seguimiento de vinculaciones con conflicto, sin abrir acciones inseguras."
           />
-        )}
-        {(consumos.data ?? []).length > 0 && (
-          <div className="mt-5 grid gap-4">
-            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/80 p-4">
-              <div className="flex items-center justify-between gap-4">
-              <strong>Consolidado entidad</strong>
-                <strong className="text-xl text-slate-950">{formatoConsumo(consumosResumen)}</strong>
-              </div>
-            </div>
-            <div>
-              <strong className="text-sm text-slate-950">Por veterinario</strong>
-              <ul className="mt-3 grid gap-2">
-                {veterinarios.map((vet) => {
-                  const consumoVet = consumosDetalle.filter(
-                    (c) => c.veterinarioId === vet.uid || c.scopeId === vet.uid || c.scopeId === `vet_${vet.uid}`,
-                  );
-                  return (
-                    <li key={vet.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
-                      <span className="min-w-0 text-sm text-slate-700">{vet.email ?? vet.uid}</span>
-                      <strong className="text-sm text-slate-950">{formatoConsumo(consumoVet)}</strong>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          </div>
-        )}
-      </Card>
-      </section>
-
-      <section className="grid gap-5 xl:grid-cols-[1fr_0.82fr]">
-      <Card className="premium-card">
-        <SectionHeader
-          title="Usuarios administrativos"
-          description="Cuentas de administración dentro del scope de la entidad."
-        />
-        {administrativos.length === 0 && !miembros.isLoading && (
-          <EmptyState
-            variant="controlled"
-            titulo="Sin usuarios administrativos"
-            mensaje="No hay administradores adicionales vinculados a esta entidad."
-          />
-        )}
-        <ul className="mt-4 grid gap-3">
-          {administrativos.map((m) => (
-            <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/75 bg-white/75 p-4">
-              <span className="min-w-0 text-sm text-slate-700">
-                {m.email ?? m.uid} - <strong>{m.role ?? m.rol}</strong> {m.bloqueado && '(bloqueado)'}
-              </span>
-              <AccionBloqueo miembro={m} uidActual={me?.uid} bloqueo={bloqueo} demoSession={demoSession} />
-            </li>
-          ))}
-        </ul>
-      </Card>
-
-      <Card className="premium-card">
-        <SectionHeader
-          title="Solicitudes técnicas"
-          description="Seguimiento de vinculaciones con conflicto, sin abrir acciones inseguras."
-        />
-        {solicitudes.isLoading && <p style={{ color: 'var(--muted)' }}>Cargando...</p>}
-        {(solicitudes.data ?? []).length === 0 && !solicitudes.isLoading && (
-          <EmptyState
-            variant="controlled"
-            titulo="Sin solicitudes técnicas"
-            mensaje="No hay decisiones pendientes para esta entidad."
-          />
-        )}
-        <ul className="mt-4 grid gap-3">
-          {(solicitudes.data ?? []).map((s) => (
-            <li key={s.id} className="rounded-2xl border border-slate-200/75 bg-white/75 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <strong className="text-sm text-slate-950">{s.emailInvitado}</strong>
-                <Badge estado={s.estado}>{s.estado}</Badge>
-              </div>
-              <span className="mt-2 block text-sm text-slate-500">
-                {s.conflicto ?? s.motivo ?? 'Revisión pendiente.'}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+          {solicitudes.isLoading && <p style={{ color: 'var(--muted)' }}>Cargando...</p>}
+          {(solicitudes.data ?? []).length === 0 && !solicitudes.isLoading && (
+            <EmptyState
+              variant="controlled"
+              titulo="Sin solicitudes técnicas"
+              mensaje="No hay decisiones pendientes para esta entidad."
+            />
+          )}
+          <ul className="mt-4 grid gap-3">
+            {(solicitudes.data ?? []).map((s) => (
+              <li key={s.id} className="rounded-2xl border border-slate-200/75 bg-white/75 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <strong className="text-sm text-slate-950">{s.emailInvitado}</strong>
+                  <Badge estado={s.estado}>{s.estado}</Badge>
+                </div>
+                <span className="mt-2 block text-sm text-slate-500">
+                  {s.conflicto ?? s.motivo ?? 'Revisión pendiente.'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
       </section>
     </div>
   );
@@ -873,29 +930,81 @@ function HeroStat({
   );
 }
 
-function ExecutiveMetric({
+function ModuleTab({
+  module,
+  active,
+  onClick,
+}: {
+  module: EntidadModuleTab;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={`group min-h-[124px] rounded-3xl border p-4 text-left transition-all duration-200 ${
+        active
+          ? 'border-[color-mix(in_srgb,var(--accent)_34%,var(--border))] bg-[linear-gradient(135deg,rgba(231,246,241,0.96),rgba(255,255,255,0.94))] shadow-[0_22px_52px_-40px_rgba(12,107,90,0.72)]'
+          : 'border-slate-200/80 bg-white/72 hover:border-[color-mix(in_srgb,var(--accent)_24%,var(--border))] hover:bg-white'
+      }`}
+    >
+      <span className="flex items-start justify-between gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_14%,transparent)]">
+          {module.icon}
+        </span>
+        <strong className="max-w-[9rem] truncate text-right text-lg font-black text-slate-950">{module.value}</strong>
+      </span>
+      <span className="mt-4 block text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">{module.eyebrow}</span>
+      <span className="mt-1 block text-base font-black text-slate-950">{module.label}</span>
+      <span className="mt-1 block text-xs leading-5 text-slate-500">{module.description}</span>
+    </button>
+  );
+}
+
+function WorkspaceHeader({
+  eyebrow,
+  title,
+  description,
+  action,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="min-w-0">
+        <span className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">{eyebrow}</span>
+        <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">{title}</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{description}</p>
+      </div>
+      {action ? <div className="shrink-0">{action}</div> : null}
+    </div>
+  );
+}
+
+function ModuleMetric({
   label,
   value,
-  hint,
   icon,
 }: {
   label: string;
   value: React.ReactNode;
-  hint: string;
   icon: React.ReactNode;
 }) {
   return (
-    <div className="metric-tile p-5">
-      <div className="flex items-start gap-4">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_14%,transparent)]">
+    <div className="rounded-2xl border border-slate-200/80 bg-white/78 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
           {icon}
         </span>
-        <div className="min-w-0">
-          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">{label}</p>
-          <strong className="mt-2 block text-2xl font-black text-slate-950">{value}</strong>
-          <p className="mt-1 text-sm leading-5 text-slate-500">{hint}</p>
-        </div>
+        <strong className="truncate text-xl font-black text-slate-950">{value}</strong>
       </div>
+      <p className="mt-3 text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">{label}</p>
     </div>
   );
 }
