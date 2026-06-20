@@ -9,10 +9,12 @@ Si sos dev nuevo, leé en este orden:
    Strangler Fig, multi-tenant y decisiones clave.
 3. **[DATA-MODEL](./DATA-MODEL.md)** — colecciones Firestore, modelo multi-tenant, reglas e índices.
 4. **[API](./API.md)** — contrato de cada endpoint `/v1`, feature flags y enrutado legacy vs API.
-5. **[RUNBOOK](./RUNBOOK.md)** — cómo levantar todo, migrar, desplegar, variables/secrets y
+5. **[GUIA_DESPLIEGUE_PRODUCCION](./GUIA_DESPLIEGUE_PRODUCCION.md)** — guía de handoff para
+   desplegar el proyecto completo en producción sin contexto previo.
+6. **[RUNBOOK](./RUNBOOK.md)** — cómo levantar todo, migrar, desplegar, variables/secrets y
    troubleshooting.
-6. **[TESTING](./TESTING.md)** — estrategia de pruebas y la convención de comentarios estilo humano.
-7. **[ADR/](./ADR/)** — decisiones de arquitectura (el porqué de lo importante).
+7. **[TESTING](./TESTING.md)** — estrategia de pruebas y la convención de comentarios estilo humano.
+8. **[ADR/](./ADR/)** — decisiones de arquitectura (el porqué de lo importante).
 
 ## Índice de `/docs`
 
@@ -22,6 +24,7 @@ Si sos dev nuevo, leé en este orden:
 | [ARQUITECTURA.md](./ARQUITECTURA.md) | Arquitectura objetivo + diagramas + decisiones |
 | [DATA-MODEL.md](./DATA-MODEL.md) | Firestore, multi-tenant, reglas, índices |
 | [API.md](./API.md) | Endpoints `/v1`, feature flags, enrutado |
+| [GUIA_DESPLIEGUE_PRODUCCION.md](./GUIA_DESPLIEGUE_PRODUCCION.md) | Guía completa para entregar y desplegar producción |
 | [RUNBOOK.md](./RUNBOOK.md) | Operación: local, migración, deploy, troubleshooting |
 | [DEPLOY.md](./DEPLOY.md) | Cloud Run, Hosting, smoke tests |
 | [VETHOSIA_PROD.md](./VETHOSIA_PROD.md) | Proyecto prod `vethosia-production` desde cero (checklist, env, bootstrap) |

@@ -79,6 +79,7 @@ Toda la documentación vive en [`docs/`](./docs/README.md). Atajos:
 - **[Arquitectura](./docs/ARQUITECTURA.md)** — componentes, flujos y decisiones.
 - **[Modelo de datos](./docs/DATA-MODEL.md)** — Firestore, multi-tenant, reglas, índices.
 - **[API](./docs/API.md)** — contrato `/v1` y feature flags.
+- **[Guía de despliegue producción](./docs/GUIA_DESPLIEGUE_PRODUCCION.md)** — handoff completo para desplegar sin contexto previo.
 - **[Runbook](./docs/RUNBOOK.md)** — levantar, migrar, desplegar, troubleshooting.
 - **[Testing](./docs/TESTING.md)** — estrategia de pruebas y convenciones.
 - **[ADRs](./docs/ADR/)** — decisiones de arquitectura.
