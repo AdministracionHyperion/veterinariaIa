@@ -9,11 +9,20 @@ const PROJECT_ID = 'vethosia-production';
 const LIVE_API = 'https://vetia-api-cwepwj6irq-uc.a.run.app';
 const TAGGED_API = 'https://p19-ab8fe87---vetia-api-cwepwj6irq-uc.a.run.app';
 const OLD_API = 'https://vetia-api-306398232425.us-central1.run.app';
+const FIREBASE_WEB_API_KEY = `AIza${'A'.repeat(35)}`;
+const FIREBASE_CONFIG = [
+  `apiKey:"${FIREBASE_WEB_API_KEY}"`,
+  'authDomain:"vethosia-production.firebaseapp.com"',
+  `projectId:"${PROJECT_ID}"`,
+  'storageBucket:"vethosia-production.firebasestorage.app"',
+  'messagingSenderId:"306398232425"',
+  'appId:"1:306398232425:web:3d5edaa1dda496e4f2c7f8"',
+].join(',');
 
 const tempDirs = [];
 
-function bundleWith(apiUrl, extras = '') {
-  return `const projectId="${PROJECT_ID}";const client={baseURL:"${apiUrl}"};${extras}`;
+function bundleWith(apiUrl, extras = '', firebaseConfig = FIREBASE_CONFIG) {
+  return `const projectId="${PROJECT_ID}";const firebase={${firebaseConfig}};const client={baseURL:"${apiUrl}"};${extras}`;
 }
 
 function runVerifier(bundle, env = {}) {
@@ -88,12 +97,28 @@ describe('verify-prod-build', () => {
   });
 
   it('rechaza preview si falta el proyecto Firebase esperado', () => {
-    const result = runVerifier(`const client={baseURL:"${TAGGED_API}"};`, {
-      VETIA_BUILD_TARGET: 'preview',
-    });
+    const firebaseConfigWithoutProject = FIREBASE_CONFIG.replace(
+      `projectId:"${PROJECT_ID}"`,
+      'projectId:"vetia-dd652"',
+    );
+    const result = runVerifier(
+      `const firebase={${firebaseConfigWithoutProject}};const client={baseURL:"${TAGGED_API}"};`,
+      {
+        VETIA_BUILD_TARGET: 'preview',
+      },
+    );
 
     expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain(`missing Firebase projectId "${PROJECT_ID}"`);
+    expect(result.stderr).toContain('missing Firebase projectId assignment');
+  });
+
+  it('rechaza build live si falta la config web de Firebase', () => {
+    const result = runVerifier(bundleWith(LIVE_API, '', PROJECT_ID));
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('missing Firebase web API key');
+    expect(result.stderr).toContain('missing Firebase authDomain');
+    expect(result.stderr).toContain('missing Firebase appId');
   });
 
   it('conserva bloqueo de tokens prohibidos', () => {

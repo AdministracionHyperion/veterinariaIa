@@ -9,6 +9,35 @@ const DIST_DIR = join(process.cwd(), 'dist');
 const PROJECT_ID = 'vethosia-production';
 const ALLOWED_API_BASE_URL = 'https://vetia-api-cwepwj6irq-uc.a.run.app';
 const ALLOWED_API_ORIGIN = new URL(ALLOWED_API_BASE_URL).origin;
+const FIREBASE_WEB_API_KEY_REGEX = /AIza[0-9A-Za-z_-]{35}/;
+const REQUIRED_FIREBASE_TOKENS = [
+  { label: 'Firebase authDomain', value: 'vethosia-production.firebaseapp.com' },
+  { label: 'Firebase storageBucket', value: 'vethosia-production.firebasestorage.app' },
+  { label: 'Firebase messagingSenderId', value: '306398232425' },
+  { label: 'Firebase appId', value: '1:306398232425:web:3d5edaa1dda496e4f2c7f8' },
+];
+const REQUIRED_FIREBASE_PATTERNS = [
+  {
+    label: 'Firebase authDomain',
+    regex: /authDomain\s*:\s*["'`]vethosia-production\.firebaseapp\.com["'`]/,
+  },
+  {
+    label: 'Firebase projectId',
+    regex: /projectId\s*:\s*["'`]vethosia-production["'`]/,
+  },
+  {
+    label: 'Firebase storageBucket',
+    regex: /storageBucket\s*:\s*["'`]vethosia-production\.firebasestorage\.app["'`]/,
+  },
+  {
+    label: 'Firebase messagingSenderId',
+    regex: /messagingSenderId\s*:\s*["'`]306398232425["'`]/,
+  },
+  {
+    label: 'Firebase appId',
+    regex: /appId\s*:\s*["'`]1:306398232425:web:3d5edaa1dda496e4f2c7f8["'`]/,
+  },
+];
 const PREVIEW_BUILD_TARGET = 'preview';
 const LIVE_BUILD_TARGET = 'live';
 const BUILD_TARGET = process.env.VETIA_BUILD_TARGET || LIVE_BUILD_TARGET;
@@ -133,6 +162,22 @@ if (![LIVE_BUILD_TARGET, PREVIEW_BUILD_TARGET].includes(BUILD_TARGET)) {
 
 if (!bundle.includes(PROJECT_ID)) {
   failures.push(`missing Firebase projectId "${PROJECT_ID}"`);
+}
+
+if (!FIREBASE_WEB_API_KEY_REGEX.test(bundle)) {
+  failures.push('missing Firebase web API key');
+}
+
+for (const token of REQUIRED_FIREBASE_TOKENS) {
+  if (!bundle.includes(token.value)) {
+    failures.push(`missing ${token.label} "${token.value}"`);
+  }
+}
+
+for (const pattern of REQUIRED_FIREBASE_PATTERNS) {
+  if (!pattern.regex.test(bundle)) {
+    failures.push(`missing ${pattern.label} assignment`);
+  }
 }
 
 if (BUILD_TARGET === LIVE_BUILD_TARGET && !bundle.includes(ALLOWED_API_BASE_URL)) {
