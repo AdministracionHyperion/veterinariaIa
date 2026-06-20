@@ -45,7 +45,8 @@ export type AccionAuditada =
   | 'brigada.atencion_crear'
   | 'miembro.activar'
   | 'miembro.desactivar'
-  | 'email.historial';
+  | 'email.historial'
+  | 'configuracion.global.actualizar';
 
 export interface RegistroAuditoria {
   accion: AccionAuditada;

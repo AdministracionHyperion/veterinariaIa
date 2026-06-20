@@ -26,6 +26,7 @@ import { BusinessOverview } from '../features/saas/BusinessOverview';
 import { Badge, Button, Card, EmptyState, InfoTile, SectionHeader } from '../components/ui/Primitives';
 import { getErrorMessage } from '../lib/errors';
 import { DEMO_ACTION_HINT, isDemoSession } from '../lib/demoSession';
+import { uploadAccountLogo } from '../lib/logoStorage';
 
 type EntidadForm = {
   nombre: string;
@@ -142,6 +143,7 @@ const AdminEntidad: React.FC = () => {
 
   useEffect(() => {
     if (!entidad.data) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza el formulario editable con la query cargada.
     setFormEntidad({
       nombre: entidad.data.nombre,
       tipo: entidad.data.tipo ?? '',
@@ -165,6 +167,7 @@ const AdminEntidad: React.FC = () => {
         },
       ]),
     );
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mantiene drafts por sede al cambiar la coleccion cargada.
     setSedesForm(next);
   }, [veterinarias.data]);
 
@@ -205,6 +208,21 @@ const AdminEntidad: React.FC = () => {
       qc.invalidateQueries({ queryKey: ['backoffice-entidad', scopeKey] });
     },
     onError: (e) => setError(getErrorMessage(e, 'No se pudo guardar la entidad.')),
+  });
+
+  const subirLogoEntidad = useMutation({
+    mutationFn: (file: File) => {
+      const scopeId = entidad.data?.id ?? me?.entidadId ?? me?.accountId ?? me?.orgId;
+      if (!scopeId) {
+        throw new Error('No hay entidad activa para subir el logo.');
+      }
+      return uploadAccountLogo('entidades', scopeId, file);
+    },
+    onSuccess: (url) => {
+      setFormEntidad((actual) => ({ ...actual, logoUrl: url }));
+      setError('');
+    },
+    onError: (e) => setError(getErrorMessage(e, 'No se pudo subir el logo.')),
   });
 
   const crearSede = useMutation({
@@ -485,6 +503,24 @@ const AdminEntidad: React.FC = () => {
                   onChange={(e) => setFormEntidad((actual) => ({ ...actual, logoUrl: e.target.value }))}
                   style={inputStyle}
                 />
+              </label>
+              <label style={fieldStyle}>
+                Subir logo
+                <input
+                  aria-label="Subir logo de la entidad"
+                  type="file"
+                  accept="image/*"
+                  disabled={demoSession || subirLogoEntidad.isPending}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) subirLogoEntidad.mutate(file);
+                    e.currentTarget.value = '';
+                  }}
+                  style={inputStyle}
+                />
+                <span style={{ color: 'var(--muted)', fontSize: 12, fontWeight: 500 }}>
+                  {subirLogoEntidad.isPending ? 'Subiendo logo...' : 'PNG, JPG, WEBP o SVG hasta 2 MB.'}
+                </span>
               </label>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>

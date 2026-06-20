@@ -6,6 +6,7 @@ rules_version = '2';
 //   historiales/{orgId}/...             -> PDFs (solo lectura por org; write via API).
 //   fotos-pacientes/{orgId}/{pacienteId}/{file} -> fotos de pacientes (aislamiento por org).
 //   fotos-pacientes/{uid}/{pacienteId}  -> legacy uid-scoped (compatibilidad).
+//   logos/{entidades|veterinarias}/{scopeId}/{file} -> logos administrables por cuenta.
 
 service firebase.storage {
   match /b/{bucket}/o {
@@ -47,6 +48,39 @@ service firebase.storage {
              && request.resource.contentType.matches('image/.*');
     }
 
+    function isSuperAdmin() {
+      return isSignedIn()
+             && (request.auth.token.role == 'superadmin'
+                 || request.auth.token.rol == 'superadmin');
+    }
+
+    function isLegacyAdmin() {
+      return request.auth.token.rol == 'admin';
+    }
+
+    function isLogoUpload() {
+      return request.resource.size < 2 * 1024 * 1024
+             && request.resource.contentType.matches('image/.*');
+    }
+
+    function canManageEntidadLogo(entidadId) {
+      return isSuperAdmin()
+             || (isSignedIn()
+                 && (request.auth.token.role == 'admin_entidad' || isLegacyAdmin())
+                 && (request.auth.token.entidadId == entidadId
+                     || request.auth.token.accountId == entidadId
+                     || request.auth.token.orgId == entidadId));
+    }
+
+    function canManageVeterinariaLogo(veterinariaId) {
+      return isSuperAdmin()
+             || (isSignedIn()
+                 && (request.auth.token.role == 'admin_veterinaria' || isLegacyAdmin())
+                 && (request.auth.token.veterinariaId == veterinariaId
+                     || request.auth.token.accountId == veterinariaId
+                     || request.auth.token.orgId == veterinariaId));
+    }
+
     // Fotos de pacientes (org-scoped): fotos-pacientes/{orgId}/{pacienteId}/{fileName}
     match /fotos-pacientes/{orgId}/{pacienteId}/{fileName} {
       allow read: if hasOrgClaim() && tokenOrg() == orgId;
@@ -67,6 +101,19 @@ service firebase.storage {
                    && request.auth.uid == userId
                    && isPatientPhotoUpload();
       allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Logos de cuentas: subida directa desde consola admin, con URL final persistida via API.
+    match /logos/entidades/{entidadId}/{fileName} {
+      allow read: if isSignedIn();
+      allow create, update: if canManageEntidadLogo(entidadId) && isLogoUpload();
+      allow delete: if canManageEntidadLogo(entidadId);
+    }
+
+    match /logos/veterinarias/{veterinariaId}/{fileName} {
+      allow read: if isSignedIn();
+      allow create, update: if canManageVeterinariaLogo(veterinariaId) && isLogoUpload();
+      allow delete: if canManageVeterinariaLogo(veterinariaId);
     }
 
     // Resto (incluida la ruta plana legacy historiales/{file}.pdf): cerrado por defecto.

@@ -17,6 +17,7 @@ import { Button, Card, EmptyState, SectionHeader } from '../components/ui/Primit
 import { puedeVerSuscripcion, rolLabel } from '../lib/rbac';
 import { getErrorMessage } from '../lib/errors';
 import { DEMO_ACTION_HINT, isDemoSession } from '../lib/demoSession';
+import { uploadAccountLogo } from '../lib/logoStorage';
 
 const acciones = [
   {
@@ -91,6 +92,7 @@ const AdminVeterinaria: React.FC = () => {
   React.useEffect(() => {
     const data = veterinaria.data;
     if (!data) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza el formulario editable con la query cargada.
     setFormVeterinaria({
       nombre: data.nombre ?? '',
       direccion: data.direccion ?? '',
@@ -139,6 +141,21 @@ const AdminVeterinaria: React.FC = () => {
       qc.invalidateQueries({ queryKey: ['backoffice-veterinaria'] });
     },
     onError: (e) => setError(getErrorMessage(e, 'No se pudo actualizar la veterinaria.')),
+  });
+
+  const subirLogo = useMutation({
+    mutationFn: (file: File) => {
+      const scopeId = veterinaria.data?.id ?? me?.veterinariaId ?? me?.accountId ?? me?.orgId;
+      if (!scopeId) {
+        throw new Error('No hay veterinaria activa para subir el logo.');
+      }
+      return uploadAccountLogo('veterinarias', scopeId, file);
+    },
+    onSuccess: (url) => {
+      setFormVeterinaria((prev) => ({ ...prev, logoUrl: url }));
+      setError('');
+    },
+    onError: (e) => setError(getErrorMessage(e, 'No se pudo subir el logo.')),
   });
 
   const bloqueo = useMutation({
@@ -291,6 +308,24 @@ const AdminVeterinaria: React.FC = () => {
                 value={formVeterinaria.logoUrl}
                 onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, logoUrl: value }))}
               />
+              <label className="grid gap-1 text-sm font-semibold text-slate-700">
+                Subir logo
+                <input
+                  aria-label="Subir logo de la clinica"
+                  type="file"
+                  accept="image/*"
+                  disabled={demoSession || subirLogo.isPending}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) subirLogo.mutate(file);
+                    event.currentTarget.value = '';
+                  }}
+                  className="min-h-10 rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none transition file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1 file:text-sm file:font-semibold focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
+                />
+                <span className="text-xs font-medium text-slate-500">
+                  {subirLogo.isPending ? 'Subiendo logo...' : 'PNG, JPG, WEBP o SVG hasta 2 MB.'}
+                </span>
+              </label>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <span className="text-sm text-slate-500">Estado operativo protegido por scope de veterinaria.</span>

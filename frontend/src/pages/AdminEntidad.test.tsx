@@ -16,6 +16,7 @@ const {
   mockListarMiembrosBackoffice,
   mockListarConsumosBackoffice,
   mockSetBloqueoMiembroBackoffice,
+  mockUploadAccountLogo,
 } = vi.hoisted(() => ({
   mockUseMe: vi.fn(),
   mockCrearInvitacionEntidadSede: vi.fn(),
@@ -29,6 +30,7 @@ const {
   mockListarMiembrosBackoffice: vi.fn(),
   mockListarConsumosBackoffice: vi.fn(),
   mockSetBloqueoMiembroBackoffice: vi.fn(),
+  mockUploadAccountLogo: vi.fn(),
 }));
 
 vi.mock('../features/tenant/hooks', () => ({
@@ -58,6 +60,10 @@ vi.mock('../features/metricas/MetricsPanel', () => ({
 
 vi.mock('../features/saas/BusinessOverview', () => ({
   BusinessOverview: () => <section aria-label="Resumen entidad" />,
+}));
+
+vi.mock('../lib/logoStorage', () => ({
+  uploadAccountLogo: mockUploadAccountLogo,
 }));
 
 function renderAdminEntidad() {
@@ -98,6 +104,7 @@ describe('AdminEntidad', () => {
       planOwnerId: 'ent_1',
     });
     mockActualizarEntidadBackoffice.mockResolvedValue({ id: 'ent_1', nombre: 'Entidad Norte Editada' });
+    mockUploadAccountLogo.mockResolvedValue('https://cdn.test/logo-entidad-subido.png');
     mockCrearVeterinariaBackoffice.mockResolvedValue({
       id: 'vetclin_2',
       nombre: 'Nueva sede',
@@ -248,6 +255,28 @@ describe('AdminEntidad', () => {
           emailContacto: 'operaciones@entidadnorte.com',
           logoUrl: 'https://cdn.test/entidad.png',
         }),
+      );
+    });
+  });
+
+  it('sube logo real a Storage y guarda la URL de entidad', async () => {
+    renderAdminEntidad();
+
+    const file = new File(['logo'], 'entidad.webp', { type: 'image/webp' });
+    fireEvent.change(await screen.findByLabelText('Subir logo de la entidad'), {
+      target: { files: [file] },
+    });
+
+    await waitFor(() => {
+      expect(mockUploadAccountLogo).toHaveBeenCalledWith('entidades', 'ent_1', file);
+    });
+    expect(await screen.findByDisplayValue('https://cdn.test/logo-entidad-subido.png')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /guardar entidad/i }));
+
+    await waitFor(() => {
+      expect(mockActualizarEntidadBackoffice).toHaveBeenCalledWith(
+        expect.objectContaining({ logoUrl: 'https://cdn.test/logo-entidad-subido.png' }),
       );
     });
   });

@@ -49,6 +49,10 @@ describeIf('storage.rules - aislamiento por tenant', () => {
     return testEnv.authenticatedContext(uid, { orgId, rol });
   }
 
+  function ctxClaims(uid: string, claims: Record<string, unknown>) {
+    return testEnv.authenticatedContext(uid, claims);
+  }
+
   const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
   const pdf = new Uint8Array([37, 80, 68, 70]);
 
@@ -105,6 +109,36 @@ describeIf('storage.rules - aislamiento por tenant', () => {
     await assertSucceeds(
       uploadBytes(objectRef, png, { contentType: 'image/png' }),
     );
+  });
+
+  it('logos entidad: admin_entidad puede subir logo de su entidad', async () => {
+    const storage = ctxClaims('adminEnt', { role: 'admin_entidad', entidadId: 'entA', orgId: 'orgA' }).storage();
+    const objectRef = ref(storage, 'logos/entidades/entA/logo.png');
+    await assertSucceeds(uploadBytes(objectRef, png, { contentType: 'image/png' }));
+  });
+
+  it('logos entidad: admin_entidad no puede subir logo de otra entidad', async () => {
+    const storage = ctxClaims('adminEnt', { role: 'admin_entidad', entidadId: 'entA', orgId: 'orgA' }).storage();
+    const objectRef = ref(storage, 'logos/entidades/entB/logo.png');
+    await assertFails(uploadBytes(objectRef, png, { contentType: 'image/png' }));
+  });
+
+  it('logos veterinaria: admin_veterinaria puede subir logo de su veterinaria', async () => {
+    const storage = ctxClaims('adminVet', { role: 'admin_veterinaria', veterinariaId: 'vetA', orgId: 'orgA' }).storage();
+    const objectRef = ref(storage, 'logos/veterinarias/vetA/logo.webp');
+    await assertSucceeds(uploadBytes(objectRef, png, { contentType: 'image/webp' }));
+  });
+
+  it('logos: superadmin puede subir logo de cualquier cuenta', async () => {
+    const storage = ctxClaims('root', { role: 'superadmin' }).storage();
+    const objectRef = ref(storage, 'logos/veterinarias/vetB/logo.svg');
+    await assertSucceeds(uploadBytes(objectRef, png, { contentType: 'image/svg+xml' }));
+  });
+
+  it('logos: rechaza archivos que no son imagen', async () => {
+    const storage = ctxClaims('adminEnt', { role: 'admin_entidad', entidadId: 'entA', orgId: 'orgA' }).storage();
+    const objectRef = ref(storage, 'logos/entidades/entA/logo.pdf');
+    await assertFails(uploadBytes(objectRef, pdf, { contentType: 'application/pdf' }));
   });
 
   it('ruta no permitida: denegada', async () => {

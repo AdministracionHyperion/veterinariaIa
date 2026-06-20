@@ -13,6 +13,7 @@ const {
   mockListarVeterinariosBackoffice,
   mockListarConsumosBackoffice,
   mockSetBloqueoMiembroBackoffice,
+  mockUploadAccountLogo,
 } = vi.hoisted(() => ({
   mockUseMe: vi.fn(),
   mockCrearInvitacionVeterinaria: vi.fn(),
@@ -22,6 +23,7 @@ const {
   mockListarVeterinariosBackoffice: vi.fn(),
   mockListarConsumosBackoffice: vi.fn(),
   mockSetBloqueoMiembroBackoffice: vi.fn(),
+  mockUploadAccountLogo: vi.fn(),
 }));
 
 vi.mock('../features/tenant/hooks', () => ({
@@ -47,6 +49,10 @@ vi.mock('../features/metricas/MetricsPanel', () => ({
 
 vi.mock('../features/saas/BusinessOverview', () => ({
   BusinessOverview: () => <section aria-label="Resumen de negocio" />,
+}));
+
+vi.mock('../lib/logoStorage', () => ({
+  uploadAccountLogo: mockUploadAccountLogo,
 }));
 
 function renderAdminVeterinaria() {
@@ -97,6 +103,7 @@ describe('AdminVeterinaria', () => {
       accountId: 'vetclin_1',
     });
     mockActualizarVeterinariaBackoffice.mockResolvedValue({ id: 'vetclin_1', nombre: 'Clinica Norte' });
+    mockUploadAccountLogo.mockResolvedValue('https://cdn.test/logo-subido.png');
     mockListarVeterinariosBackoffice.mockResolvedValue([
       {
         id: 'm_vet1',
@@ -202,6 +209,29 @@ describe('AdminVeterinaria', () => {
         emailContacto: 'contacto@clinicanorte.com',
         logoUrl: null,
       });
+    });
+  });
+
+  it('sube logo real a Storage y guarda la URL resultante', async () => {
+    renderAdminVeterinaria();
+
+    const file = new File(['logo'], 'logo.png', { type: 'image/png' });
+    fireEvent.change(await screen.findByLabelText('Subir logo de la clinica'), {
+      target: { files: [file] },
+    });
+
+    await waitFor(() => {
+      expect(mockUploadAccountLogo).toHaveBeenCalledWith('veterinarias', 'vetclin_1', file);
+    });
+    expect(await screen.findByDisplayValue('https://cdn.test/logo-subido.png')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /guardar/i }));
+
+    await waitFor(() => {
+      expect(mockActualizarVeterinariaBackoffice).toHaveBeenCalledWith(
+        'vetclin_1',
+        expect.objectContaining({ logoUrl: 'https://cdn.test/logo-subido.png' }),
+      );
     });
   });
 

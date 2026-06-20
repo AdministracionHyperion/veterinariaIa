@@ -26,6 +26,15 @@ const adminEntidadV2: AuthUser = {
 };
 const STRONG_INVITE_SECRET = 'invite-secret-produccion-valido-test-only-48-chars';
 
+function expectInvitacionAceptada(res: unknown): asserts res is {
+  accountId?: string;
+  entidadId?: string;
+  veterinariaId?: string;
+  planOwnerId?: string;
+} {
+  expect((res as { estado?: string }).estado).not.toBe('pendiente_revision_tecnica');
+}
+
 function build(libres = 3) {
   const { fb, fs } = fakeFirebase();
   const tenant = {
@@ -313,6 +322,7 @@ describe('InvitacionesService', () => {
     const { svc, token } = await crearInvitacionConScopeV2();
     const res = await svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' }, { accountId: 'account-evil' });
 
+    expectInvitacionAceptada(res);
     expect(res.accountId).toBe('account-server');
   });
 
@@ -320,6 +330,7 @@ describe('InvitacionesService', () => {
     const { svc, token } = await crearInvitacionConScopeV2();
     const res = await svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' }, { entidadId: 'entidad-evil' });
 
+    expectInvitacionAceptada(res);
     expect(res.entidadId).toBe('entidad-server');
   });
 
@@ -327,6 +338,7 @@ describe('InvitacionesService', () => {
     const { svc, token } = await crearInvitacionConScopeV2();
     const res = await svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' }, { veterinariaId: 'veterinaria-evil' });
 
+    expectInvitacionAceptada(res);
     expect(res.veterinariaId).toBe('veterinaria-server');
   });
 
@@ -334,6 +346,7 @@ describe('InvitacionesService', () => {
     const { svc, token } = await crearInvitacionConScopeV2();
     const res = await svc.aceptar(token, { uid: 'nuevoVet', email: 'vet@x.com' }, { planOwnerId: 'plan-owner-evil' });
 
+    expectInvitacionAceptada(res);
     expect(res.planOwnerId).toBe('plan-owner-server');
   });
 

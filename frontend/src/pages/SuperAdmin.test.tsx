@@ -25,6 +25,7 @@ const {
   mockListarSuscripcionesBackoffice,
   mockListarAuditoriaBackoffice,
   mockObtenerConfiguracionPlataforma,
+  mockActualizarConfiguracionPlataforma,
 } = vi.hoisted(() => ({
   mockUseMe: vi.fn(),
   mockListarPlanes: vi.fn(),
@@ -45,6 +46,7 @@ const {
   mockListarSuscripcionesBackoffice: vi.fn(),
   mockListarAuditoriaBackoffice: vi.fn(),
   mockObtenerConfiguracionPlataforma: vi.fn(),
+  mockActualizarConfiguracionPlataforma: vi.fn(),
 }));
 
 vi.mock('../features/tenant/hooks', () => ({
@@ -59,6 +61,7 @@ vi.mock('../features/saas/api', () => ({
 
 vi.mock('../features/plataforma/api', () => ({
   obtenerConfiguracionPlataforma: mockObtenerConfiguracionPlataforma,
+  actualizarConfiguracionPlataforma: mockActualizarConfiguracionPlataforma,
 }));
 
 vi.mock('../features/tenant/api', () => ({
@@ -196,7 +199,7 @@ describe('SuperAdmin', () => {
     mockListarAuditoriaBackoffice.mockResolvedValue([
       { id: 'log1', accion: 'miembro.desactivar', actorUid: 'root', orgId: 'orgA', recurso: 'm_vet1' },
     ]);
-    mockObtenerConfiguracionPlataforma.mockResolvedValue({
+    const configResponse = {
       defaults: {
         suscripcionDiasPorVencer: 5,
         suscripcionDiasGracia: 5,
@@ -207,13 +210,42 @@ describe('SuperAdmin', () => {
         vacunasVentanaProximaDias: 30,
         invitacionTtlHoras: 48,
       },
+      operational: { schedulerAutoRunEnabled: false },
       integrations: {
         email: { mode: 'disabled', realProviderConfigured: false, mockAllowed: true },
         whatsapp: { mode: 'safe_link_only', realApiEnabled: false },
         wompi: { mode: 'server_side_tenant_config', checkoutGlobalEnabled: false, globalSecretsPresent: false, baseUrl: 'https://sandbox.wompi.co/v1' },
         jobs: { queueDriver: 'inmemory', schedulerAutoRunEnabled: false, workerGuard: 'x-worker-secret', workerUrlConfigured: false },
       },
-      notes: ['Vista read-only para Super Admin.'],
+      phase2: [
+        {
+          id: 'whatsapp_sms_automatico',
+          label: 'WhatsApp/SMS automatico',
+          status: 'provider_required',
+          enabled: false,
+          summary: 'Proveedor requerido.',
+          guard: 'No enviar sin opt-in.',
+        },
+        {
+          id: 'mrr_dunning_dian',
+          label: 'MRR, dunning y DIAN',
+          status: 'deferred_external',
+          enabled: false,
+          summary: 'DIAN queda externo.',
+          guard: 'Requiere aprobacion.',
+        },
+      ],
+      notes: ['Editable por Super Admin.'],
+    };
+    mockObtenerConfiguracionPlataforma.mockResolvedValue(configResponse);
+    mockActualizarConfiguracionPlataforma.mockResolvedValue({
+      ...configResponse,
+      defaults: { ...configResponse.defaults, consumoAlertaPorcentaje: 75 },
+      operational: { schedulerAutoRunEnabled: true },
+      integrations: {
+        ...configResponse.integrations,
+        jobs: { ...configResponse.integrations.jobs, schedulerAutoRunEnabled: true },
+      },
     });
   });
 
@@ -321,6 +353,15 @@ describe('SuperAdmin', () => {
     expect(await screen.findByTestId('superadmin-configuracion-panel')).toBeInTheDocument();
     expect(screen.getByText(/WhatsApp/i)).toBeInTheDocument();
     expect(await screen.findByText(/safe_link_only/i)).toBeInTheDocument();
+    expect(screen.getByText(/MRR, dunning y DIAN/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/alerta consumo/i), { target: { value: '75' } });
+    fireEvent.click(screen.getByLabelText(/scheduler auto-run declarado/i));
+    fireEvent.click(screen.getByRole('button', { name: /guardar configuracion/i }));
+    await waitFor(() => {
+      expect(mockActualizarConfiguracionPlataforma).toHaveBeenCalledWith(
+        expect.objectContaining({ consumoAlertaPorcentaje: 75, schedulerAutoRunEnabled: true }),
+      );
+    });
   });
 
   it('no expone enlaces tenant como panel principal de superadmin', async () => {

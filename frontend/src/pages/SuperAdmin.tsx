@@ -23,7 +23,11 @@ import {
   type BackofficeMiembro,
   type BackofficeVeterinaria,
 } from '../features/backoffice/api';
-import { obtenerConfiguracionPlataforma } from '../features/plataforma/api';
+import {
+  actualizarConfiguracionPlataforma,
+  obtenerConfiguracionPlataforma,
+  type ActualizarSystemConfigInput,
+} from '../features/plataforma/api';
 import { useConfirm } from '../components/ui/Primitives';
 import { SuperAdminShell } from './superadmin/SuperAdminShell';
 import { SuperAdminOverview } from './superadmin/SuperAdminOverview';
@@ -195,6 +199,13 @@ const SuperAdmin: React.FC = () => {
       qc.invalidateQueries({ queryKey: ['backoffice-auditoria'] });
     },
   });
+  const actualizarConfig = useMutation({
+    mutationFn: (input: ActualizarSystemConfigInput) => actualizarConfiguracionPlataforma(input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['plataforma-configuracion'] });
+      qc.invalidateQueries({ queryKey: ['backoffice-auditoria'] });
+    },
+  });
 
   const entidadesData = entidades.data ?? [];
   const veterinariasData = veterinarias.data ?? [];
@@ -255,6 +266,7 @@ const SuperAdmin: React.FC = () => {
     editarSede: editarSede.isPending,
     cambiarBloqueo: cambiarBloqueo.isPending,
     solicitudTecnica: aprobar.isPending || rechazar.isPending,
+    actualizarConfig: actualizarConfig.isPending,
   };
 
   const iniciarEdicionEntidad = (entidad: SuperAdminDataset['entidades'][number]) => {
@@ -324,7 +336,14 @@ const SuperAdmin: React.FC = () => {
       case 'auditoria':
         return <AuditoriaPanel eventos={data.auditoria} />;
       case 'configuracion':
-        return <ConfiguracionPanel config={data.systemConfig} isLoading={systemConfig.isLoading} />;
+        return (
+          <ConfiguracionPanel
+            config={data.systemConfig}
+            isLoading={systemConfig.isLoading}
+            isSaving={actualizarConfig.isPending}
+            onSave={(input) => actualizarConfig.mutate(input)}
+          />
+        );
       default:
         return (
           <>

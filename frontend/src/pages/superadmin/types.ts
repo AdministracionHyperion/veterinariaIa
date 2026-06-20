@@ -87,4 +87,5 @@ export interface SuperAdminActionState {
   editarSede?: boolean;
   cambiarBloqueo?: boolean;
   solicitudTecnica?: boolean;
+  actualizarConfig?: boolean;
 }

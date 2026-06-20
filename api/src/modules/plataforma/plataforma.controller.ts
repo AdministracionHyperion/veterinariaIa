@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { AuditoriaService } from './auditoria.service';
 import { NotificacionesService } from './notificaciones.service';
 import { MetricasService, Metricas } from './metricas.service';
@@ -9,6 +9,7 @@ import { Public } from '../../common/auth/public.decorator';
 import { WorkerGuard } from '../ia/worker.guard';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
 import { AuthUser } from '../../common/auth/auth-user.interface';
+import { ActualizarSystemConfigDto } from './dto/system-config.dto';
 
 @Controller('notificaciones')
 export class NotificacionesController {
@@ -69,6 +70,12 @@ export class SystemConfigController {
   @Get()
   obtener() {
     return this.config.obtener();
+  }
+
+  @Roles('superadmin')
+  @Patch()
+  actualizar(@Body() dto: ActualizarSystemConfigDto, @CurrentUser() user: AuthUser) {
+    return this.config.actualizar(dto, user);
   }
 }
 

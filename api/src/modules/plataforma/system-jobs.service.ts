@@ -7,6 +7,7 @@ import { NotificacionesService, TipoNotificacion } from './notificaciones.servic
 import { AuditoriaService } from './auditoria.service';
 import { calcularEstadoVacuna, EstadoVacuna } from '../vacunas/vacuna.types';
 import { SYSTEM_CONFIG, SystemConfig } from './system-config';
+import { SystemConfigService } from './system-config.service';
 
 export type SystemJobKind =
   | 'suscripcion_por_vencer'
@@ -366,7 +367,12 @@ export class SystemJobsService {
     private readonly firebase: FirebaseService,
     private readonly notificaciones: NotificacionesService,
     private readonly auditoria: AuditoriaService,
-  ) {}
+    systemConfig?: SystemConfigService,
+  ) {
+    this.systemConfig = systemConfig ?? new SystemConfigService(firebase);
+  }
+
+  private readonly systemConfig: SystemConfigService;
 
   async ejecutar(
     hoy = new Date(),
@@ -378,6 +384,8 @@ export class SystemJobsService {
     events: SystemJobEvent[];
     errorDetails: Array<{ kind: SystemJobKind; resourceType: string; error: string }>;
   }> {
+    const inicio = Date.now();
+    const config = await this.systemConfig.obtenerEfectiva();
     const [subs, citas, vacunas, consumos, invitaciones] = await Promise.all([
       this.listarColeccion<SubscriptionLike>(COLLECTIONS.suscripciones),
       this.listarColeccion<CitaLike>(COLLECTIONS.citas),
@@ -385,13 +393,13 @@ export class SystemJobsService {
       this.listarColeccion<ConsumoLike>(COLLECTIONS.consumos),
       this.listarColeccion<InvitacionLike>(COLLECTIONS.invitaciones),
     ]);
-    const updated = await this.recalcularEstadosVacunas(vacunas, hoy);
+    const updated = await this.recalcularEstadosVacunas(vacunas, hoy, config);
     const consumosConLimite = this.enriquecerConsumos(consumos, subs);
     const events = [
-      ...planificarSuscripcionJobs(subs, hoy),
-      ...planificarCitaJobs(citas, hoy),
-      ...planificarVacunaJobs(vacunas, hoy),
-      ...planificarConsumoJobs(consumosConLimite, hoy),
+      ...planificarSuscripcionJobs(subs, hoy, config),
+      ...planificarCitaJobs(citas, hoy, config),
+      ...planificarVacunaJobs(vacunas, hoy, config),
+      ...planificarConsumoJobs(consumosConLimite, hoy, config),
       ...planificarInvitacionJobs(invitaciones, hoy),
     ];
     let created = 0;
@@ -426,6 +434,22 @@ export class SystemJobsService {
       recurso: `system-jobs:${dayPeriod(hoy)}`,
       meta: { created, skipped, updated, errors, events: events.length },
     });
+    try {
+      await this.systemConfig.registrarJobsRun({
+        ranAt: hoy.toISOString(),
+        ok: errors === 0,
+        durationMs: Date.now() - inicio,
+        created,
+        skipped,
+        updated,
+        errors,
+        events: events.length,
+        ...(errorDetails.length ? { errorDetails } : {}),
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'unknown_error';
+      this.logger.warn(`No se pudo registrar estado de jobs: ${message}`);
+    }
     return { created, skipped, updated, errors, events, errorDetails };
   }
 
@@ -434,11 +458,11 @@ export class SystemJobsService {
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<T, 'id'>) }) as T);
   }
 
-  private async recalcularEstadosVacunas(vacunas: VacunaLike[], hoy: Date): Promise<number> {
+  private async recalcularEstadosVacunas(vacunas: VacunaLike[], hoy: Date, config: SystemConfig): Promise<number> {
     let updated = 0;
     for (const vacuna of vacunas) {
       if (vacuna.eliminadaEn) continue;
-      const estado = calcularEstadoVacuna(vacuna.proximaDosis, hoy, SYSTEM_CONFIG.vacunasVentanaProximaDias);
+      const estado = calcularEstadoVacuna(vacuna.proximaDosis, hoy, config.vacunasVentanaProximaDias);
       if (vacuna.estado === estado) continue;
       await this.firebase.firestore
         .collection(COLLECTIONS.vacunas)

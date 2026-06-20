@@ -1,6 +1,22 @@
-// Config temporal Fase 1 para jobs internos. TODO(superadmin-config):
-// mover estos valores a configuracion administrable cuando exista el modulo correspondiente.
-export const SYSTEM_CONFIG = {
+export interface SystemConfig {
+  suscripcionDiasPorVencer: number;
+  suscripcionDiasGracia: number;
+  consumoAlertaPorcentaje: number;
+  sesionInactivaHoras: number;
+  citaProximaHoras: number;
+  citaDiaAnteriorHoras: number;
+  vacunasVentanaProximaDias: number;
+  invitacionTtlHoras: number;
+}
+
+export interface SystemOperationalConfig {
+  schedulerAutoRunEnabled: boolean;
+}
+
+export const SYSTEM_CONFIG_DOC_ID = 'plataforma';
+
+// Defaults operativos. Super Admin puede sobrescribirlos desde configuracion/plataforma.
+export const SYSTEM_CONFIG: SystemConfig = {
   suscripcionDiasPorVencer: 5,
   suscripcionDiasGracia: 5,
   consumoAlertaPorcentaje: 80,
@@ -9,6 +25,10 @@ export const SYSTEM_CONFIG = {
   citaDiaAnteriorHoras: 24,
   vacunasVentanaProximaDias: 30,
   invitacionTtlHoras: 48,
-} as const;
+};
 
-export type SystemConfig = typeof SYSTEM_CONFIG;
+export const SYSTEM_OPERATIONAL_CONFIG: SystemOperationalConfig = {
+  schedulerAutoRunEnabled: false,
+};
+
+export const SYSTEM_CONFIG_KEYS = Object.keys(SYSTEM_CONFIG) as Array<keyof SystemConfig>;
