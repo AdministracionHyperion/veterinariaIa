@@ -36,6 +36,8 @@ function renderGuard({
           <Route path={path} element={<div>{label}</div>} />
         </Route>
         <Route path="/" element={<div>Inicio</div>} />
+        <Route path="/admin" element={<div>Soporte Plataforma</div>} />
+        <Route path="/entidad" element={<div>Vista Entidad</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -77,7 +79,7 @@ describe('RoleRoute /entidad', () => {
 
   it('redirige superadmin fuera de rutas tenant normales', () => {
     renderGuard({ rol: 'superadmin' });
-    expect(screen.getByText('Inicio')).toBeInTheDocument();
+    expect(screen.getByText('Soporte Plataforma')).toBeInTheDocument();
     expect(screen.queryByText('Panel Entidad')).not.toBeInTheDocument();
   });
 
@@ -113,7 +115,7 @@ describe('RoleRoute /entidad', () => {
       min: 'admin_veterinaria',
       label: 'Panel Veterinaria',
     });
-    expect(screen.getByText('Inicio')).toBeInTheDocument();
+    expect(screen.getByText('Vista Entidad')).toBeInTheDocument();
     expect(screen.queryByText('Panel Veterinaria')).not.toBeInTheDocument();
     adminEntidad.unmount();
 

@@ -166,6 +166,8 @@ describe('Dashboard Pacientes Recientes', () => {
     expect(screen.getByText(/^Vista entidad$/i)).toBeInTheDocument();
     expect(screen.getByText(/^Sedes$/i)).toBeInTheDocument();
     expect(screen.getByText(/^Suscripcion$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Cobertura territorial$/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Configuracion pendiente/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/^Crear consulta desde paciente$/i)).not.toBeInTheDocument();
     expect(screen.queryByTitle(/crear consulta desde paciente/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/^Nuevo paciente$/i)).not.toBeInTheDocument();
@@ -234,6 +236,8 @@ describe('Dashboard Pacientes Recientes', () => {
     expect(screen.getByText(/Soporte y operaciones globales/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /ir a soporte plataforma/i })).toBeInTheDocument();
     expect(screen.getByText(/^Soporte plataforma$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Planes$/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Gestion centralizada/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/^Vista entidad$/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/^Crear consulta desde paciente$/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/^Nuevo paciente$/i)).not.toBeInTheDocument();

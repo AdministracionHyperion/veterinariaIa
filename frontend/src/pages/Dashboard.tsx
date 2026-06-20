@@ -31,13 +31,16 @@ import { puedeVerResumenNegocio } from "../features/saas/business";
 import { displayUserLabel } from "../lib/displayUser";
 
 import {
-  modulosInicioPorProfile,
   normalizarRol,
   puedeOperarClinica,
   rolLabel,
 } from "../lib/rbac";
 
 import type { NavIcon, RolCanonico } from "../lib/rbac";
+import {
+  getDashboardModulesForProfile,
+  getModuleStatusLabel,
+} from "../lib/roleNavigation";
 
 import RouteLoadingSpinner from "../components/RouteLoadingSpinner";
 import { PageHeader, SectionHeader, KpiCard, EmptyState } from "../components/ui/Primitives";
@@ -166,7 +169,7 @@ function useSaludoDashboard(
     rolCanonico,
     tituloSaludo,
     subtituloDashboard,
-    modulosRol: modulosInicioPorProfile(me ?? null),
+    modulosRol: getDashboardModulesForProfile(me ?? null),
   };
 }
 
@@ -185,7 +188,7 @@ const DashboardHeader: React.FC<{
 );
 
 const DashboardModulos: React.FC<{
-  modulosRol: ReturnType<typeof modulosInicioPorProfile>;
+  modulosRol: ReturnType<typeof getDashboardModulesForProfile>;
 }> = ({ modulosRol }) => {
   if (modulosRol.length === 0) return null;
 
@@ -221,6 +224,12 @@ const DashboardModulos: React.FC<{
                     {modulo.badge && (
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
                         {modulo.badge}
+                      </span>
+                    )}
+
+                    {modulo.status !== "active" && (
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
+                        {getModuleStatusLabel(modulo)}
                       </span>
                     )}
                   </div>

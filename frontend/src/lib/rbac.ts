@@ -1,3 +1,11 @@
+import {
+  DASHBOARD_CAPABILITY,
+  ROLE_CAPABILITY_MODULES,
+  type CapabilityCategory,
+  type CapabilityModule,
+  type CapabilityStatus,
+} from './capabilities';
+
 // Matriz de modulos por rol. V2 usa roles explicitos; legacy se conserva:
 // `admin` => Admin Entidad, `vet` => Veterinario. `asistente` queda legacy
 // deprecated y no se normaliza a ningun rol canonico V2.
@@ -59,6 +67,13 @@ export interface RoleModule {
   modulo: Modulo;
   icon: NavIcon;
   roles: RolCanonico[];
+  status: CapabilityStatus;
+  category: CapabilityCategory;
+  priority: number;
+  showInNavbar: boolean;
+  showInDashboard: boolean;
+  requiresTenant: boolean;
+  requiresPlanOwner?: boolean;
   badge?: string;
 }
 
@@ -313,143 +328,46 @@ export function rolLabel(rol: Rol | null | undefined): string {
   }
 }
 
-const ROLE_MODULES: RoleModule[] = [
-  {
-    id: 'soporte',
-    label: 'Soporte plataforma',
-    description: 'Planes, pagos, auditoria y soporte global de Vethos AI.',
-    path: '/admin',
-    modulo: 'soporte',
-    icon: 'soporte',
-    roles: ['superadmin'],
-    badge: 'Global',
-  },
-  {
-    id: 'entidad',
-    label: 'Vista entidad',
-    description: 'Gestion consolidada de veterinarias, equipos, consumo y metricas.',
-    path: '/entidad',
-    modulo: 'entidades',
-    icon: 'entidad',
-    roles: ['admin_entidad'],
-    badge: 'Entidad',
-  },
-  {
-    id: 'sedes-entidad',
-    label: 'Sedes',
-    description: 'Veterinarias y equipos vinculados a la entidad.',
-    path: '/entidad',
-    modulo: 'veterinarias',
-    icon: 'entidad',
-    roles: ['admin_entidad'],
-    badge: 'Entidad',
-  },
-  {
-    id: 'veterinarias',
-    label: 'Veterinarias',
-    description: 'Equipo y operacion de la veterinaria activa.',
-    path: '/veterinaria',
-    modulo: 'veterinarias',
-    icon: 'veterinaria',
-    roles: ['admin_veterinaria'],
-    badge: 'Gestion',
-  },
-  {
-    id: 'pacientes',
-    label: 'Pacientes',
-    description: 'Historias clinicas, propietarios y seguimiento operativo.',
-    path: '/pacientes',
-    modulo: 'pacientes',
-    icon: 'pacientes',
-    roles: ['admin_veterinaria', 'veterinario'],
-  },
-  {
-    id: 'agenda',
-    label: 'Agenda',
-    description: 'Citas del dia, seguimiento y atencion programada.',
-    path: '/agenda',
-    modulo: 'agenda',
-    icon: 'agenda',
-    roles: ['admin_veterinaria', 'veterinario'],
-  },
-  {
-    id: 'vacunas',
-    label: 'Vacunas',
-    description: 'Proximas dosis, vencimientos y seguimiento por paciente.',
-    path: '/vacunas',
-    modulo: 'vacunas',
-    icon: 'vacunas',
-    roles: ['admin_veterinaria', 'veterinario'],
-  },
-  {
-    id: 'brigadas',
-    label: 'Brigadas',
-    description: 'Jornadas clinicas y atenciones agrupadas.',
-    path: '/brigadas',
-    modulo: 'brigadas',
-    icon: 'brigadas',
-    roles: ['admin_entidad', 'admin_veterinaria', 'veterinario'],
-  },
-  {
-    id: 'nueva-consulta',
-    label: 'Crear consulta desde paciente',
-    description: 'Elige un paciente en el listado para iniciar audio, SOAP e historia medica.',
-    path: '/pacientes',
-    modulo: 'consultaIA',
-    icon: 'nuevo',
-    roles: ['admin_veterinaria', 'veterinario'],
-    badge: 'Clinico',
-  },
-  {
-    id: 'nuevo-paciente',
-    label: 'Nuevo paciente',
-    description: 'Registro operativo de pacientes dentro de la cuenta.',
-    path: '/pacientes/nuevo',
-    modulo: 'pacientes',
-    icon: 'nuevo',
-    roles: ['admin_veterinaria', 'veterinario'],
-  },
-  {
-    id: 'suscripcion',
-    label: 'Suscripcion',
-    description: 'Consumo, cupos y estado del plan heredado o propio.',
-    path: '/suscripcion',
-    modulo: 'planes',
-    icon: 'suscripcion',
-    roles: ['admin_entidad', 'admin_veterinaria'],
-    badge: 'Plan',
-  },
-];
+function roleModuleFromCapability(module: CapabilityModule): RoleModule {
+  return {
+    id: module.id,
+    label: module.label,
+    description: module.description,
+    path: module.path,
+    modulo: module.rbacModulo as Modulo,
+    icon: module.icon as NavIcon,
+    roles: [...module.roles] as RolCanonico[],
+    status: module.status,
+    category: module.category,
+    priority: module.priority,
+    showInNavbar: module.showInNavbar,
+    showInDashboard: module.showInDashboard,
+    requiresTenant: module.requiresTenant,
+    requiresPlanOwner: module.requiresPlanOwner,
+    badge: module.badge,
+  };
+}
 
-const BASE_NAV_ITEM: RoleModule = {
-  id: 'dashboard',
-  label: 'Dashboard',
-  description: 'Inicio operativo por rol.',
-  path: '/',
-  modulo: 'notificaciones',
-  icon: 'dashboard',
-  roles: ['superadmin', 'admin_entidad', 'admin_veterinaria', 'veterinario'],
-};
+const ROLE_MODULES: RoleModule[] = ROLE_CAPABILITY_MODULES.map(roleModuleFromCapability);
 
-const NAV_VISIBLE_IDS = [
-  'soporte',
-  'entidad',
-  'sedes-entidad',
-  'veterinarias',
-  'pacientes',
-  'agenda',
-  'vacunas',
-  'brigadas',
-  'nuevo-paciente',
-  'suscripcion',
-];
+const BASE_NAV_ITEM: RoleModule = roleModuleFromCapability(DASHBOARD_CAPABILITY);
+
+const NAV_VISIBLE_IDS = ROLE_CAPABILITY_MODULES.filter((module) => module.showInNavbar).map(
+  (module) => module.id,
+);
 
 const suscripcionModule = () => ROLE_MODULES.find((m) => m.id === 'suscripcion');
 
 export function modulosInicioPorRol(rol: Rol | null | undefined): RoleModule[] {
   const canonico = normalizarRol(rol);
   if (!canonico) return [];
-  return ROLE_MODULES.filter((m) => m.roles.includes(canonico) && puedeVerModulo(m.modulo, canonico));
+  return ROLE_MODULES.filter(
+    (m) =>
+      m.showInDashboard &&
+      m.status !== 'hidden' &&
+      m.roles.includes(canonico) &&
+      puedeVerModulo(m.modulo, canonico),
+  ).sort((a, b) => a.priority - b.priority);
 }
 
 export function modulosInicioPorProfile(profile: RbacProfileLike | null | undefined): RoleModule[] {

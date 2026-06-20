@@ -3,7 +3,8 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useMe } from '../features/tenant/hooks';
 import { displayUserLabel } from '../lib/displayUser';
-import { navItemsForProfile, rolLabel } from '../lib/rbac';
+import { getNavbarItemsForProfile } from '../lib/roleNavigation';
+import { rolLabel } from '../lib/rbac';
 import type { NavIcon } from '../lib/rbac';
 import type { MeProfile } from '../features/tenant/api';
 import NotificationBell from './NotificationBell';
@@ -113,7 +114,7 @@ const Navbar: React.FC = () => {
   const { data: me, isLoading: meLoading, isFetching } = useMe();
   const sessionMe = me?.uid === firebaseUser?.uid ? me : undefined;
   const profileLoading = !!firebaseUser && !sessionMe && (meLoading || isFetching);
-  const navItems = navItemsForProfile(sessionMe ?? null);
+  const navItems = getNavbarItemsForProfile(sessionMe ?? null);
   const navigate = useNavigate();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
