@@ -57,7 +57,7 @@ function renderCenter() {
 }
 
 describe('AdminEntidadCommandCenter', () => {
-  it('muestra operacion multi-sede, consumo maestro y cobertura pending profesional', async () => {
+  it('muestra rutas principales sin duplicar submodulos internos de entidad', async () => {
     renderCenter();
 
     expect(await screen.findByTestId('admin-entidad-command-center')).toBeInTheDocument();
@@ -66,12 +66,14 @@ describe('AdminEntidadCommandCenter', () => {
     expect(hero).toHaveClass('command-hero');
     expect(hero).not.toHaveClass('premium-card');
     expect(screen.getByText(/Operaci[oó]n Multi-sede/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/^Sedes$/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/^Veterinarios por sede$/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/^Freelancers$/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/^Consumo consolidado$/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Cobertura territorial/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Configuraci[oó]n pendiente/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/M[oó]dulos del rol/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/^Vista entidad$/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^M[eé]tricas$/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Brigadas$/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Suscripci[oó]n$/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^Veterinarios por sede$/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Freelancers$/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cobertura territorial/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Soporte plataforma/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nueva consulta/i)).not.toBeInTheDocument();
   });

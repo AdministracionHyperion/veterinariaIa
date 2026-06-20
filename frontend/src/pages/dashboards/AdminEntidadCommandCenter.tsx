@@ -1,14 +1,12 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Activity, Building2, Map, Users } from 'lucide-react';
+import { Activity, Building2 } from 'lucide-react';
 import { BusinessOverview } from '../../features/saas/BusinessOverview';
 import { obtenerMetricas } from '../../features/metricas/api';
 import { formatSedeLabel } from '../../lib/clinicalLabels';
 import { getDashboardModulesForProfile } from '../../lib/roleNavigation';
-import type { RbacProfileLike } from '../../lib/rbac';
-import { SectionHeader } from '../../components/ui/Primitives';
+import type { RbacProfileLike, RoleModule } from '../../lib/rbac';
 import {
-  CommandActionCard,
   CommandCenterShell,
   CommandHero,
   InsightPanel,
@@ -29,8 +27,10 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
   const modules = getDashboardModulesForProfile(me ?? null);
   const sedes = metricas.data?.consolidadoVeterinarias ?? [];
   const consumoVet = metricas.data?.consumoIaPorVeterinario ?? [];
-  const multiSedeModules = modules.filter((module) => module.category === 'tenant' || module.category === 'operations');
-  const billingModules = modules.filter((module) => module.category === 'billing');
+  const primaryModuleIds = ['entidad', 'metricas-entidad', 'brigadas', 'suscripcion'];
+  const primaryModules = primaryModuleIds
+    .map((id) => modules.find((module) => module.id === id))
+    .filter((module): module is RoleModule => Boolean(module));
 
   return (
     <CommandCenterShell testId="admin-entidad-command-center">
@@ -60,45 +60,14 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
         ]}
       />
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <section aria-label="Resumen territorial" className="space-y-4">
-          <SectionHeader
-            title="Resumen territorial"
-            description="Cobertura y freelancers directos como capacidades preparadas, sin pantallas rotas ni mapas avanzados."
-          />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <CommandActionCard
-              title="Cobertura territorial"
-              description="Módulo preparado para cobertura operativa; los mapas avanzados quedan fuera de esta fase."
-              icon={<Map className="h-5 w-5" />}
-              badge="Configuración pendiente"
-              statusLabel="Preparado"
-              actionLabel="Sin pantalla activa"
-            />
-            <CommandActionCard
-              title="Freelancers directos"
-              description="Lectura segura de profesionales vinculados directamente a la entidad cuando el modelo V2 los soporte."
-              icon={<Users className="h-5 w-5" />}
-              to="/entidad"
-              badge="Solo lectura"
-              actionLabel="Abrir entidad"
-            />
-          </div>
-        </section>
-
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.1fr_0.9fr]">
+        <ModuleGrid
+          title="Módulos del rol"
+          description="Rutas principales sin duplicar submódulos internos: entidad, métricas, brigadas y plan."
+          modules={primaryModules}
+        />
         <BusinessOverview rol={me?.role ?? me?.rol ?? null} compact profile={me ?? null} />
       </div>
-
-      <ModuleGrid
-        title="Sedes y operación"
-        description="Sedes, veterinarios, brigadas, métricas y cobertura según capacidades del rol."
-        modules={multiSedeModules}
-      />
-      <ModuleGrid
-        title="Plan maestro y consumo"
-        description="Suscripción maestra y consumo consolidado de sedes propias y freelancers directos."
-        modules={billingModules}
-      />
 
       <InsightPanel title="Sedes y consumo por sede" description="Resumen operativo de sedes propias, sin mezclar por orgId legacy.">
         {sedes.length === 0 ? (

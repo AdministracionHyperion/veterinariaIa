@@ -142,7 +142,8 @@ describe('Dashboard role command center router', () => {
 
     expect(await screen.findByTestId('admin-entidad-command-center')).toBeInTheDocument();
     expect(screen.getByText(/Operaci[oó]n Multi-sede/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Cobertura territorial/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/M[oó]dulos del rol/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Cobertura territorial/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Centro Cl[ií]nico/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Operaci[oó]n Plataforma/i)).not.toBeInTheDocument();
   });

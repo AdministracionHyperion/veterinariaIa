@@ -20,6 +20,7 @@ import {
   Calendar,
   Syringe,
   Activity,
+  BarChart3,
   Building2,
   ShieldCheck,
   CreditCard,
@@ -35,6 +36,7 @@ const NAV_ICON: Record<NavIcon, LucideIcon> = {
   nuevo: PlusCircle,
   entidad: Building2,
   veterinaria: Building2,
+  metricas: BarChart3,
   suscripcion: CreditCard,
   soporte: ShieldCheck,
 };

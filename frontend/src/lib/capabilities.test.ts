@@ -65,23 +65,25 @@ describe('capabilities central matrix', () => {
     expect(ids).not.toContain('soporte');
   });
 
-  it('admin_entidad receives multi-sede capabilities and pending coverage without superadmin', () => {
+  it('admin_entidad exposes only unique route modules in dashboard while keeping internal submodules hidden', () => {
     const modules = dashboardCapabilitiesForRole('admin_entidad');
     const ids = modules.map((module) => module.id);
 
     expect(ids).toEqual(
       expect.arrayContaining([
         'entidad',
-        'sedes-entidad',
-        'veterinarios-por-sede',
-        'freelancers-entidad',
         'brigadas',
-        'consumo-entidad',
         'metricas-entidad',
-        'cobertura-territorial',
+        'suscripcion',
       ]),
     );
+    expect(ids).not.toContain('sedes-entidad');
+    expect(ids).not.toContain('veterinarios-por-sede');
+    expect(ids).not.toContain('freelancers-entidad');
+    expect(ids).not.toContain('consumo-entidad');
+    expect(ids).not.toContain('cobertura-territorial');
     expect(findCapabilityModule('cobertura-territorial')?.status).toBe('pending');
+    expect(findCapabilityModule('cobertura-territorial')?.showInDashboard).toBe(false);
     expect(ids).not.toContain('soporte');
     expect(ids).not.toContain('veterinarias');
   });

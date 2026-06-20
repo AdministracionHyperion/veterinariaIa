@@ -222,7 +222,8 @@ describe('rbac (matriz de modulos por rol)', () => {
 
   it('admin_entidad ve brigadas operativas sin abrir rutas clinicas completas', () => {
     const ids = navItemsForRole('admin_entidad').map((i) => i.id);
-    expect(ids).toEqual(expect.arrayContaining(['dashboard', 'entidad', 'sedes-entidad', 'brigadas', 'suscripcion']));
+    expect(ids).toEqual(expect.arrayContaining(['dashboard', 'entidad', 'metricas-entidad', 'brigadas', 'suscripcion']));
+    expect(ids).not.toContain('sedes-entidad');
     expect(ids).not.toContain('veterinarias');
     expect(ids).not.toContain('agenda');
     expect(ids).not.toContain('vacunas');
@@ -231,8 +232,9 @@ describe('rbac (matriz de modulos por rol)', () => {
 
   it('modulosInicioPorRol separa dashboards por rol', () => {
     expect(modulosInicioPorRol('admin_entidad').map((i) => i.id)).toEqual(
-      expect.arrayContaining(['entidad', 'sedes-entidad', 'brigadas', 'suscripcion']),
+      expect.arrayContaining(['entidad', 'metricas-entidad', 'brigadas', 'suscripcion']),
     );
+    expect(modulosInicioPorRol('admin_entidad').map((i) => i.id)).not.toContain('sedes-entidad');
     expect(modulosInicioPorRol('admin_entidad').map((i) => i.id)).not.toContain('veterinarias');
     expect(modulosInicioPorRol('admin_entidad').map((i) => i.id)).not.toContain('agenda');
     expect(modulosInicioPorRol('admin_entidad').map((i) => i.id)).not.toContain('vacunas');

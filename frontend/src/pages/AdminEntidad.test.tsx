@@ -225,7 +225,7 @@ describe('AdminEntidad', () => {
     expect(screen.getByText('1 veterinarios')).toBeInTheDocument();
     expect(screen.getAllByText(/vet1@clinica\.com/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/free@entidad\.com/).length).toBeGreaterThan(0);
-    expect(screen.getByText('Consolidado entidad')).toBeInTheDocument();
+    expect(screen.getByText('Plan y consumo')).toBeInTheDocument();
     expect(screen.getAllByText('12/30').length).toBeGreaterThan(0);
     expect(screen.getByText('conflicto@vet.com')).toBeInTheDocument();
     expect(container.querySelector('a[href="/veterinaria"]')).toBeNull();

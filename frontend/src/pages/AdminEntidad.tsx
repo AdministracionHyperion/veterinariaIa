@@ -21,14 +21,12 @@ import {
   type BackofficeMiembro,
   type BackofficeVeterinaria,
 } from '../features/backoffice/api';
-import { MetricsPanel } from '../features/metricas/MetricsPanel';
-import { BusinessOverview } from '../features/saas/BusinessOverview';
 import { Badge, Button, Card, EmptyState } from '../components/ui/Primitives';
 import { getErrorMessage } from '../lib/errors';
 import { DEMO_ACTION_HINT, isDemoSession } from '../lib/demoSession';
 import { uploadAccountLogo } from '../lib/logoStorage';
 
-type EntidadSectionId = 'resumen' | 'perfil' | 'sedes' | 'equipo' | 'consumo' | 'soporte';
+type EntidadSectionId = 'resumen' | 'perfil' | 'sedes' | 'equipo' | 'soporte';
 
 type EntidadModuleTab = {
   id: EntidadSectionId;
@@ -97,7 +95,6 @@ function esVeterinario(miembro: BackofficeMiembro): boolean {
 
 const AdminEntidad: React.FC = () => {
   const { data: me } = useMe();
-  const rol = me?.role ?? me?.rol ?? null;
   const demoSession = isDemoSession(me ?? null);
   const scopeKey = me?.entidadId ?? me?.orgId ?? me?.accountId ?? 'sin-scope';
   const entidadId = me?.entidadId ?? null;
@@ -339,14 +336,6 @@ const AdminEntidad: React.FC = () => {
       icon: <Users className="h-4 w-4" />,
     },
     {
-      id: 'consumo',
-      label: 'Consumo',
-      eyebrow: 'Plan',
-      value: consumoEntidadLabel,
-      description: 'Uso maestro y detalle por profesional.',
-      icon: <CreditCard className="h-4 w-4" />,
-    },
-    {
       id: 'soporte',
       label: 'Soporte',
       eyebrow: 'Scope',
@@ -431,10 +420,29 @@ const AdminEntidad: React.FC = () => {
             <ModuleMetric label="Consumo maestro" value={consumoEntidadLabel} icon={<CreditCard className="h-4 w-4" />} />
             <ModuleMetric label="Scope seguro" value={entidadId ? 'V2' : 'Legacy'} icon={<ShieldCheck className="h-4 w-4" />} />
           </div>
-        </div>
-        <div className="grid items-start gap-5 xl:grid-cols-2">
-          <BusinessOverview rol={rol} profile={me ?? null} compact />
-          <MetricsPanel rol={rol} />
+          <div className="mt-5 grid gap-3 lg:grid-cols-3">
+            <ExternalModuleLink
+              href="/metricas"
+              icon={<Activity className="h-5 w-5" />}
+              title="Métricas operativas"
+              description="Detalle multi-sede, consultas, SOAP y comportamiento clínico consolidado."
+              action="Abrir métricas"
+            />
+            <ExternalModuleLink
+              href="/suscripcion"
+              icon={<CreditCard className="h-5 w-5" />}
+              title="Plan y consumo"
+              description="Cupos, estado del plan, consumo del periodo y gestión de suscripción."
+              action="Abrir plan"
+            />
+            <ExternalModuleLink
+              href="/brigadas"
+              icon={<Activity className="h-5 w-5" />}
+              title="Brigadas"
+              description="Jornadas clínicas y operación de campo fuera del expediente individual."
+              action="Gestionar brigadas"
+            />
+          </div>
         </div>
       </section>
 
@@ -747,7 +755,7 @@ const AdminEntidad: React.FC = () => {
         </ul>
       </section>
 
-      <section className={activeSection === 'equipo' || activeSection === 'consumo' ? 'grid gap-5' : 'hidden'}>
+      <section className={activeSection === 'equipo' ? 'grid gap-5' : 'hidden'}>
         <Card className={activeSection === 'equipo' ? 'premium-card' : 'hidden'}>
           <WorkspaceHeader
             eyebrow="Equipo"
@@ -801,47 +809,6 @@ const AdminEntidad: React.FC = () => {
           )}
         </Card>
 
-        <Card className={activeSection === 'consumo' ? 'premium-card' : 'hidden'}>
-          <WorkspaceHeader
-            eyebrow="Plan maestro"
-            title="Consumo consolidado"
-            description="Uso agregado por entidad, sede y veterinario sin doble conteo de consumo maestro."
-            action={<Badge estado="activa">{formatoConsumo(consumosResumen)}</Badge>}
-          />
-          {(consumos.data ?? []).length === 0 && !consumos.isLoading && (
-            <EmptyState
-              variant="controlled"
-              titulo="Sin consumo registrado"
-              mensaje="La entidad aún no tiene uso de IA para este periodo. El límite se mostrará cuando exista plan/trial aplicable."
-            />
-          )}
-          {(consumos.data ?? []).length > 0 && (
-            <div className="mt-5 grid gap-4">
-              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/80 p-4">
-                <div className="flex items-center justify-between gap-4">
-                  <strong>Consolidado entidad</strong>
-                  <strong className="text-xl text-slate-950">{formatoConsumo(consumosResumen)}</strong>
-                </div>
-              </div>
-              <div>
-                <strong className="text-sm text-slate-950">Por veterinario</strong>
-                <ul className="mt-3 grid gap-2">
-                  {veterinarios.map((vet) => {
-                    const consumoVet = consumosDetalle.filter(
-                      (c) => c.veterinarioId === vet.uid || c.scopeId === vet.uid || c.scopeId === `vet_${vet.uid}`,
-                    );
-                    return (
-                      <li key={vet.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
-                        <span className="min-w-0 text-sm text-slate-700">{vet.email ?? vet.uid}</span>
-                        <strong className="text-sm text-slate-950">{formatoConsumo(consumoVet)}</strong>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            </div>
-          )}
-        </Card>
       </section>
 
       <section className={activeSection === 'equipo' || activeSection === 'soporte' ? 'grid gap-5' : 'hidden'}>
@@ -1006,6 +973,36 @@ function ModuleMetric({
       </div>
       <p className="mt-3 text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">{label}</p>
     </div>
+  );
+}
+
+function ExternalModuleLink({
+  href,
+  icon,
+  title,
+  description,
+  action,
+}: {
+  href: string;
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  action: string;
+}) {
+  return (
+    <a
+      href={href}
+      className="group rounded-3xl border border-slate-200/80 bg-white/78 p-4 transition-all duration-200 hover:border-[color-mix(in_srgb,var(--accent)_26%,var(--border))] hover:bg-white hover:shadow-[0_22px_52px_-42px_rgba(12,107,90,0.72)]"
+    >
+      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+        {icon}
+      </span>
+      <strong className="mt-4 block text-base font-black text-slate-950">{title}</strong>
+      <span className="mt-1 block text-sm leading-6 text-slate-500">{description}</span>
+      <span className="mt-4 inline-flex items-center text-xs font-black uppercase tracking-[0.14em] text-[var(--accent)]">
+        {action}
+      </span>
+    </a>
   );
 }
 

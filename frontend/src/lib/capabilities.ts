@@ -26,6 +26,7 @@ export type CapabilityIcon =
   | 'nuevo'
   | 'entidad'
   | 'veterinaria'
+  | 'metricas'
   | 'suscripcion'
   | 'soporte';
 
@@ -264,8 +265,8 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
     status: 'active',
     category: 'tenant',
     priority: 20,
-    showInNavbar: true,
-    showInDashboard: true,
+    showInNavbar: false,
+    showInDashboard: false,
     requiresTenant: true,
     rbacModulo: 'veterinarias',
     badge: 'Entidad',
@@ -281,7 +282,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
     category: 'tenant',
     priority: 30,
     showInNavbar: false,
-    showInDashboard: true,
+    showInDashboard: false,
     requiresTenant: true,
     rbacModulo: 'veterinarios',
   },
@@ -296,7 +297,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
     category: 'tenant',
     priority: 40,
     showInNavbar: false,
-    showInDashboard: true,
+    showInDashboard: false,
     requiresTenant: true,
     rbacModulo: 'veterinarios',
   },
@@ -311,7 +312,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
     category: 'billing',
     priority: 50,
     showInNavbar: false,
-    showInDashboard: true,
+    showInDashboard: false,
     requiresTenant: true,
     requiresPlanOwner: true,
     rbacModulo: 'consumo',
@@ -321,12 +322,12 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
     label: 'Métricas',
     description: 'Resumen operacional multi-sede disponible desde dashboard y ruta dedicada controlada.',
     path: '/metricas',
-    icon: 'entidad',
+    icon: 'metricas',
     roles: ['admin_entidad'],
     status: 'readonly',
     category: 'operations',
     priority: 60,
-    showInNavbar: false,
+    showInNavbar: true,
     showInDashboard: true,
     requiresTenant: true,
     rbacModulo: 'metricas',
@@ -342,7 +343,7 @@ export const ROLE_CAPABILITY_MODULES: readonly CapabilityModule[] = [
     category: 'operations',
     priority: 70,
     showInNavbar: false,
-    showInDashboard: true,
+    showInDashboard: false,
     requiresTenant: true,
     rbacModulo: 'metricas',
     badge: 'Configuración pendiente',

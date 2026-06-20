@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { findCapabilityModule } from './capabilities';
 import {
   canAccessBrigadas,
   canAccessClinicalRoutes,
@@ -93,9 +94,10 @@ describe('roleNavigation', () => {
 
   it('exposes professional labels for pending and configurable modules', () => {
     const adminEntidadModules = getDashboardModulesForProfile({ rol: 'admin_entidad' });
-    const cobertura = adminEntidadModules.find((module) => module.id === 'cobertura-territorial');
+    const cobertura = findCapabilityModule('cobertura-territorial');
     expect(cobertura).toBeTruthy();
     expect(cobertura ? getModuleStatusLabel(cobertura) : '').toBe('Configuración pendiente');
+    expect(adminEntidadModules.map((module) => module.id)).not.toContain('cobertura-territorial');
 
     const superModules = getDashboardModulesForProfile({ rol: 'superadmin' });
     const planes = superModules.find((module) => module.id === 'planes-globales');

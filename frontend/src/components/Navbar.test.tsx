@@ -121,7 +121,8 @@ describe('Navbar (roles y entidad)', () => {
   it('admin legacy ve modulos de admin_entidad sin rutas clinicas operativas', () => {
     renderNavbar();
     expect(screen.getByRole('link', { name: /vista entidad/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /sedes/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /m[e\u00e9]tricas/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /sedes/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^brigadas$/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /veterinarias/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /suscripci[o\u00f3]n/i })).toBeInTheDocument();
@@ -139,7 +140,8 @@ describe('Navbar (roles y entidad)', () => {
     const adminEntidadView = renderNavbar();
     expect(screen.getByText('Admin Entidad')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /vista entidad/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /sedes/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /m[e\u00e9]tricas/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /sedes/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^brigadas$/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /veterinarias/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^agenda$/i })).not.toBeInTheDocument();

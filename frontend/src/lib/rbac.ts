@@ -56,6 +56,7 @@ export type NavIcon =
   | 'nuevo'
   | 'entidad'
   | 'veterinaria'
+  | 'metricas'
   | 'suscripcion'
   | 'soporte';
 

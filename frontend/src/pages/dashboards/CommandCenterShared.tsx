@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   Activity,
   ArrowRight,
+  BarChart3,
   Building2,
   Calendar,
   CreditCard,
@@ -26,6 +27,7 @@ const MODULE_ICON: Record<NavIcon, LucideIcon> = {
   nuevo: PlusCircle,
   entidad: Building2,
   veterinaria: Building2,
+  metricas: BarChart3,
   suscripcion: CreditCard,
   soporte: ShieldCheck,
 };
