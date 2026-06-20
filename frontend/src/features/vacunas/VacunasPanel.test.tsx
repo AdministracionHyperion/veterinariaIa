@@ -22,6 +22,7 @@ vi.mock('./api', () => ({
 }));
 
 import VacunasPanel from './VacunasPanel';
+import { UIProviders } from '../../components/ui/Primitives';
 import {
   listarVacunasPaciente,
   crearVacuna,
@@ -45,7 +46,9 @@ function renderPanel(
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <VacunasPanel pacienteId={pacienteId} pacienteEspecie={pacienteEspecie} />
+      <UIProviders>
+        <VacunasPanel pacienteId={pacienteId} pacienteEspecie={pacienteEspecie} />
+      </UIProviders>
     </QueryClientProvider>,
   );
 }
@@ -152,7 +155,8 @@ describe('VacunasPanel', () => {
     renderPanel();
     await screen.findByText('Rabia');
     await user.click(screen.getByRole('button', { name: /archivar rabia/i }));
-    expect(window.confirm).toHaveBeenCalled();
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^archivar$/i }));
     await waitFor(() => {
       expect(vacunasMock.eliminarVacuna).toHaveBeenCalledWith('p1', 'v1');
     });

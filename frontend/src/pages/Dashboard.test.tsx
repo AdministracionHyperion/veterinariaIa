@@ -159,7 +159,7 @@ describe('Dashboard Pacientes Recientes', () => {
 
     renderDashboard();
 
-    expect(await screen.findByText('Modulos disponibles')).toBeInTheDocument();
+    expect(await screen.findByText('Módulos disponibles')).toBeInTheDocument();
     expect(screen.queryByText(/^Hola, Dr\./i)).not.toBeInTheDocument();
     expect(screen.getByText(/Gestiona veterinarias, equipo, consumo/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /ir al panel de la entidad/i })).toBeInTheDocument();
@@ -183,7 +183,7 @@ describe('Dashboard Pacientes Recientes', () => {
 
     renderDashboard();
 
-    expect(await screen.findByText('Modulos disponibles')).toBeInTheDocument();
+    expect(await screen.findByText('Módulos disponibles')).toBeInTheDocument();
     expect(screen.getByText(/^Veterinarias$/i)).toBeInTheDocument();
     expect(screen.getByText(/^Crear consulta desde paciente$/i)).toBeInTheDocument();
     expect(screen.getAllByText(/^Nuevo paciente$/i).length).toBeGreaterThan(0);
@@ -200,8 +200,8 @@ describe('Dashboard Pacientes Recientes', () => {
 
     renderDashboard();
 
-    expect(await screen.findByText('Modulos disponibles')).toBeInTheDocument();
-    expect(screen.getByText(/^Pacientes$/i)).toBeInTheDocument();
+    expect(await screen.findByText('Módulos disponibles')).toBeInTheDocument();
+    expect(screen.getAllByText(/^Pacientes$/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/^Suscripcion$/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Resumen de negocio' })).not.toBeInTheDocument();
     expect(screen.queryByText('Plan, consumo y estado')).not.toBeInTheDocument();
@@ -216,7 +216,7 @@ describe('Dashboard Pacientes Recientes', () => {
 
     renderDashboard();
 
-    expect(await screen.findByText('Modulos disponibles')).toBeInTheDocument();
+    expect(await screen.findByText('Módulos disponibles')).toBeInTheDocument();
     expect(screen.getByText(/^Suscripcion$/i)).toBeInTheDocument();
   });
 
@@ -229,7 +229,7 @@ describe('Dashboard Pacientes Recientes', () => {
 
     renderDashboard();
 
-    expect(await screen.findByText('Modulos disponibles')).toBeInTheDocument();
+    expect(await screen.findByText('Módulos disponibles')).toBeInTheDocument();
     expect(screen.queryByText(/^Hola, Dr\./i)).not.toBeInTheDocument();
     expect(screen.getByText(/Soporte y operaciones globales/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /ir a soporte plataforma/i })).toBeInTheDocument();
@@ -250,8 +250,8 @@ describe('Dashboard Pacientes Recientes', () => {
 
     renderDashboard();
 
-    expect(await screen.findByText(/Centro operativo - Rol legacy/i)).toBeInTheDocument();
-    expect(screen.queryByText('Modulos disponibles')).not.toBeInTheDocument();
+    expect(await screen.findByText(/Centro operativo · Rol legacy/i)).toBeInTheDocument();
+    expect(screen.queryByText('Módulos disponibles')).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Resumen de negocio' })).not.toBeInTheDocument();
     expect(screen.queryByText(/^Pacientes$/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/^Agenda$/i)).not.toBeInTheDocument();

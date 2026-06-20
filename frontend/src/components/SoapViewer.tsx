@@ -95,11 +95,12 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
   ];
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_18px_45px_-32px_rgba(15,23,42,0.45)]">
-      <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <div className="soap-intelligence-card overflow-hidden">
+      <div className="flex flex-col gap-3 border-b border-slate-200/70 bg-gradient-to-r from-slate-950 via-[#073f36] to-[#173b73] px-5 py-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
-          <h3 className="font-bold text-slate-800">Nota Medica SOAP</h3>
-          <p className="text-xs text-slate-500">Estructura clinica editable, compatible con texto existente.</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-100">Expediente inteligente</p>
+          <h3 className="mt-1 font-black text-white">Nota Medica SOAP</h3>
+          <p className="text-xs text-white/70">Estructura clinica editable, compatible con texto existente.</p>
         </div>
         {onSave && (
           <div className="flex flex-wrap gap-2">
@@ -108,7 +109,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
                 <button
                   onClick={handleCancel}
                   disabled={isSaving}
-                  className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors"
+                  className="flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/15 transition-colors"
                 >
                   <X className="h-3.5 w-3.5" />
                   Cancelar
@@ -116,7 +117,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
                 <button
                   onClick={handleSave}
                   disabled={isSaving}
-                  className="flex items-center gap-1.5 rounded-lg bg-[#0F6E56] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0c5945] transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-[var(--accent-strong)] transition-colors hover:brightness-95 disabled:opacity-50"
                 >
                   <Save className="h-3.5 w-3.5" />
                   {isSaving ? 'Guardando...' : 'Guardar'}
@@ -128,7 +129,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
                   setEditSoap(toEditableSoap(soap));
                   setIsEditing(true);
                 }}
-                className="flex items-center gap-1.5 rounded-xl border border-[#0F6E56]/20 bg-[#0F6E56]/5 px-3 py-1.5 text-xs font-semibold text-[#0F6E56] transition-colors hover:bg-[#0F6E56]/10"
+                className="flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/15"
               >
                 <Edit2 className="h-3.5 w-3.5" />
                 Editar Nota
@@ -143,7 +144,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
         {soapSections.map((sec) => (
           <div
             key={sec.key}
-            className={`flex flex-col rounded-2xl border p-4 transition-all ${sec.bgColor} ${sec.borderColor}`}
+            className={`flex flex-col rounded-3xl border p-4 transition-all shadow-[0_18px_40px_-34px_rgba(7,17,31,0.55)] ${sec.bgColor} ${sec.borderColor}`}
           >
             <div className="flex items-center gap-2 mb-2">
               <span className="p-1.5 rounded-lg bg-white shadow-sm border border-slate-100">
@@ -161,7 +162,7 @@ const SoapViewer: React.FC<SoapViewerProps> = ({ soap, onSave }) => {
                 value={editSoap[sec.key] as string}
                 onChange={handleChange}
                 rows={5}
-                className="mt-2 w-full resize-none rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700 outline-none transition-shadow focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/10"
+                className="mt-2 w-full resize-none rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-sm text-[var(--text-secondary)] outline-none transition-shadow focus:border-[var(--accent)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--accent)_12%,transparent)]"
                 placeholder={`Detalles para el apartado ${sec.title}...`}
               />
             ) : (

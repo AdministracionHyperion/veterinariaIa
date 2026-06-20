@@ -1,8 +1,8 @@
 import React from 'react';
 import { Sparkles, Pill, AlertTriangle, FilePlus } from 'lucide-react';
+import { Button } from '../../../components/ui/Primitives';
 import type { Consulta, MedicamentoSugerido } from '../../../types';
 
-// Tabla de medicamentos sugeridos por IA + boton para agregarlos al plan.
 interface Props {
   consulta: Consulta;
   onAddMedToPlan: (med: MedicamentoSugerido) => void;
@@ -15,22 +15,27 @@ const PanelMedicamentos: React.FC<Props> = ({ consulta, onAddMedToPlan }) => {
   if (!visible) return null;
 
   return (
-    <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-5">
-      <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2 border-b border-slate-50 pb-3">
-        <Sparkles className="h-4 w-4 text-[#0F6E56]" />
-        Medicamentos Sugeridos por IA
-      </h3>
+    <div className="premium-card space-y-5 p-6">
+      <div className="flex items-center gap-3 border-b border-[var(--border)] pb-3">
+        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+          <Sparkles className="h-4 w-4" />
+        </span>
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[var(--accent)]">Plan terapeutico</p>
+          <h3 className="text-sm font-black text-[var(--text)]">Medicamentos sugeridos por IA</h3>
+        </div>
+      </div>
 
-      <div className="flex items-start gap-3 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/60 p-3 rounded-xl">
-        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
-        <span className="text-xs font-medium text-amber-800">
-          Sugerencias de IA. Validar antes de prescribir y agregar al plan.
+      <div className="flex items-start gap-3 rounded-xl border border-[color-mix(in_srgb,var(--warn)_25%,var(--border))] bg-[var(--warn-soft)] p-3">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warn)]" />
+        <span className="text-xs font-medium leading-relaxed text-[var(--warn)]">
+          Sugerencias de IA. Validar antes de prescribir y agregar al plan terapéutico.
         </span>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-100">
-        <table className="w-full text-xs text-left whitespace-nowrap">
-          <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-100">
+      <div className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-white">
+        <table className="w-full min-w-[640px] text-left text-xs">
+          <thead className="border-b border-[var(--border)] bg-[var(--surface-2)] text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
             <tr>
               <th className="px-4 py-3">Medicamento</th>
               <th className="px-4 py-3">Dosis</th>
@@ -40,34 +45,33 @@ const PanelMedicamentos: React.FC<Props> = ({ consulta, onAddMedToPlan }) => {
               {consulta.estado === 'borrador' && <th className="px-4 py-3 text-center">Acción</th>}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-[var(--border)]">
             {meds.map((med, index) => (
-              <tr key={index} className="hover:bg-slate-50/50 transition-colors group">
+              <tr key={index} className="transition-colors hover:bg-[var(--surface-2)]">
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <Pill className="h-3 w-3 text-[#0F6E56]" />
-                    <span className="font-bold text-slate-700">{med.nombre}</span>
+                    <Pill className="h-3 w-3 text-[var(--accent)]" />
+                    <span className="font-bold text-[var(--text)]">{med.nombre}</span>
                   </div>
-                  <div
-                    className="text-[10px] text-slate-500 mt-0.5 truncate max-w-[200px]"
-                    title={med.indicacion}
-                  >
+                  <div className="mt-0.5 max-w-[220px] truncate text-[10px] text-[var(--muted)]" title={med.indicacion}>
                     {med.indicacion}
                   </div>
                 </td>
-                <td className="px-4 py-3 font-medium text-slate-600">{med.dosis}</td>
-                <td className="px-4 py-3 text-slate-600">{med.via}</td>
-                <td className="px-4 py-3 text-slate-600">{med.frecuencia}</td>
-                <td className="px-4 py-3 text-slate-600">{med.duracion}</td>
+                <td className="px-4 py-3 font-medium text-[var(--text-secondary)]">{med.dosis}</td>
+                <td className="px-4 py-3 text-[var(--text-secondary)]">{med.via}</td>
+                <td className="px-4 py-3 text-[var(--text-secondary)]">{med.frecuencia}</td>
+                <td className="px-4 py-3 text-[var(--text-secondary)]">{med.duracion}</td>
                 {consulta.estado === 'borrador' && (
                   <td className="px-4 py-3 text-center">
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => onAddMedToPlan(med)}
-                      className="p-1.5 bg-[#0F6E56]/10 text-[#0F6E56] hover:bg-[#0F6E56] hover:text-white rounded-lg transition-colors"
                       title="Agregar al Plan"
+                      aria-label={`Agregar ${med.nombre} al plan`}
                     >
                       <FilePlus className="h-4 w-4" />
-                    </button>
+                    </Button>
                   </td>
                 )}
               </tr>

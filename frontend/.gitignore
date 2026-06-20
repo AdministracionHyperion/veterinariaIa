@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# Playwright visual auth (no commitear sesiones ni capturas locales)
+.auth/
+e2e-screenshots/
+.env.e2e.local
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

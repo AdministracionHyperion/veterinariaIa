@@ -13,7 +13,7 @@ import {
 } from './api';
 import { useMe } from '../tenant/hooks';
 import { puedeEliminar } from '../../lib/rbac';
-import { Card, Button, Badge, Skeleton } from '../../components/ui/Primitives';
+import { Card, Button, Badge, Skeleton, useConfirm } from '../../components/ui/Primitives';
 import type { Paciente } from '../../types';
 import { etiquetaIntervalo, vacunasCatalogoPorEspecie } from './catalogo';
 
@@ -30,6 +30,7 @@ const VacunasPanel: React.FC<{
   pacienteEspecie?: Paciente['especie'];
 }> = ({ pacienteId, pacienteEspecie }) => {
   const { data: me } = useMe();
+  const { confirm } = useConfirm();
   const puedeBorrar = puedeEliminar(me ?? null);
   const qc = useQueryClient();
   const [nombre, setNombre] = useState('');
@@ -111,8 +112,14 @@ const VacunasPanel: React.FC<{
     setIntervaloDias(item.intervaloDias);
   };
 
-  const confirmarEliminar = (v: Vacuna) => {
-    if (!window.confirm(`Archivar la vacuna "${v.nombre}"? El historial se conserva.`)) return;
+  const confirmarEliminar = async (v: Vacuna) => {
+    const ok = await confirm({
+      title: 'Archivar vacuna',
+      message: `¿Archivar la vacuna "${v.nombre}"? El historial se conserva.`,
+      confirmLabel: 'Archivar',
+      variant: 'danger',
+    });
+    if (!ok) return;
     eliminar.mutate(v.id);
   };
 

@@ -46,7 +46,7 @@ function NavbarUserProfile({
   iconClassName = 'h-4 w-4',
   profileClassName = 'min-w-0 max-w-[12rem] lg:max-w-[14rem] xl:max-w-[16rem] 2xl:max-w-[18rem]',
   detailsClassName = 'hidden min-w-0 flex-col lg:flex',
-  nameClassName = 'block truncate text-sm font-semibold leading-tight text-slate-800 transition-colors group-hover:text-[#0F6E56]',
+  nameClassName = 'block truncate text-sm font-semibold leading-tight text-[var(--text)] transition-colors group-hover:text-[var(--accent)]',
   metaClassName = 'mt-0.5 block truncate text-xs text-slate-500',
   orgClassName = 'mt-0.5 hidden truncate text-xs text-slate-400 2xl:block',
 }: {
@@ -89,7 +89,7 @@ function NavbarUserProfile({
         <img
           src={me.foto}
           alt={label}
-          className={`${avatarClassName} shrink-0 rounded-full object-cover ring-2 ring-[#0F6E56]/20 transition-all group-hover:ring-[#0F6E56]/60`}
+          className={`${avatarClassName} shrink-0 rounded-full object-cover ring-2 ring-[color-mix(in_srgb,var(--accent)_20%,transparent)] transition-all group-hover:ring-[color-mix(in_srgb,var(--accent)_45%,transparent)]`}
           referrerPolicy="no-referrer"
         />
       ) : (
@@ -133,22 +133,27 @@ const Navbar: React.FC = () => {
   const showSession = !!firebaseUser;
 
   return (
-    <nav className="sticky top-0 z-50 overflow-x-clip border-b border-slate-200/70 bg-white/85 shadow-[0_8px_30px_-26px_rgba(15,23,42,0.5)] backdrop-blur-xl">
-      <div className="mx-auto max-w-[1920px] px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 min-w-0 items-center justify-between gap-3">
+    <nav className="command-nav sticky top-0 z-50 overflow-x-clip">
+      <div className="mx-auto max-w-[1920px] px-3 py-2 sm:px-5 lg:px-7">
+        <div className="flex min-h-16 min-w-0 items-center justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-4 lg:gap-6 xl:gap-8">
-            <Link to="/" className="flex shrink-0 items-center gap-2">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F6E56] text-xl font-bold text-white shadow-sm shadow-[#0F6E56]/20 ring-1 ring-[#0F6E56]/20">
+            <Link to="/" className="group flex shrink-0 items-center gap-3">
+              <span className="brand-orb flex h-11 w-11 items-center justify-center rounded-2xl text-xl font-black text-white transition-transform group-hover:scale-[1.03]">
                 V
               </span>
-              <span className="hidden text-xl font-black tracking-tight text-slate-900 sm:inline">
-                Vethos<span className="text-[#0F6E56]"> AI</span>
+              <span className="hidden min-w-0 sm:block">
+                <span className="block text-lg font-black leading-none tracking-tight text-[var(--ink)]">
+                  Vethos<span className="text-[var(--accent)]"> AI</span>
+                </span>
+                <span className="mt-0.5 block text-[10px] font-extrabold uppercase tracking-[0.18em] text-slate-400">
+                  Clinical Command
+                </span>
               </span>
             </Link>
             
             {/* Desktop Navigation */}
             {showSession && (
-              <div className="hidden min-w-0 flex-1 items-center gap-1 overflow-hidden lg:flex">
+              <div className="nav-rail hidden min-w-0 flex-1 items-center gap-1 overflow-hidden lg:flex">
                 {navItems.map((item) => {
                   const Icon = NAV_ICON[item.icon];
                   return (
@@ -157,10 +162,10 @@ const Navbar: React.FC = () => {
                       to={item.path}
                       aria-label={item.label}
                       title={item.label}
-                      className={`flex min-w-0 shrink-0 items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-semibold transition-all 2xl:max-w-[9rem] 2xl:px-3 ${
+                      className={`flex min-w-0 shrink-0 items-center gap-2 rounded-full px-3 py-2 text-sm font-bold transition-all 2xl:max-w-[10rem] 2xl:px-3.5 ${
                         isNavActive(item.path)
-                          ? 'bg-[#0F6E56]/10 text-[#0F6E56] ring-1 ring-[#0F6E56]/10'
-                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'
+                          ? 'nav-pill-active'
+                          : 'text-slate-600 hover:bg-white/80 hover:text-[var(--ink)]'
                       }`}
                     >
                       <Icon className="h-4 w-4 shrink-0" />
@@ -175,7 +180,7 @@ const Navbar: React.FC = () => {
           {/* User profile / actions */}
           <div className="hidden shrink-0 items-center gap-2 lg:flex">
             {showSession ? (
-              <div className="flex min-w-0 items-center gap-2 border-l border-slate-200/80 pl-3 lg:gap-3 lg:pl-4">
+              <div className="flex min-w-0 items-center gap-2 rounded-full border border-white/80 bg-white/70 px-2.5 py-1.5 shadow-[0_18px_40px_-34px_rgba(7,17,31,0.7)] backdrop-blur-xl lg:gap-3">
                 <NotificationBell />
                 <NavbarUserProfile
                   me={sessionMe}
@@ -185,7 +190,7 @@ const Navbar: React.FC = () => {
                 
                 <button
                   onClick={handleLogout}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"
                   title="Cerrar sesión"
                 >
                   <LogOut className="h-5 w-5" />
@@ -194,7 +199,7 @@ const Navbar: React.FC = () => {
             ) : (
               <Link
                 to="/login"
-                className="rounded-xl bg-[#0F6E56] px-4 py-2 text-sm font-bold text-white shadow-sm shadow-[#0F6E56]/15 transition-all hover:bg-[#0c5945]"
+                className="rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-bold text-[var(--accent-contrast)] shadow-[var(--shadow-accent)] transition-all hover:brightness-95"
               >
                 Iniciar Sesión
               </Link>
@@ -206,7 +211,7 @@ const Navbar: React.FC = () => {
             {showSession && <NotificationBell />}
             <button
               onClick={() => setIsOpen(!isOpen)}
-              className="inline-flex items-center justify-center rounded-xl p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+              className="inline-flex items-center justify-center rounded-2xl border border-white/80 bg-white/70 p-2 text-slate-500 shadow-sm transition-colors hover:bg-white hover:text-slate-700"
             >
               {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>
@@ -216,7 +221,7 @@ const Navbar: React.FC = () => {
 
       {/* Mobile menu */}
       {isOpen && showSession && (
-        <div className="border-t border-slate-100 bg-white px-4 py-3 space-y-1 lg:hidden">
+        <div className="mx-3 mb-3 space-y-1 rounded-3xl border border-white/80 bg-white/95 px-4 py-4 shadow-[0_24px_60px_-40px_rgba(7,17,31,0.72)] backdrop-blur-xl lg:hidden">
           {navItems.map((item) => {
             const Icon = NAV_ICON[item.icon];
             return (
@@ -224,10 +229,10 @@ const Navbar: React.FC = () => {
                 key={item.id}
                 to={item.path}
                 onClick={() => setIsOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-base font-medium ${
+                className={`flex items-center gap-3 rounded-2xl px-3 py-3 text-base font-bold ${
                   isNavActive(item.path)
-                    ? 'bg-[#0F6E56]/10 text-[#0F6E56]'
-                    : 'text-slate-600 hover:bg-slate-50'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'text-[var(--text-secondary)] hover:bg-slate-50'
                 }`}
               >
                 <Icon className="h-5 w-5" />
@@ -236,7 +241,7 @@ const Navbar: React.FC = () => {
             );
           })}
 
-          <div className="pt-4 border-t border-slate-100 mt-2">
+          <div className="mt-3 border-t border-slate-100 pt-4">
             <div className="px-3 py-2" onClick={() => { setIsOpen(false); navigate('/perfil'); }}>
               <NavbarUserProfile
                 me={sessionMe}

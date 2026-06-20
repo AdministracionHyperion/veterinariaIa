@@ -271,27 +271,38 @@ const AdminEntidad: React.FC = () => {
     onError: (e) => setError(getErrorMessage(e, 'No se pudo cambiar el estado del usuario.')),
   });
 
+  const sedesTotal = (veterinarias.data ?? []).length;
+  const veterinariosTotal = veterinarios.length;
+  const consumoEntidadLabel = formatoConsumo(consumosResumen);
+
   return (
     <div style={{ display: 'grid', gap: 20, maxWidth: 1120, margin: '0 auto' }}>
-      <div
-        style={{
-          background: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 16,
-          padding: 24,
-          boxShadow: '0 18px 45px -32px rgba(15, 23, 42, 0.45)',
-        }}
-      >
-        <p style={{ color: '#0F6E56', fontSize: 12, fontWeight: 800, textTransform: 'uppercase' }}>
-          Administracion
-        </p>
-        <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text)', marginTop: 4 }}>
-          Vista entidad
-        </h1>
-        <p style={{ color: 'var(--muted)', fontSize: 14, marginTop: 4 }}>
-          Panel operativo de entidad, sedes, veterinarios vinculados y consumo consolidado.
-        </p>
-      </div>
+      <section className="command-hero p-6 sm:p-8">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <div>
+            <span className="inline-flex rounded-full border border-white/15 bg-white/12 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-emerald-100">
+              Administracion
+            </span>
+            <h1 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl">Vista entidad</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-white/78">
+              Panel ejecutivo para sedes, veterinarios vinculados, freelancers y consumo consolidado.
+            </p>
+          </div>
+          <div className="grid min-w-[min(100%,560px)] grid-cols-2 gap-3 lg:grid-cols-4">
+            {[
+              ['Sedes', sedesTotal],
+              ['Veterinarios', veterinariosTotal],
+              ['Freelance', freelancers.length],
+              ['Consumo', consumoEntidadLabel],
+            ].map(([label, value]) => (
+              <div key={String(label)} className="command-panel-dark p-3">
+                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">{label}</p>
+                <strong className="mt-1 block text-xl font-black text-white">{value}</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       <BusinessOverview rol={rol} profile={me ?? null} />
       <MetricsPanel rol={rol} />

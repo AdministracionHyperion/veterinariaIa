@@ -14,6 +14,7 @@ describe('getFeatureFlags', () => {
       useApiIA: false,
       useApiDocs: false,
       useApiCRUD: false,
+      emailRealEnabled: false,
     });
   });
 

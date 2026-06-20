@@ -115,6 +115,7 @@ const AdminVeterinaria: React.FC = () => {
     (total, item) => total + (typeof item.limite === 'number' ? item.limite : 0),
     0,
   );
+  const equipoTotal = (veterinarios.data ?? []).length;
 
   const actualizarVeterinaria = useMutation({
     mutationFn: () => {
@@ -168,15 +169,35 @@ const AdminVeterinaria: React.FC = () => {
 
   return (
     <div className="mx-auto grid max-w-6xl gap-6">
-      <div className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_18px_45px_-32px_rgba(15,23,42,0.45)]">
-        <p className="text-xs font-bold uppercase tracking-wider text-[#0F6E56]">
-          {rolLabel(rol)}
-        </p>
-        <h1 className="mt-1 text-2xl font-black text-slate-900">Mi veterinaria</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-          Gestiona la operacion diaria de la sede: equipo, pacientes, agenda, consumo y flujo clinico.
-        </p>
-      </div>
+      <section className="command-hero p-6 sm:p-8">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <div>
+            <span className="inline-flex rounded-full border border-white/15 bg-white/12 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-emerald-100">
+              {rolLabel(rol) ?? 'Admin veterinaria'}
+            </span>
+            <h1 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl">Mi veterinaria</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-white/78">
+              Gestiona sede, equipo clinico, consumo IA y flujo operativo diario desde una consola ejecutiva.
+            </p>
+          </div>
+          <div className="grid min-w-[min(100%,520px)] grid-cols-3 gap-3">
+            <div className="command-panel-dark p-3">
+              <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">Equipo</p>
+              <strong className="mt-1 block text-2xl font-black text-white">{equipoTotal}</strong>
+            </div>
+            <div className="command-panel-dark p-3">
+              <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">Consumo</p>
+              <strong className="mt-1 block text-2xl font-black text-white">
+                {consumoUsadoTotal}{consumoLimiteTotal > 0 ? `/${consumoLimiteTotal}` : ''}
+              </strong>
+            </div>
+            <div className="command-panel-dark p-3">
+              <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">Solicitudes</p>
+              <strong className="mt-1 block text-2xl font-black text-white">{(solicitudes.data ?? []).length}</strong>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <MetricsPanel rol={rol} />
       <BusinessOverview rol={rol} profile={me ?? null} />

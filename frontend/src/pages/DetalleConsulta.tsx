@@ -35,6 +35,7 @@ import ConsultaActions from '../features/consultas/components/ConsultaActions';
 import ColumnaIzquierda from '../features/consultas/components/ColumnaIzquierda';
 import PanelMedicamentos from '../features/consultas/components/PanelMedicamentos';
 import DiagnosticoEstructuradoPanel from '../features/consultas/components/DiagnosticoEstructuradoPanel';
+import { useToast, useConfirm } from '../components/ui/Primitives';
 
 const DetalleConsulta: React.FC = () => {
   const { pacienteId, consultaId } = useParams<{ pacienteId: string; consultaId: string }>();
@@ -43,6 +44,8 @@ const DetalleConsulta: React.FC = () => {
 
   const { getPaciente } = usePacientes();
   const { getConsulta, actualizarConsulta, aprobarConsulta, eliminarConsulta, error: apiError } = useConsultas();
+  const { toast } = useToast();
+  const { confirm } = useConfirm();
 
   const [consulta, setConsulta] = useState<Consulta | null>(null);
   const [paciente, setPaciente] = useState<Paciente | null>(null);
@@ -184,8 +187,14 @@ const DetalleConsulta: React.FC = () => {
 
   const handleDelete = async () => {
     if (!consultaId || !pacienteId) return;
-    if (!window.confirm('¿Estás seguro de eliminar esta consulta? Esta acción no se puede deshacer.'))
-      return;
+    const okConfirm = await confirm({
+      title: 'Eliminar consulta',
+      message: '¿Estás seguro de eliminar esta consulta? Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+      cancelLabel: 'Cancelar',
+      variant: 'danger',
+    });
+    if (!okConfirm) return;
     setIsDeleting(true);
     try {
       const ok = await eliminarConsulta(consultaId);
@@ -225,7 +234,7 @@ const DetalleConsulta: React.FC = () => {
 
   const handleSendWhatsApp = async () => {
     if (!paciente?.propietario?.whatsapp && !paciente?.propietario?.telefono) {
-      alert('El propietario no tiene número de teléfono registrado. Actualiza sus datos.');
+      toast('El propietario no tiene número de teléfono registrado. Actualiza sus datos.', 'warn');
       return;
     }
     setIsSendingWhatsApp(true);
@@ -236,9 +245,10 @@ const DetalleConsulta: React.FC = () => {
         renderHistoriaClinicaPDF(input).output('blob')
       );
       window.open(construirUrlWhatsApp({ paciente, consulta: consulta!, urlPdf }), '_blank');
+      toast('WhatsApp abierto con enlace al PDF.', 'success');
     } catch (err) {
       console.error(err);
-      alert('Error al generar o subir el PDF.');
+      toast('Error al generar o subir el PDF.', 'error');
     } finally {
       setIsSendingWhatsApp(false);
     }
@@ -246,9 +256,18 @@ const DetalleConsulta: React.FC = () => {
 
   const handleSendEmail = async () => {
     if (!paciente?.propietario?.email) {
-      alert('El propietario no tiene correo electrónico registrado.');
+      toast('El propietario no tiene correo electrónico registrado.', 'warn');
       return;
     }
+
+    if (!getFeatureFlags().emailRealEnabled) {
+      toast(
+        'Envío de correo real pendiente de activación. En demo usa PDF o WhatsApp para compartir la historia clínica.',
+        'info',
+      );
+      return;
+    }
+
     setIsSendingEmail(true);
     try {
       const { useApiDocs } = getFeatureFlags();
@@ -268,10 +287,10 @@ const DetalleConsulta: React.FC = () => {
       } else {
         await enviarHistorialEmail(consultaId!, emailPayload);
       }
-      alert('¡Correo enviado exitosamente!');
+      toast('Correo enviado exitosamente.', 'success');
     } catch (err) {
       console.error(err);
-      alert(getErrorMessage(err, 'Error al enviar el correo.'));
+      toast(getErrorMessage(err, 'Error al enviar el correo.'), 'error');
     } finally {
       setIsSendingEmail(false);
     }
@@ -302,7 +321,7 @@ const DetalleConsulta: React.FC = () => {
       pdf.save(filename);
     } catch (err) {
       console.error(err);
-      alert(getErrorMessage(err, 'Error al generar el PDF.'));
+      toast(getErrorMessage(err, 'Error al generar el PDF.'), 'error');
     }
   };
 
@@ -332,47 +351,59 @@ const DetalleConsulta: React.FC = () => {
     );
   }
 
-  // Aviso visible cuando la IA fallo y el SOAP es solo la transcripcion cruda.
-  const iaFallida = consulta.soap?.generadoPorIA === false;
+  // Aviso visible solo cuando el borrador requiere revision manual; en aprobadas con SOAP no se muestra fallo de IA.
+  const iaFallida = consulta.estado !== 'aprobada' && consulta.soap?.generadoPorIA === false;
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Navegacion + acciones */}
-      <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_18px_45px_-32px_rgba(15,23,42,0.45)]">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <Link
-            to={`/pacientes/${paciente.id}`}
-            className="p-2 bg-white rounded-xl border border-slate-100 hover:border-slate-200 text-slate-500 hover:text-[#0F6E56] transition-colors"
-            title="Volver al expediente"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-xl font-black tracking-tight text-slate-950">
-                Historia Clínica{' '}
-                {consulta.numeroHC && <span className="text-[#0F6E56]">#{consulta.numeroHC}</span>}
-              </h1>
-              {consulta.prioridad && (
+      <div className="command-hero p-4 sm:p-5 lg:p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+            <Link
+              to={`/pacientes/${paciente.id}`}
+              className="shrink-0 rounded-2xl border border-white/15 bg-white/12 p-2.5 text-white/75 transition-colors hover:bg-white hover:text-[var(--accent-strong)]"
+              title="Volver al expediente"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                <h1 className="text-lg font-black tracking-tight text-white sm:text-xl">
+                  Historia Clínica{' '}
+                  {consulta.numeroHC && (
+                    <span className="text-emerald-100">#{consulta.numeroHC}</span>
+                  )}
+                </h1>
+                {consulta.prioridad && (
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${PRIORIDAD_COLORS[consulta.prioridad]}`}
+                  >
+                    {PRIORIDAD_LABELS[consulta.prioridad]}
+                  </span>
+                )}
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${PRIORIDAD_COLORS[consulta.prioridad]}`}
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                    consulta.estado === 'aprobada'
+                      ? 'bg-white/18 text-emerald-100 ring-1 ring-emerald-200/20'
+                      : consulta.estado === 'procesando'
+                        ? 'bg-amber-200/18 text-amber-100 ring-1 ring-amber-200/20'
+                        : 'bg-white/14 text-white/72 ring-1 ring-white/15'
+                  }`}
                 >
-                  {PRIORIDAD_LABELS[consulta.prioridad]}
+                  {consulta.estado === 'aprobada' ? 'Aprobada' : consulta.estado}
                 </span>
-              )}
+              </div>
+              <p className="mt-1.5 text-xs text-white/72 sm:text-sm">
+                Paciente:{' '}
+                <Link to={`/pacientes/${paciente.id}`} className="font-bold text-white hover:underline">
+                  {paciente.nombre}
+                </Link>{' '}
+                · {new Date(consulta.fechaHora).toLocaleString('es-CO')}
+              </p>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Paciente:{' '}
-              <Link to={`/pacientes/${paciente.id}`} className="font-bold text-[#0F6E56] hover:underline">
-                {paciente.nombre}
-              </Link>{' '}
-              • {new Date(consulta.fechaHora).toLocaleString('es-CO')}
-            </p>
           </div>
-        </div>
 
-        <ConsultaActions
+          <ConsultaActions
           consulta={consulta}
           paciente={paciente}
           isDeleting={isDeleting}
@@ -387,7 +418,7 @@ const DetalleConsulta: React.FC = () => {
           onSendEmail={handleSendEmail}
           onDownloadPDF={handleDownloadPDF}
         />
-      </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -414,9 +445,8 @@ const DetalleConsulta: React.FC = () => {
                 <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 p-4 rounded-2xl">
                   <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" />
                   <div className="text-xs text-amber-800">
-                    <span className="font-bold">Nota no estructurada por IA.</span> La generación
-                    automática falló, así que abajo verás la transcripción cruda en el campo
-                    Subjetivo. Revísala y estructúrala manualmente antes de aprobar.
+                    <span className="font-bold">Revision clinica requerida:</span> valida la nota antes de compartirla.
+                    Puedes ajustar la estructura SOAP manualmente y aprobar cuando el contenido este listo.
                   </div>
                 </div>
               )}

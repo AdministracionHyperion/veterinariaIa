@@ -248,27 +248,52 @@ const Brigadas: React.FC = () => {
     return null;
   };
 
+  const brigadasActivas = brigadas.filter((b) => b.estado === 'en_curso').length;
+  const brigadasPlanificadas = brigadas.filter((b) => b.estado === 'planificada').length;
+  const participantesTotal = brigadas.reduce((total, b) => total + (b.veterinarioIds ?? []).length, 0);
+
   return (
     <div className="space-y-6 animate-fade-in py-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-800 flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-xl bg-[#0F6E56] flex items-center justify-center shadow-md shadow-[#0F6E56]/20">
-              <Users className="h-5 w-5 text-white" />
-            </div>
-            Brigadas
-          </h1>
-          <p className="text-xs text-slate-500 mt-1 ml-[52px]">Jornadas operativas y atenciones agrupadas</p>
+      <div className="command-hero p-6 sm:p-8">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <div>
+            <span className="inline-flex rounded-full border border-white/15 bg-white/12 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-emerald-100">
+              Operacion territorial
+            </span>
+            <h1 className="mt-4 flex items-center gap-3 text-3xl font-black tracking-tight text-white sm:text-4xl">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/12 ring-1 ring-white/15">
+                <Users className="h-6 w-6 text-white" />
+              </span>
+              Brigadas
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-white/78">
+              Jornadas operativas, participantes y atenciones agrupadas por campana o sede.
+            </p>
+          </div>
+          {canManage && (
+            <button
+              onClick={openCreate}
+              className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-black text-[var(--accent-strong)] shadow-lg transition-all hover:brightness-95"
+            >
+              <Plus className="h-4 w-4" />
+              Nueva brigada
+            </button>
+          )}
         </div>
-        {canManage && (
-          <button
-            onClick={openCreate}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#0F6E56] hover:bg-[#0c5945] px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-[#0F6E56]/15 transition-all"
-          >
-            <Plus className="h-4 w-4" />
-            Nueva brigada
-          </button>
-        )}
+
+        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            ['Jornadas', brigadas.length],
+            ['En curso', brigadasActivas],
+            ['Planificadas', brigadasPlanificadas],
+            ['Participantes', participantesTotal],
+          ].map(([label, value]) => (
+            <div key={String(label)} className="command-panel-dark p-3">
+              <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">{label}</p>
+              <strong className="mt-1 block text-2xl font-black text-white">{value}</strong>
+            </div>
+          ))}
+        </div>
       </div>
 
       {(error || catalogError) && (
@@ -283,26 +308,29 @@ const Brigadas: React.FC = () => {
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#0F6E56] border-t-transparent" />
         </div>
       ) : brigadas.length === 0 ? (
-        <div className="bg-white border border-slate-100 rounded-2xl p-12 text-center shadow-sm">
+        <div className="premium-card grid gap-5 p-8 text-center md:grid-cols-[0.85fr_1.15fr] md:text-left">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-50 text-slate-400 mb-4">
             <Users className="h-6 w-6" />
           </div>
-          <h3 className="text-base font-bold text-slate-800 mb-1">No hay brigadas registradas</h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto mb-6">
-            Crea una jornada basica o espera a ser asignado como participante.
-          </p>
-          {canManage && (
-            <button
-              onClick={openCreate}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F6E56] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0c5945] transition-colors"
-            >
-              <Plus className="h-4 w-4" />
-              Crear brigada
-            </button>
-          )}
+          <div>
+            <h3 className="text-lg font-black text-slate-900 mb-1">No hay brigadas registradas</h3>
+            <p className="text-sm leading-6 text-slate-500 max-w-xl mb-6">
+              Crea una jornada basica o espera a ser asignado como participante. Cuando exista actividad, aqui veras estado, equipo y atenciones de la operacion.
+            </p>
+            {canManage && (
+              <button
+                onClick={openCreate}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0F6E56] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0c5945] transition-colors"
+              >
+                <Plus className="h-4 w-4" />
+                Crear brigada
+              </button>
+            )}
+          </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
           {brigadas.map((brigada) => {
             const estado = ESTADO_CONFIG[brigada.estado] || ESTADO_CONFIG.planificada;
             return (
@@ -310,7 +338,7 @@ const Brigadas: React.FC = () => {
                 key={brigada.id}
                 type="button"
                 onClick={() => void loadDetail(brigada)}
-                className="bg-white text-left border border-slate-100 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-[#0F6E56]/20 transition-all"
+                className="premium-card premium-card-hover text-left p-5"
               >
                 <div className="flex items-start justify-between gap-3 mb-4">
                   <div className="h-10 w-10 rounded-xl bg-[#0F6E56]/10 flex items-center justify-center shrink-0">
@@ -341,6 +369,24 @@ const Brigadas: React.FC = () => {
               </button>
             );
           })}
+          </div>
+          <aside className="premium-card h-fit p-5">
+            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[var(--accent)]">Contexto operativo</p>
+            <h2 className="mt-2 text-lg font-black text-slate-900">Jornada bajo control</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              Selecciona una brigada para revisar consolidado, participantes y atenciones sin crear datos adicionales.
+            </p>
+            <div className="mt-5 grid gap-3">
+              <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+                <span className="text-xs font-bold text-slate-500">Estado siguiente</span>
+                <strong className="mt-1 block text-sm text-slate-900">Planificar, iniciar o finalizar</strong>
+              </div>
+              <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+                <span className="text-xs font-bold text-slate-500">Atenciones</span>
+                <strong className="mt-1 block text-sm text-slate-900">Lectura segura por scope</strong>
+              </div>
+            </div>
+          </aside>
         </div>
       )}
 

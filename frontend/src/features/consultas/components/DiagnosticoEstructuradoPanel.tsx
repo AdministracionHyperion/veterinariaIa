@@ -44,10 +44,11 @@ const DiagnosticoEstructuradoPanel: React.FC<Props> = ({
   const remove = (index: number) => emit(diagnosticos.filter((_, i) => i !== index));
 
   return (
-    <section className="rounded-2xl border border-emerald-100 bg-emerald-50/45 p-4">
+    <section className="premium-card p-4">
       <div className="flex flex-col gap-3 border-b border-emerald-100/70 pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="text-sm font-bold text-slate-800">Diagnostico estructurado</h3>
+          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[var(--accent)]">Analisis asistido</p>
+          <h3 className="mt-1 text-sm font-black text-slate-900">Diagnostico estructurado</h3>
           <p className="text-xs text-slate-500">
             La IA sugiere; el veterinario confirma o edita antes de aprobar.
           </p>
@@ -74,7 +75,7 @@ const DiagnosticoEstructuradoPanel: React.FC<Props> = ({
           )}
 
           {diagnosticos.map((diagnostico, index) => (
-            <div key={diagnostico.id} className="rounded-xl border border-white/80 bg-white p-3 shadow-sm">
+            <div key={diagnostico.id} className="rounded-2xl border border-white/80 bg-white p-3 shadow-sm">
               <div className="grid gap-3 md:grid-cols-[1.2fr_0.7fr_0.7fr_auto]">
                 <div>
                   <label className="mb-1 block text-[10px] font-bold uppercase text-slate-500">
@@ -178,7 +179,7 @@ const DiagnosticoEstructuradoPanel: React.FC<Props> = ({
         <div className="mt-4 space-y-3">
           {diagnosticos.length > 0 ? (
             diagnosticos.map((diagnostico) => (
-              <div key={diagnostico.id} className="rounded-xl border border-white/80 bg-white/75 p-3">
+              <div key={diagnostico.id} className="rounded-2xl border border-white/80 bg-white/80 p-3 shadow-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-bold text-slate-800">{diagnostico.nombre}</span>
                   <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-[#0F6E56]">

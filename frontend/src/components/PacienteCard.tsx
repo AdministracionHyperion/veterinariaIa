@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import type { Paciente } from '../types';
-import { Phone, User, Calendar, ArrowRight } from 'lucide-react';
+import { Phone, User, Calendar, ArrowRight, ShieldCheck } from 'lucide-react';
 
 interface PacienteCardProps {
   paciente: Paciente;
@@ -48,10 +48,21 @@ const PacienteCard: React.FC<PacienteCardProps> = ({ paciente }) => {
   const navigate = useNavigate();
 
   return (
-    <div 
+    <div
+      role="link"
+      tabIndex={0}
+      aria-label={`Abrir expediente de ${nombre}`}
       onClick={() => navigate(`/pacientes/${id}`)}
-      className="cursor-pointer group relative bg-white rounded-3xl border border-slate-150 p-6 shadow-sm hover:shadow-md hover:border-[#0F6E56]/40 transition-all duration-250 flex flex-col justify-between"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          navigate(`/pacientes/${id}`);
+        }
+      }}
+      className="premium-card premium-card-hover group relative flex min-h-[320px] cursor-pointer flex-col justify-between overflow-hidden p-5 outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--accent)_32%,transparent)]"
     >
+      <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-[var(--accent-soft)] blur-2xl transition-transform group-hover:scale-125" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[var(--accent)] via-[var(--clinical-cyan)] to-[var(--clinical-blue)] opacity-80" />
       <div>
         {/* Header with Avatar and Species Badge */}
         <div className="flex items-center gap-4 mb-4">
@@ -59,10 +70,10 @@ const PacienteCard: React.FC<PacienteCardProps> = ({ paciente }) => {
             <img
               src={foto}
               alt={nombre}
-              className="h-14 w-14 rounded-full object-cover shrink-0 ring-4 ring-slate-50 border border-slate-100"
-            />
-          ) : (
-            <div className={`h-14 w-14 rounded-full flex items-center justify-center font-black text-xl shrink-0 ${speciesConfig.avatarBg}`}>
+            className="h-14 w-14 rounded-2xl object-cover shrink-0 ring-4 ring-white border border-slate-100 shadow-sm"
+          />
+        ) : (
+            <div className={`h-14 w-14 rounded-2xl flex items-center justify-center font-black text-xl shrink-0 shadow-sm ${speciesConfig.avatarBg}`}>
               {initial}
             </div>
           )}
@@ -79,6 +90,16 @@ const PacienteCard: React.FC<PacienteCardProps> = ({ paciente }) => {
           <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 ${speciesConfig.bg}`}>
             <span>{speciesConfig.emoji}</span>
             <span>{speciesConfig.label}</span>
+          </span>
+        </div>
+
+        <div className="mb-4 flex flex-wrap gap-2">
+          <span className="clinical-chip normal-case tracking-normal">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Expediente activo
+          </span>
+          <span className="rounded-full border border-slate-200 bg-white/70 px-2.5 py-1 text-[10px] font-bold text-slate-500">
+            Proxima accion: revisar historia
           </span>
         </div>
 
@@ -118,7 +139,7 @@ const PacienteCard: React.FC<PacienteCardProps> = ({ paciente }) => {
 
       {/* Action link */}
       <div
-        className="mt-2 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-slate-50 group-hover:bg-[#0F6E56]/10 text-slate-700 group-hover:text-[#0F6E56] py-2.5 text-xs font-bold transition-all"
+        className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-soft)] py-3 text-xs font-black text-[var(--accent-strong)] transition-all group-hover:bg-[var(--accent)] group-hover:text-white"
       >
         Ver Expediente Completo
         <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />

@@ -40,6 +40,7 @@ import {
 import type { NavIcon, RolCanonico } from "../lib/rbac";
 
 import RouteLoadingSpinner from "../components/RouteLoadingSpinner";
+import { PageHeader, SectionHeader, KpiCard, EmptyState } from "../components/ui/Primitives";
 
 import {
   Users,
@@ -56,6 +57,7 @@ import {
   ShieldCheck,
   CreditCard,
   Activity,
+  Sparkles,
 } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
@@ -96,6 +98,17 @@ const horaDesdeIso = (iso: string): string =>
     minute: "2-digit",
     hour12: false,
   });
+
+const limpiaPrefijoProfesional = (nombre: string): string =>
+  nombre.replace(/^(dr\.?|dra\.?|doctor|doctora)\s+/i, "").trim();
+
+const saludoPorRol = (rolCanonico: RolCanonico | null, nombreVisible: string): string => {
+  const nombre = limpiaPrefijoProfesional(nombreVisible);
+  if (rolCanonico === "veterinario") return `Hola, ${nombreVisible.trim() || nombre}`;
+  if (rolCanonico === "admin_veterinaria") return `Hola, ${nombre}`;
+  if (rolCanonico === "admin_entidad") return `Hola, ${nombre}`;
+  return `Hola, ${nombre}`;
+};
 
 const mapCitaApi = (c: CitaApi, nombrePaciente: string): Cita => ({
   id: c.id,
@@ -138,9 +151,7 @@ function useSaludoDashboard(
   const esRolClinico =
     rolCanonico === "veterinario" || rolCanonico === "admin_veterinaria";
 
-  const tituloSaludo = esRolClinico
-    ? `Hola, Dr. ${nombreVisible}`
-    : `Hola, ${nombreVisible}`;
+  const tituloSaludo = saludoPorRol(rolCanonico, nombreVisible);
 
   const subtituloDashboard = esRolClinico
     ? "¿Listo para simplificar tus consultas de hoy? Graba y deja que la IA haga el resto."
@@ -161,32 +172,16 @@ function useSaludoDashboard(
 
 const DashboardHeader: React.FC<{
   rol: ReturnType<typeof useSaludoDashboard>["rol"];
-
   tituloSaludo: string;
-
   subtituloDashboard: string;
-
   accion?: React.ReactNode;
 }> = ({ rol, tituloSaludo, subtituloDashboard, accion }) => (
-  <div className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_18px_45px_-32px_rgba(15,23,42,0.45)] sm:p-7">
-    <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <span className="inline-flex rounded-full border border-[#0F6E56]/15 bg-[#0F6E56]/5 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#0F6E56]">
-          Centro operativo - {rolLabel(rol)}
-        </span>
-
-        <h1 className="mt-3 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
-          {tituloSaludo}
-        </h1>
-
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-          {subtituloDashboard}
-        </p>
-      </div>
-
-      {accion}
-    </div>
-  </div>
+  <PageHeader
+    badge={`Centro operativo · ${rolLabel(rol)}`}
+    title={tituloSaludo}
+    description={subtituloDashboard}
+    action={accion}
+  />
 );
 
 const DashboardModulos: React.FC<{
@@ -195,16 +190,11 @@ const DashboardModulos: React.FC<{
   if (modulosRol.length === 0) return null;
 
   return (
-    <section aria-label="Modulos disponibles para tu rol" className="space-y-3">
-      <div>
-        <h2 className="text-lg font-black text-slate-900">
-          Modulos disponibles
-        </h2>
-
-        <p className="text-sm text-slate-500">
-          Accesos seguros para el rol activo y su contexto de cuenta.
-        </p>
-      </div>
+    <section aria-label="Modulos disponibles para tu rol" className="space-y-4">
+      <SectionHeader
+        title="Módulos disponibles"
+        description="Accesos seguros para el rol activo y su contexto de cuenta."
+      />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {modulosRol.map((modulo) => {
@@ -214,16 +204,17 @@ const DashboardModulos: React.FC<{
             <Link
               key={modulo.id}
               to={modulo.path}
-              className="group rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)] transition-all hover:-translate-y-0.5 hover:border-[#0F6E56]/25 hover:shadow-[0_18px_45px_-32px_rgba(15,110,86,0.55)]"
+              className="group premium-card premium-card-hover relative overflow-hidden p-5"
             >
+              <div className="pointer-events-none absolute right-0 top-0 h-24 w-24 rounded-full bg-[var(--accent-soft)] blur-2xl transition-transform group-hover:scale-125" />
               <div className="flex items-start gap-4">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0F6E56]/10 text-[#0F6E56]">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_14%,transparent)]">
                   <Icon className="h-5 w-5" />
                 </div>
 
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#0F6E56]">
+                    <h3 className="text-sm font-bold text-[var(--text)] group-hover:text-[var(--accent)]">
                       {modulo.label}
                     </h3>
 
@@ -254,7 +245,7 @@ const DashboardCtaRol: React.FC<{ rolCanonico: RolCanonico | null }> = ({
     return (
       <section
         aria-label="Acceso principal admin entidad"
-        className="rounded-2xl border border-[#0F6E56]/20 bg-[#0F6E56]/5 p-6"
+        className="rounded-2xl border border-[color-mix(in_srgb,var(--accent)_22%,var(--border))] bg-[var(--accent-soft)] p-6"
       >
         <h2 className="text-base font-bold text-slate-900">
           Panel de la entidad
@@ -267,7 +258,7 @@ const DashboardCtaRol: React.FC<{ rolCanonico: RolCanonico | null }> = ({
 
         <Link
           to="/entidad"
-          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#0F6E56] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#0c5945]"
+          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--accent-contrast)] shadow-[var(--shadow-accent)] hover:brightness-95"
         >
           <Building2 className="h-4 w-4" />
           Ir al panel de la entidad
@@ -280,7 +271,7 @@ const DashboardCtaRol: React.FC<{ rolCanonico: RolCanonico | null }> = ({
     return (
       <section
         aria-label="Acceso principal superadmin"
-        className="rounded-2xl border border-[#0F6E56]/20 bg-[#0F6E56]/5 p-6"
+        className="rounded-2xl border border-[color-mix(in_srgb,var(--accent)_22%,var(--border))] bg-[var(--accent-soft)] p-6"
       >
         <h2 className="text-base font-bold text-slate-900">
           Soporte de plataforma
@@ -293,7 +284,7 @@ const DashboardCtaRol: React.FC<{ rolCanonico: RolCanonico | null }> = ({
 
         <Link
           to="/admin"
-          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#0F6E56] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#0c5945]"
+          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--accent-contrast)] shadow-[var(--shadow-accent)] hover:brightness-95"
         >
           <ShieldCheck className="h-4 w-4" />
           Ir a soporte plataforma
@@ -304,6 +295,113 @@ const DashboardCtaRol: React.FC<{ rolCanonico: RolCanonico | null }> = ({
 
   return null;
 };
+
+const ActionShortcut: React.FC<{
+  to: string;
+  title: string;
+  description: string;
+  icon: React.ReactNode;
+  primary?: boolean;
+}> = ({ to, title, description, icon, primary = false }) => (
+  <Link
+    to={to}
+    className={`group command-panel-dark flex min-h-[132px] flex-col justify-between p-4 transition-all hover:-translate-y-1 ${
+      primary ? "bg-white/18" : ""
+    }`}
+  >
+    <div className="flex items-start justify-between gap-3">
+      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/14 text-white ring-1 ring-white/15">
+        {icon}
+      </span>
+      <ArrowRight className="h-4 w-4 text-white/55 transition-transform group-hover:translate-x-1 group-hover:text-white" />
+    </div>
+    <div>
+      <h3 className="text-sm font-black text-white">{title}</h3>
+      <p className="mt-1 text-xs leading-5 text-white/72">{description}</p>
+    </div>
+  </Link>
+);
+
+const ClinicalCommandHero: React.FC<{
+  title: string;
+  description: string;
+  totalPacientes: number;
+  totalConsultas: number;
+  consultasProcesadas: number;
+  citasHoy: number;
+  puedeCrearPaciente: boolean;
+}> = ({
+  title,
+  description,
+  totalPacientes,
+  totalConsultas,
+  consultasProcesadas,
+  citasHoy,
+  puedeCrearPaciente,
+}) => (
+  <section className="command-hero p-5 sm:p-7 lg:p-8" aria-label="Centro clinico de hoy">
+    <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-stretch">
+      <div className="flex min-h-[360px] flex-col justify-between gap-8">
+        <div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/18 bg-white/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-emerald-100">
+            <Sparkles className="h-3.5 w-3.5" />
+            Centro clinico de hoy
+          </span>
+          <h1 className="mt-5 max-w-3xl text-3xl font-black leading-[1.03] tracking-tight text-white sm:text-5xl">
+            {title.replace(/^Hola,\s*/i, "")}: opera tu clinica con IA, agenda y expedientes en una sola vista.
+          </h1>
+          <p className="mt-5 max-w-2xl text-sm leading-7 text-white/78 sm:text-base">
+            {description} Prioriza consultas, revisa pacientes recientes y deja cada historia lista para aprobacion.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            ["Pacientes", totalPacientes],
+            ["Consultas", totalConsultas],
+            ["SOAP IA", consultasProcesadas],
+            ["Citas hoy", citasHoy],
+          ].map(([label, value]) => (
+            <div key={String(label)} className="command-panel-dark p-3">
+              <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">{label}</p>
+              <strong className="mt-1 block text-2xl font-black text-white">{value}</strong>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+        <ActionShortcut
+          to="/pacientes"
+          title="Nueva consulta"
+          description="Elige un paciente y abre audio, SOAP o modo manual."
+          icon={<Mic className="h-5 w-5" />}
+          primary
+        />
+        {puedeCrearPaciente && (
+          <ActionShortcut
+            to="/pacientes/nuevo"
+            title="Nuevo paciente"
+            description="Crea ficha y deja listo el expediente clinico."
+            icon={<Plus className="h-5 w-5" />}
+          />
+        )}
+        <ActionShortcut
+          to="/agenda"
+          title="Agenda"
+          description="Citas proximas, estados y atenciones de hoy."
+          icon={<Calendar className="h-5 w-5" />}
+        />
+        <ActionShortcut
+          to="/pacientes"
+          title="Pacientes"
+          description="Busca historial, vacunas y consultas previas."
+          icon={<Users className="h-5 w-5" />}
+        />
+      </div>
+    </div>
+  </section>
+);
 
 const DashboardOperativo: React.FC<{
   me: MeProfile | undefined;
@@ -478,23 +576,14 @@ const DashboardClinico: React.FC<{
 
   return (
     <div className="space-y-8 animate-fade-in">
-      <DashboardHeader
-        rol={rol}
-        tituloSaludo={tituloSaludo}
-        subtituloDashboard={subtituloDashboard}
-        accion={
-          puedeCrearPaciente ? (
-            <div className="flex shrink-0 gap-3">
-              <Link
-                to="/pacientes/nuevo"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F6E56] px-4 py-2.5 text-xs font-bold text-white shadow-sm shadow-[#0F6E56]/20 transition-colors hover:bg-[#0c5945] sm:w-auto"
-              >
-                <Plus className="h-4 w-4" />
-                Nuevo Paciente
-              </Link>
-            </div>
-          ) : undefined
-        }
+      <ClinicalCommandHero
+        title={tituloSaludo}
+        description={subtituloDashboard}
+        totalPacientes={totalPacientes}
+        totalConsultas={totalConsultas}
+        consultasProcesadas={consultasProcesadas}
+        citasHoy={citasHoy.length}
+        puedeCrearPaciente={puedeCrearPaciente}
       />
 
       <DashboardModulos modulosRol={modulosRol} />
@@ -508,7 +597,7 @@ const DashboardClinico: React.FC<{
           aria-label="Metricas operativas"
           className="grid grid-cols-1 gap-4 lg:grid-cols-3"
         >
-          <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
+          <div className="metric-tile p-5">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               SOAP usados vs limite
             </p>
@@ -522,7 +611,7 @@ const DashboardClinico: React.FC<{
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
+          <div className="metric-tile p-5">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Top diagnosticos
             </p>
@@ -547,7 +636,7 @@ const DashboardClinico: React.FC<{
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
+          <div className="metric-tile p-5">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Citas proximas 2h
             </p>
@@ -563,7 +652,7 @@ const DashboardClinico: React.FC<{
           </div>
 
           {(metricas.data.distribucionEspecies ?? []).length > 0 && (
-            <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)] lg:col-span-3">
+            <div className="metric-tile p-5 lg:col-span-3">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Distribucion por especie
               </p>
@@ -584,99 +673,29 @@ const DashboardClinico: React.FC<{
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="flex items-center gap-4 rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#0F6E56]/10 text-[#0F6E56] ring-1 ring-[#0F6E56]/10">
-            <Users className="h-7 w-7" />
-          </div>
-
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Total Pacientes
-            </p>
-
-            <h3 className="mt-0.5 text-3xl font-black text-slate-800">
-              {totalPacientes}
-            </h3>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-4 rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 ring-1 ring-blue-100">
-            <FileText className="h-7 w-7" />
-          </div>
-
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Consultas Totales
-            </p>
-
-            <h3 className="mt-0.5 text-3xl font-black text-slate-800">
-              {totalConsultas}
-            </h3>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-4 rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100">
-            <CheckCircle className="h-7 w-7" />
-          </div>
-
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              SOAP con IA
-            </p>
-
-            <h3 className="mt-0.5 text-3xl font-black text-slate-800">
-              {consultasProcesadas}
-            </h3>
-          </div>
-        </div>
-
-        <Link
-          to="/vacunas"
-          className="flex items-center gap-4 rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)] transition-shadow hover:shadow-[0_18px_45px_-32px_rgba(15,23,42,0.5)]"
-        >
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700 ring-1 ring-red-100">
-            <Syringe className="h-7 w-7" />
-          </div>
-
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Vacunas Pendientes
-            </p>
-
-            <h3 className="mt-0.5 text-3xl font-black text-slate-800">
-              {pendientesVacunas}
-            </h3>
-
-            <p className="text-[10px] text-slate-400">
-              {vacunasPendientes.data?.vencidas ?? 0} vencidas
-            </p>
-          </div>
+        <KpiCard label="Total Pacientes" value={totalPacientes} icon={<Users className="h-7 w-7" />} />
+        <KpiCard label="Consultas Totales" value={totalConsultas} icon={<FileText className="h-7 w-7" />} accent="info" />
+        <KpiCard label="SOAP con IA" value={consultasProcesadas} icon={<CheckCircle className="h-7 w-7" />} accent="success" />
+        <Link to="/vacunas" className="block transition-transform hover:-translate-y-0.5">
+          <KpiCard
+            label="Vacunas Pendientes"
+            value={pendientesVacunas}
+            hint={`${vacunasPendientes.data?.vencidas ?? 0} vencidas`}
+            icon={<Syringe className="h-7 w-7" />}
+            accent="danger"
+          />
         </Link>
-
-        <div className="flex items-center gap-4 rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-amber-100">
-            <TrendingUp className="h-7 w-7" />
-          </div>
-
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Eficiencia de IA
-            </p>
-
-            <h3 className="mt-0.5 text-3xl font-black text-slate-800">
-              {totalConsultas > 0
-                ? `${Math.round((consultasProcesadas / totalConsultas) * 100)}%`
-                : "0%"}
-            </h3>
-          </div>
-        </div>
+        <KpiCard
+          label="Eficiencia de IA"
+          value={totalConsultas > 0 ? `${Math.round((consultasProcesadas / totalConsultas) * 100)}%` : "0%"}
+          icon={<TrendingUp className="h-7 w-7" />}
+          accent="warn"
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className="space-y-8 lg:col-span-2">
-          <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
+          <div className="premium-card overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F6E56]/10 text-[#0F6E56]">
@@ -707,20 +726,16 @@ const DashboardClinico: React.FC<{
             </div>
 
             {citasHoy.length === 0 ? (
-              <div className="p-8 text-center text-slate-400">
-                <Calendar className="mx-auto mb-2 h-8 w-8 text-slate-300" />
-
-                <p className="text-sm font-medium">
-                  No hay citas programadas para hoy.
-                </p>
-
-                <Link
-                  to="/agenda"
-                  className="mt-2 inline-block text-xs font-bold text-[#0F6E56] hover:underline"
-                >
-                  Agendar una cita
-                </Link>
-              </div>
+              <EmptyState
+                titulo="Sin citas para hoy"
+                mensaje="No hay citas programadas. Agenda la próxima atención desde el módulo de agenda."
+                icon={<Calendar className="h-6 w-6" />}
+                accion={
+                  <Link to="/agenda" className="text-sm font-bold text-[var(--accent)] hover:underline">
+                    Ir a Agenda
+                  </Link>
+                }
+              />
             ) : (
               <div className="divide-y divide-slate-50">
                 {citasHoy.map((cita) => (
@@ -769,7 +784,7 @@ const DashboardClinico: React.FC<{
             )}
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
+          <div className="premium-card overflow-hidden">
             <div className="border-b border-slate-100 px-6 py-5">
               <h2 className="text-base font-bold text-slate-800">
                 Consultas Recientes
@@ -781,9 +796,11 @@ const DashboardClinico: React.FC<{
             </div>
 
             {todasConsultas.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">
-                Aún no has registrado ninguna consulta.
-              </div>
+              <EmptyState
+                titulo="Sin consultas registradas"
+                mensaje="Cuando registres tu primera consulta clínica, aparecerá aquí con su estado SOAP."
+                icon={<FileText className="h-6 w-6" />}
+              />
             ) : (
               <div className="divide-y divide-slate-50">
                 {todasConsultas.slice(0, 5).map((consulta) => {
@@ -869,7 +886,7 @@ const DashboardClinico: React.FC<{
         </div>
 
         <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
+          <div className="premium-card p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-800">
                 Pacientes Recientes
@@ -884,9 +901,11 @@ const DashboardClinico: React.FC<{
             </div>
 
             {pacientes.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-500">
-                No tienes pacientes asignados todavía.
-              </p>
+              <EmptyState
+                titulo="Sin pacientes aún"
+                mensaje="Registra tu primer paciente para comenzar el flujo clínico con IA."
+                icon={<Users className="h-6 w-6" />}
+              />
             ) : (
               <div className="space-y-3">
                 {pacientes.slice(0, 4).map((paciente) => (
@@ -931,7 +950,7 @@ const DashboardClinico: React.FC<{
       {puedeNuevaConsulta && (
         <Link
           to="/pacientes"
-          className="fixed bottom-8 right-8 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#0F6E56] text-white shadow-xl shadow-[#0F6E56]/30 transition-all hover:scale-110 hover:bg-[#0c5945] hover:shadow-2xl"
+          className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] shadow-[var(--shadow-lg)] transition-all hover:scale-105 hover:brightness-95 sm:bottom-8 sm:right-8"
           title="Crear consulta desde paciente"
           aria-label="Crear consulta desde paciente"
         >

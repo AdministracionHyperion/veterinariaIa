@@ -20,6 +20,8 @@ export interface FeatureFlags {
   useApiDocs: boolean;
   /** CRUD (pacientes, citas, vacunas) via API /v1 en vez de Firestore directo */
   useApiCRUD: boolean;
+  /** Envio real de correo al propietario (apagado por defecto en demo) */
+  emailRealEnabled: boolean;
 }
 
 export const getFeatureFlags = (): FeatureFlags => ({
@@ -27,6 +29,7 @@ export const getFeatureFlags = (): FeatureFlags => ({
   useApiIA: parseBool(import.meta.env.VITE_USE_API_IA),
   useApiDocs: parseBool(import.meta.env.VITE_USE_API_DOCS),
   useApiCRUD: parseBool(import.meta.env.VITE_USE_API_CRUD),
+  emailRealEnabled: parseBool(import.meta.env.VITE_EMAIL_REAL_ENABLED),
 });
 
 // Helpers puntuales por si en algun lado solo interesa un flag.

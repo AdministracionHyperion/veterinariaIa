@@ -7,6 +7,7 @@ import SubscriptionRoute from './components/SubscriptionRoute';
 import ClinicalRoute from './components/ClinicalRoute';
 import BrigadasRoute from './components/BrigadasRoute';
 import Layout from './components/Layout';
+import { UIProviders } from './components/ui/Primitives';
 
 // Cliente de TanStack Query: cache de estado-servidor para la app (reintentos suaves,
 // staleTime razonable). El estado UI ligero se maneja con hooks/Zustand donde haga falta.
@@ -39,9 +40,10 @@ import { ModulePlaceholder, NotFound } from './pages/RouteFallback';
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AuthProvider>
-          <Routes>
+      <UIProviders>
+        <BrowserRouter>
+          <AuthProvider>
+            <Routes>
           {/* Public Routes */}
           <Route path="/login" element={<Login />} />
 
@@ -136,9 +138,10 @@ function App() {
               <Route path="*" element={<NotFound />} />
             </Route>
           </Route>
-          </Routes>
-        </AuthProvider>
-      </BrowserRouter>
+            </Routes>
+          </AuthProvider>
+        </BrowserRouter>
+      </UIProviders>
     </QueryClientProvider>
   );
 }

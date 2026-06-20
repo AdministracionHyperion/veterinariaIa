@@ -85,14 +85,17 @@ const Pacientes: React.FC = () => {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="command-hero flex flex-col justify-between gap-5 p-6 sm:p-8 lg:flex-row lg:items-end">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-800">Pacientes</h1>
+          <span className="inline-flex rounded-full border border-white/15 bg-white/12 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-emerald-100">
+            Expedientes clinicos
+          </span>
+          <h1 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl">Pacientes</h1>
           <p className="text-sm text-slate-500">Gestiona los expedientes clínicos de todas las mascotas registradas.</p>
         </div>
         <Link
           to="/pacientes/nuevo"
-          className="inline-flex items-center gap-2 rounded-xl bg-[#0F6E56] hover:bg-[#0c5945] px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-[#0F6E56]/15 transition-all hover:scale-[1.01]"
+          className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-black text-[var(--accent-strong)] shadow-lg transition-all hover:brightness-95"
         >
           <Plus className="h-4 w-4" />
           Nuevo Paciente
@@ -107,7 +110,7 @@ const Pacientes: React.FC = () => {
       )}
 
       {/* Search, Filter and View toggle */}
-      <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+      <div className="command-panel flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between p-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <input
@@ -115,7 +118,7 @@ const Pacientes: React.FC = () => {
             placeholder="Buscar por nombre de mascota, propietario o raza..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:border-[#0F6E56] focus:ring-1 focus:ring-[#0F6E56] focus:bg-white outline-none transition-all"
+            className="w-full rounded-2xl border border-slate-200 bg-white/80 py-3 pl-10 pr-4 text-sm text-slate-700 outline-none transition-all placeholder:text-slate-400 focus:border-[var(--accent)] focus:bg-white focus:ring-2 focus:ring-[color-mix(in_srgb,var(--accent)_14%,transparent)]"
           />
         </div>
 
@@ -126,7 +129,7 @@ const Pacientes: React.FC = () => {
               <button
                 key={esp.value}
                 onClick={() => setSelectedEspecie(esp.value)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold border transition-all ${
                   selectedEspecie === esp.value
                     ? 'bg-[#0F6E56] text-white border-[#0F6E56] shadow-sm'
                     : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
@@ -139,17 +142,17 @@ const Pacientes: React.FC = () => {
           </div>
 
           {/* View toggle */}
-          <div className="flex items-center bg-slate-100 rounded-xl p-1 gap-1">
+          <div className="flex items-center bg-slate-100 rounded-full p-1 gap-1">
             <button
               onClick={() => setViewMode('card')}
-              className={`p-1.5 rounded-lg transition-all ${viewMode === 'card' ? 'bg-white shadow-sm text-[#0F6E56]' : 'text-slate-400 hover:text-slate-600'}`}
+              className={`p-1.5 rounded-full transition-all ${viewMode === 'card' ? 'bg-white shadow-sm text-[#0F6E56]' : 'text-slate-400 hover:text-slate-600'}`}
               title="Vista tarjeta"
             >
               <LayoutGrid className="h-4 w-4" />
             </button>
             <button
               onClick={() => setViewMode('list')}
-              className={`p-1.5 rounded-lg transition-all ${viewMode === 'list' ? 'bg-white shadow-sm text-[#0F6E56]' : 'text-slate-400 hover:text-slate-600'}`}
+              className={`p-1.5 rounded-full transition-all ${viewMode === 'list' ? 'bg-white shadow-sm text-[#0F6E56]' : 'text-slate-400 hover:text-slate-600'}`}
               title="Vista lista"
             >
               <List className="h-4 w-4" />
@@ -167,7 +170,7 @@ const Pacientes: React.FC = () => {
           </div>
         </div>
       ) : filteredPacientes.length === 0 ? (
-        <div className="bg-white border border-slate-100 rounded-2xl p-12 text-center shadow-sm">
+        <div className="premium-card p-12 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-50 text-slate-400 mb-4">
             <Filter className="h-6 w-6" />
           </div>
@@ -205,7 +208,7 @@ const Pacientes: React.FC = () => {
         </div>
       ) : (
         /* List view */
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div className="premium-card overflow-hidden">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-100">

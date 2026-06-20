@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const DEFAULT_PROD_API_BASE_URL = 'https://vetia-api-cwepwj6irq-uc.a.run.app'
+const DEFAULT_DEV_API_PROXY_TARGET = 'http://127.0.0.1:8081'
 
 function loadPublicProdDefaults(mode: string) {
   if (mode === 'production' && !process.env.VITE_API_BASE_URL) {
@@ -14,6 +15,7 @@ function loadPublicProdDefaults(mode: string) {
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   loadPublicProdDefaults(mode)
+  const devApiProxyTarget = process.env.DEV_API_PROXY_TARGET || DEFAULT_DEV_API_PROXY_TARGET
 
   return {
   plugins: [
@@ -62,7 +64,7 @@ export default defineConfig(({ mode }) => {
     // Dev/E2E: mismo origen evita CORS cuando VITE_API_BASE_URL está vacío.
     proxy: {
       '/v1': {
-        target: 'http://127.0.0.1:8081',
+        target: devApiProxyTarget,
         changeOrigin: true,
       },
     },

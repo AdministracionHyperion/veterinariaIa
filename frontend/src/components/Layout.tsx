@@ -12,30 +12,30 @@ interface LayoutProps {
 
 const Layout: React.FC<LayoutProps> = ({ children }) => {
   const { user, logout } = useAuth();
-  // Auto-logout por inactividad (default 8h). Solo activo si hay sesion.
   useInactivityLogout(() => void logout(), { enabled: !!user });
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50/50">
+    <div className="flex min-h-screen flex-col veth-page-shell">
       <CommandPalette />
       <OfflineIndicator />
       <Navbar />
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
         {children || <Outlet />}
       </main>
-      <footer className="border-t border-slate-100 bg-white py-6 text-center text-xs text-slate-400">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2">
+      <footer className="border-t border-white/70 bg-white/60 py-6 text-center text-xs text-[var(--muted)] backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row">
           <div>
-            &copy; {new Date().getFullYear()} <span className="font-semibold text-slate-600">Vethos AI</span>. Diseñado para veterinarios del futuro.
+            &copy; {new Date().getFullYear()}{' '}
+            <span className="font-semibold text-[var(--text-secondary)]">Vethos AI</span> · Clinical Command Center
           </div>
           <div className="flex gap-4">
-            <Link to="/como-funciona" className="hover:text-slate-600 transition-colors">
+            <Link to="/como-funciona" className="transition-colors hover:text-[var(--text-secondary)]">
               Ayuda
             </Link>
-            <span className="text-slate-300" aria-hidden="true">
+            <span className="text-[var(--border-strong)]" aria-hidden="true">
               ·
             </span>
-            <span className="text-slate-400">Privacidad (próximamente)</span>
+            <span>Privacidad (próximamente)</span>
           </div>
         </div>
       </footer>

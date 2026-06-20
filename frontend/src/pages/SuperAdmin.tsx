@@ -338,27 +338,28 @@ const SuperAdmin: React.FC = () => {
 
   return (
     <div style={{ display: 'grid', gap: 20, maxWidth: 1160, margin: '0 auto' }}>
-      <div
-        style={{
-          background: 'var(--surface)',
-          border: '1px solid var(--border)',
-          borderRadius: 16,
-          padding: 24,
-          boxShadow: '0 18px 45px -32px rgba(15, 23, 42, 0.45)',
-        }}
-      >
-        <p style={{ color: '#0F6E56', fontSize: 12, fontWeight: 800, textTransform: 'uppercase' }}>
-          Soporte plataforma
-        </p>
-        <h1 style={{ fontSize: 26, fontWeight: 800, color: 'var(--text)', marginTop: 4 }}>Super Admin</h1>
-        <p style={{ color: 'var(--muted)', fontSize: 14, marginTop: 4 }}>
-          Consola global para entidades, sedes, usuarios, facturacion, auditoria y soporte tecnico.
-        </p>
-      </div>
+      <section className="command-hero p-6 sm:p-8">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <div>
+            <span className="inline-flex rounded-full border border-white/15 bg-white/12 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-emerald-100">
+              Soporte plataforma
+            </span>
+            <h1 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl">Operacion centralizada</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-white/78">
+              Gestion administrada por soporte plataforma para entidades, sedes, usuarios, facturacion, auditoria y soporte tecnico.
+            </p>
+          </div>
+          <div className="command-panel-dark p-4">
+            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">Modo global</p>
+            <strong className="mt-1 block text-2xl font-black text-white">Super Admin</strong>
+            <p className="mt-2 text-xs leading-5 text-white/68">No opera clinica tenant; administra plataforma y soporte.</p>
+          </div>
+        </div>
+      </section>
 
       <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12 }}>
         {stats.map(([label, total]) => (
-          <Card key={label} className="shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
+          <Card key={label} className="premium-card">
             <p style={{ color: 'var(--muted)', fontSize: 13 }}>{label}</p>
             <strong style={{ color: 'var(--text)', fontSize: 24 }}>{total}</strong>
           </Card>

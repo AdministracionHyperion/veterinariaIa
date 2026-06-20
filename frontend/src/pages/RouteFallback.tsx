@@ -10,7 +10,7 @@ interface ModulePlaceholderProps {
 }
 
 const pageClass =
-  'mx-auto flex min-h-[42vh] max-w-3xl flex-col justify-center rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_18px_45px_-32px_rgba(15,23,42,0.45)]';
+  'command-hero mx-auto flex min-h-[46vh] max-w-4xl flex-col justify-center p-7 shadow-[0_30px_80px_-52px_rgba(7,17,31,0.78)] sm:p-9';
 
 export const ModulePlaceholder: React.FC<ModulePlaceholderProps> = ({
   title,
@@ -19,16 +19,18 @@ export const ModulePlaceholder: React.FC<ModulePlaceholderProps> = ({
   targetPath = '/',
 }) => (
   <section className={pageClass} aria-label={title}>
-    <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-[#0F6E56]/10 text-[#0F6E56]">
+    <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/15 bg-white/12 text-white">
       <Info className="h-5 w-5" />
     </div>
-    <p className="text-xs font-bold uppercase tracking-wider text-[#0F6E56]">Modulo reservado</p>
-    <h1 className="mt-1 text-2xl font-black text-slate-900">{title}</h1>
-    <p className="mt-3 text-sm leading-6 text-slate-500">{description}</p>
+    <p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-100">Operacion centralizada</p>
+    <h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">{title}</h1>
+    <p className="mt-3 max-w-2xl text-sm leading-7 text-white/78">
+      {description} Gestion administrada por soporte plataforma.
+    </p>
     <div className="mt-6">
       <Link
         to={targetPath}
-        className="inline-flex items-center gap-2 rounded-lg bg-[#0F6E56] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#0c5945]"
+        className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white px-4 py-2 text-sm font-black text-[var(--accent-strong)] shadow-lg transition hover:brightness-95"
       >
         {targetLabel}
         <ArrowRight className="h-4 w-4" />
@@ -39,18 +41,18 @@ export const ModulePlaceholder: React.FC<ModulePlaceholderProps> = ({
 
 export const NotFound: React.FC = () => (
   <section className={pageClass} aria-label="Ruta no encontrada">
-    <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+    <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/15 bg-white/12 text-amber-100">
       <AlertTriangle className="h-5 w-5" />
     </div>
-    <p className="text-xs font-bold uppercase tracking-wider text-amber-700">404</p>
-    <h1 className="mt-1 text-2xl font-black text-slate-900">Ruta no encontrada</h1>
-    <p className="mt-3 text-sm leading-6 text-slate-500">
+    <p className="text-xs font-black uppercase tracking-[0.18em] text-amber-100">404</p>
+    <h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">Ruta no encontrada</h1>
+    <p className="mt-3 max-w-2xl text-sm leading-7 text-white/78">
       Esta direccion no existe o no esta disponible para el rol actual.
     </p>
     <div className="mt-6">
       <Link
         to="/"
-        className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 transition hover:border-[#0F6E56] hover:text-[#0F6E56]"
+        className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white px-4 py-2 text-sm font-black text-[var(--accent-strong)] shadow-lg transition hover:brightness-95"
       >
         <Home className="h-4 w-4" />
         Volver al dashboard

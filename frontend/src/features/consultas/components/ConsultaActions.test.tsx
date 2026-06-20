@@ -164,7 +164,7 @@ describe('ConsultaActions (documentos aprobados)', () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByRole('button', { name: /enviar whatsapp/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /whatsapp/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /enviar por email/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /descargar pdf/i })).toBeInTheDocument();
   });
