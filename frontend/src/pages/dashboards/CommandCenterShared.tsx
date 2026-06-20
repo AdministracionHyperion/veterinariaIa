@@ -113,14 +113,14 @@ type ModuleGridVariant = 'default' | 'primary' | 'secondary' | 'document';
 const GRID_CLASS: Record<ModuleGridVariant, string> = {
   default: 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3',
   primary: 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3',
-  secondary: 'grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4',
+  secondary: 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4',
   document: 'grid grid-cols-1 gap-3 sm:grid-cols-3',
 };
 
 const CARD_CLASS: Record<ModuleGridVariant, string> = {
   default: 'group premium-card premium-card-hover relative min-h-[156px] overflow-hidden p-5',
   primary: 'group premium-card premium-card-hover relative min-h-[168px] overflow-hidden p-5 ring-1 ring-[color-mix(in_srgb,var(--accent)_12%,transparent)]',
-  secondary: 'group premium-card premium-card-hover relative min-h-[132px] overflow-hidden p-4',
+  secondary: 'group premium-card premium-card-hover relative min-h-[156px] overflow-hidden p-5',
   document: 'group premium-card premium-card-hover relative min-h-[128px] overflow-hidden p-4 bg-[color-mix(in_srgb,var(--surface)_88%,var(--accent-soft))]',
 };
 

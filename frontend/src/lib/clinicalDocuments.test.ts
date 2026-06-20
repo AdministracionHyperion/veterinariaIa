@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  consultaDetailPath,
+  consultaDocumentPath,
   findLatestApprovedConsulta,
   resolveClinicalDocumentPath,
   resolveModulePath,
@@ -40,6 +42,13 @@ describe('clinicalDocuments', () => {
   it('envía a hub documentos sin contexto', () => {
     expect(resolveClinicalDocumentPath('whatsapp', [consultas[0]!])).toBe(
       '/documentos?accion=whatsapp',
+    );
+  });
+
+  it('construye rutas de detalle y documento por consulta', () => {
+    expect(consultaDetailPath(consultas[1]!)).toBe('/pacientes/p2/consultas/c2');
+    expect(consultaDocumentPath(consultas[1]!, 'email')).toBe(
+      '/pacientes/p2/consultas/c2?documento=email',
     );
   });
 

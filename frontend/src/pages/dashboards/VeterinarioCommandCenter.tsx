@@ -8,7 +8,12 @@ import { resumenVacunasPendientes } from '../../features/vacunas/api';
 import { useConsultas } from '../../hooks/useConsultas';
 import { usePacientes } from '../../hooks/usePacientes';
 import { displayUserLabel } from '../../lib/displayUser';
-import { resolveModulePath } from '../../lib/clinicalDocuments';
+import {
+  consultaDetailPath,
+  consultaDocumentPath,
+  isConsultaAprobada,
+  resolveModulePath,
+} from '../../lib/clinicalDocuments';
 import {
   formatClinicalDateTime,
   formatClinicalName,
@@ -34,7 +39,6 @@ interface VeterinarioCommandCenterProps {
 
 const PRIMARY_MODULE_IDS = ['nueva-consulta', 'consulta-soap', 'pacientes'];
 const SECONDARY_MODULE_IDS = ['agenda', 'vacunas', 'brigadas', 'nuevo-paciente'];
-const DOCUMENT_MODULE_IDS = ['pdf-clinico', 'email-demo', 'whatsapp-link'];
 
 const fechaDiaLocal = (iso: string): string => {
   const d = new Date(iso);
@@ -79,6 +83,53 @@ const getSpeciesLabel = (esp: string) => {
 
 const pickModules = (modules: RoleModule[], ids: string[]) =>
   ids.map((id) => modules.find((module) => module.id === id)).filter((module): module is RoleModule => !!module);
+
+const CompactConsultaAction: React.FC<{ to: string; children: React.ReactNode }> = ({ to, children }) => (
+  <Link
+    to={to}
+    className="inline-flex shrink-0 items-center rounded-full border border-[color-mix(in_srgb,var(--accent)_18%,var(--border))] bg-white px-3 py-1.5 text-xs font-bold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
+  >
+    {children}
+  </Link>
+);
+
+const ConsultaRecienteRow: React.FC<{
+  consulta: Consulta;
+  patientName: string;
+}> = ({ consulta, patientName }) => {
+  const aprobada = isConsultaAprobada(consulta);
+  const detallePath = consultaDetailPath(consulta);
+
+  return (
+    <article className="py-4" data-testid={`consulta-reciente-${consulta.id}`}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <Link to={detallePath} className="min-w-0 flex-1">
+          <p className="truncate text-sm font-black text-slate-900">{patientName}</p>
+          <p className="mt-0.5 text-xs text-slate-500">{formatClinicalDateTime(consulta.fechaHora)}</p>
+        </Link>
+        <span
+          className={`inline-flex shrink-0 self-start rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide ${
+            aprobada ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+          }`}
+        >
+          {formatConsultaEstado(consulta.estado)}
+        </span>
+      </div>
+      {aprobada ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <CompactConsultaAction to={detallePath}>Ver SOAP</CompactConsultaAction>
+          <CompactConsultaAction to={consultaDocumentPath(consulta, 'pdf')}>PDF</CompactConsultaAction>
+          <CompactConsultaAction to={consultaDocumentPath(consulta, 'email')}>Email demo</CompactConsultaAction>
+          <CompactConsultaAction to={consultaDocumentPath(consulta, 'whatsapp')}>WhatsApp seguro</CompactConsultaAction>
+        </div>
+      ) : (
+        <p className="mt-2 text-xs leading-5 text-slate-500">
+          Documentos disponibles después de aprobación clínica.
+        </p>
+      )}
+    </article>
+  );
+};
 
 const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me, user }) => {
   const { pacientes, loading: loadingPacientes } = usePacientes();
@@ -138,8 +189,7 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
   const modules = getDashboardModulesForProfile(me ?? null);
   const primaryModules = pickModules(modules, PRIMARY_MODULE_IDS);
   const secondaryModules = pickModules(modules, SECONDARY_MODULE_IDS);
-  const documentModules = pickModules(modules, DOCUMENT_MODULE_IDS);
-  const consultasAprobadas = consultas.filter((c) => c.estado === 'aprobada' || c.soap).length;
+  const consultasAprobadas = consultas.filter((c) => isConsultaAprobada(c)).length;
   const pendientesVacunas = (vacunas.data?.proximas ?? 0) + (vacunas.data?.vencidas ?? 0);
   const loading = loadingPacientes || loadingClinico;
 
@@ -190,32 +240,18 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
         resolveHref={resolveHref}
       />
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.15fr_0.85fr]">
-        <ModuleGrid
-          title="Operación diaria"
-          description="Agenda, vacunas, brigadas y registro de pacientes como soporte secundario."
-          modules={secondaryModules}
-          variant="secondary"
-          resolveHref={resolveHref}
-        />
-
-        <ModuleGrid
-          title="Documentos controlados"
-          description={
-            consultasAprobadas > 0
-              ? 'Comparte PDF, email demo o WhatsApp solo desde consultas aprobadas.'
-              : 'Selecciona una consulta aprobada para generar o compartir documentos.'
-          }
-          modules={documentModules}
-          variant="document"
-          resolveHref={resolveHref}
-        />
-      </div>
+      <ModuleGrid
+        title="Operación diaria"
+        description="Agenda, vacunas, brigadas y registro de pacientes como soporte secundario."
+        modules={secondaryModules}
+        variant="secondary"
+        resolveHref={resolveHref}
+      />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.25fr_0.75fr]">
         <InsightPanel
           title="Consultas recientes"
-          description="Borradores, SOAP aprobados y acciones listas para PDF o compartir."
+          description="Acciones documentales compactas disponibles solo en consultas con SOAP aprobado."
           action={<Link to="/pacientes" className="text-sm font-black text-[var(--accent)]">Ver pacientes</Link>}
         >
           {consultas.length === 0 ? (
@@ -227,21 +263,11 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
           ) : (
             <div className="divide-y divide-slate-100">
               {consultas.slice(0, 5).map((consulta) => (
-                <Link
+                <ConsultaRecienteRow
                   key={consulta.id}
-                  to={`/pacientes/${consulta.pacienteId}/consultas/${consulta.id}`}
-                  className="flex items-center justify-between gap-4 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-black text-slate-900">{getPatientName(consulta.pacienteId)}</p>
-                    <p className="text-xs text-slate-500">{formatClinicalDateTime(consulta.fechaHora)}</p>
-                  </div>
-                  <span className={`rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide ${
-                    consulta.estado === 'aprobada' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
-                  }`}>
-                    {formatConsultaEstado(consulta.estado)}
-                  </span>
-                </Link>
+                  consulta={consulta}
+                  patientName={getPatientName(consulta.pacienteId)}
+                />
               ))}
             </div>
           )}

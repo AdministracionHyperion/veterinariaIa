@@ -36,6 +36,17 @@ export function resolveClinicalDocumentPath(
   return `/documentos?accion=${action}`;
 }
 
+export function consultaDetailPath(consulta: Pick<Consulta, 'id' | 'pacienteId'>): string {
+  return `/pacientes/${consulta.pacienteId}/consultas/${consulta.id}`;
+}
+
+export function consultaDocumentPath(
+  consulta: Pick<Consulta, 'id' | 'pacienteId'>,
+  action: ClinicalDocumentAction,
+): string {
+  return `${consultaDetailPath(consulta)}?documento=${action}`;
+}
+
 export function resolveModulePath(
   moduleId: string,
   defaultPath: string,
