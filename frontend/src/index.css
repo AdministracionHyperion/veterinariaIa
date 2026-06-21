@@ -701,6 +701,12 @@ body {
     border-color: color-mix(in srgb, var(--clinical-cyan) 18%, var(--border));
   }
 
+  .command-center-clinic-admin [aria-label="Resumen de negocio"] .metric-tile:nth-child(3) > div {
+    overflow-wrap: normal;
+    word-break: normal;
+    white-space: nowrap;
+  }
+
   .command-center-entity-admin .command-hero {
     border-color: color-mix(in srgb, var(--clinical-blue) 30%, rgba(255, 255, 255, 0.7));
     background:
