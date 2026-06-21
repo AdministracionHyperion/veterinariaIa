@@ -677,6 +677,18 @@ body {
     box-shadow: 0 14px 36px -32px rgba(7, 17, 31, 0.56);
   }
 
+  .command-center-clinical .command-hero {
+    border-color: color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.7));
+    background:
+      radial-gradient(circle at 86% 18%, rgba(14, 116, 144, 0.2), transparent 15rem),
+      radial-gradient(circle at 14% 10%, rgba(45, 212, 191, 0.18), transparent 14rem),
+      linear-gradient(135deg, #062722 0%, #0a4d43 52%, #123453 100%);
+  }
+
+  .command-center-clinical [aria-label="Prioridad clínica"] .premium-card {
+    border-color: color-mix(in srgb, var(--accent) 22%, var(--border));
+  }
+
   .clinical-chip {
     display: inline-flex;
     align-items: center;

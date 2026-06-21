@@ -243,12 +243,12 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
     pacientes.find((p) => p.id === pacienteId)?.especie ?? 'otro';
 
   return (
-    <CommandCenterShell testId="veterinario-command-center">
+    <CommandCenterShell testId="veterinario-command-center" className="command-center-clinical">
       <CommandHero
         variant="clinical"
         eyebrow="Centro clínico"
-        title={`Hola, ${nombre}. Empieza por una consulta, el SOAP o tus pacientes.`}
-        description="Prioriza atención clínica y revisión SOAP. PDF, email demo y WhatsApp seguro son acciones documentales controladas, no módulos independientes."
+        title={`${nombre}: consulta, SOAP y pacientes primero.`}
+        description="Flujo clínico directo para iniciar atención, revisar SOAP y abrir expedientes. PDF, email demo y WhatsApp seguro siguen como acciones documentales controladas."
         action={
           <>
             <PrimaryLink to="/pacientes" icon={<Mic className="h-4 w-4" />}>
@@ -272,7 +272,7 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
 
       <ModuleGrid
         title="Prioridad clínica"
-        description="Lo primero del día: iniciar consulta, revisar SOAP y abrir expedientes."
+        description="Lo primero del día: iniciar atención, revisar SOAP aprobado y abrir expedientes."
         modules={primaryModules}
         variant="primary"
         resolveHref={resolveHref}
