@@ -293,7 +293,7 @@ export function skipIfMissingCreds(testInfo: TestInfo, role: DemoRoleId): DemoCr
 
 export function createAuthedTest(role: DemoRoleId) {
   return base.extend<{ authedPage: Page }>({
-    authedPage: async ({ browser }, use, testInfo) => {
+    authedPage: async ({ browser }, providePage, testInfo) => {
       const creds = getDemoCredentials(role);
       const msg = missingCredentialsMessage(role);
       if (!creds || msg) {
@@ -319,7 +319,7 @@ export function createAuthedTest(role: DemoRoleId) {
         await context.storageState({ path: statePath });
       }
 
-      await use(page);
+      await providePage(page);
       await context.close();
     },
   });

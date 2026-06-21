@@ -28,7 +28,7 @@ import {
   obtenerConfiguracionPlataforma,
   type ActualizarSystemConfigInput,
 } from '../features/plataforma/api';
-import { useConfirm } from '../components/ui/Primitives';
+import { useConfirm } from '../components/ui/FeedbackContext';
 import { SuperAdminShell } from './superadmin/SuperAdminShell';
 import { SuperAdminOverview } from './superadmin/SuperAdminOverview';
 import { EntidadesPanel } from './superadmin/EntidadesPanel';

@@ -1,6 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import { estadoBadgeVariant, type BadgeVariant } from '../../shared/status';
+import {
+  ConfirmContext,
+  ToastContext,
+  type ConfirmOptions,
+  type ToastVariant,
+} from './FeedbackContext';
 
 // Primitivas UI Vethosia Clinical Command Center — tokens CSS, sin colores hardcodeados.
 
@@ -393,19 +399,11 @@ export const ActionBar: React.FC<{
 
 // ── Toast ────────────────────────────────────────────────────────────
 
-type ToastVariant = 'info' | 'success' | 'warn' | 'error';
-
 interface ToastItem {
   id: number;
   message: string;
   variant: ToastVariant;
 }
-
-interface ToastContextValue {
-  toast: (message: string, variant?: ToastVariant) => void;
-}
-
-const ToastContext = createContext<ToastContextValue | null>(null);
 
 const TOAST_ICON: Record<ToastVariant, React.ReactNode> = {
   info: <Info className="h-4 w-4" />,
@@ -500,27 +498,7 @@ export const ToastProvider: React.FC<React.PropsWithChildren> = ({ children }) =
   );
 };
 
-export const useToast = (): ToastContextValue => {
-  const ctx = useContext(ToastContext);
-  if (!ctx) throw new Error('useToast debe usarse dentro de ToastProvider');
-  return ctx;
-};
-
 // ── Confirm dialog ───────────────────────────────────────────────────
-
-interface ConfirmOptions {
-  title: string;
-  message: string;
-  confirmLabel?: string;
-  cancelLabel?: string;
-  variant?: 'danger' | 'primary';
-}
-
-interface ConfirmContextValue {
-  confirm: (options: ConfirmOptions) => Promise<boolean>;
-}
-
-const ConfirmContext = createContext<ConfirmContextValue | null>(null);
 
 export const ConfirmProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
   const [open, setOpen] = useState(false);
@@ -609,12 +587,6 @@ export const ConfirmProvider: React.FC<React.PropsWithChildren> = ({ children })
       )}
     </ConfirmContext.Provider>
   );
-};
-
-export const useConfirm = (): ConfirmContextValue => {
-  const ctx = useContext(ConfirmContext);
-  if (!ctx) throw new Error('useConfirm debe usarse dentro de ConfirmProvider');
-  return ctx;
 };
 
 export const UIProviders: React.FC<React.PropsWithChildren> = ({ children }) => (

@@ -13,7 +13,8 @@ import {
 } from './api';
 import { useMe } from '../tenant/hooks';
 import { puedeEliminar } from '../../lib/rbac';
-import { Card, Button, Badge, Skeleton, useConfirm } from '../../components/ui/Primitives';
+import { Card, Button, Badge, Skeleton } from '../../components/ui/Primitives';
+import { useConfirm } from '../../components/ui/FeedbackContext';
 import type { Paciente } from '../../types';
 import { etiquetaIntervalo, vacunasCatalogoPorEspecie } from './catalogo';
 

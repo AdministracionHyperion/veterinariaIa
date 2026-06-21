@@ -5,13 +5,13 @@ test.describe('E2E flujo clínico crítico R117 (IA mock local)', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       class FakeMediaRecorder {
-        static isTypeSupported(_mime: string) {
+        static isTypeSupported() {
           return true;
         }
         state = 'inactive';
         ondataavailable: ((ev: { data: Blob }) => void) | null = null;
         onstop: (() => void) | null = null;
-        constructor(_stream: unknown, _options?: unknown) {}
+        constructor() {}
         start() {
           this.state = 'recording';
         }

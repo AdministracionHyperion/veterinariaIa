@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { useNotificaciones } from '../features/notificaciones/hooks';
 import { etiquetaNotificacion, rutaNotificacion } from '../features/notificaciones/routing';
@@ -15,12 +15,7 @@ const NotificationBell: React.FC = () => {
   const [panelStyle, setPanelStyle] = useState<React.CSSProperties>({});
   const anchorRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-  const location = useLocation();
   const { data, noLeidas, marcarLeida, marcarTodas } = useNotificaciones();
-
-  useEffect(() => {
-    setAbierto(false);
-  }, [location.pathname]);
 
   useLayoutEffect(() => {
     if (!abierto || !anchorRef.current) return;

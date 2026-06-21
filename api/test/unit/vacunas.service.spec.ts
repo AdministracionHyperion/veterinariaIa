@@ -249,17 +249,36 @@ describe('VacunasService', () => {
     expect(aplicada.estado).toBe('al_dia');
   });
 
-  it('crea recordatorio interno al registrar vacuna proxima o vencida', async () => {
+  it('crea recordatorio interno proximo con fecha fija y dedupeKey estable', async () => {
     const { svc, notificaciones } = build();
     await svc.crear(
-      { pacienteId: 'p1', nombre: 'Rabia', proximaDosis: '2026-06-20' },
+      { pacienteId: 'p1', nombre: 'Rabia', proximaDosis: '2026-06-28' },
       user,
+      HOY,
     );
     expect(notificaciones.crear).toHaveBeenCalledWith(
       expect.objectContaining({
         tipo: 'vacunas_pendientes',
         destinatarioUid: 'u1',
-        dedupeKey: expect.stringContaining('proxima_a_vencer'),
+        titulo: 'Vacuna proxima a vencer',
+        dedupeKey: 'vacuna:v1:proxima_a_vencer:2026-06-28',
+      }),
+    );
+  });
+
+  it('crea recordatorio interno vencido con fecha fija y dedupeKey estable', async () => {
+    const { svc, notificaciones } = build();
+    await svc.crear(
+      { pacienteId: 'p1', nombre: 'Rabia', proximaDosis: '2026-06-13' },
+      user,
+      HOY,
+    );
+    expect(notificaciones.crear).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tipo: 'vacunas_pendientes',
+        destinatarioUid: 'u1',
+        titulo: 'Vacuna vencida',
+        dedupeKey: 'vacuna:v1:vencida:2026-06-13',
       }),
     );
   });

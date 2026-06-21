@@ -35,7 +35,7 @@ import ConsultaActions from '../features/consultas/components/ConsultaActions';
 import ColumnaIzquierda from '../features/consultas/components/ColumnaIzquierda';
 import PanelMedicamentos from '../features/consultas/components/PanelMedicamentos';
 import DiagnosticoEstructuradoPanel from '../features/consultas/components/DiagnosticoEstructuradoPanel';
-import { useToast, useConfirm } from '../components/ui/Primitives';
+import { useConfirm, useToast } from '../components/ui/FeedbackContext';
 import type { ClinicalDocumentAction } from '../lib/clinicalDocuments';
 
 const DOCUMENT_INTENT_COPY: Record<ClinicalDocumentAction, string> = {
