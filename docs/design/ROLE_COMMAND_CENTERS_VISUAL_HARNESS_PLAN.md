@@ -51,7 +51,7 @@ La config visual de Vite usara un plugin de alias solo para este harness. Los al
 Comando previsto:
 
 ```powershell
-npm exec --prefix frontend playwright test --config=playwright.visual.config.ts e2e/role-command-centers.visual.spec.ts
+npm exec --prefix frontend playwright test --config=playwright.role-command-centers.config.ts
 ```
 
 URLs locales previstas:
