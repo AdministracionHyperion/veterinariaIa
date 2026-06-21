@@ -25,7 +25,7 @@ Usar la opcion preferida con una pagina HTML test-only:
 - `frontend/e2e/visual-harness/main.tsx`
 - `frontend/e2e/visual-harness/fixtures.ts`
 - `frontend/vite.visual-harness.config.ts`
-- `frontend/playwright.visual.config.ts`
+- `frontend/playwright.role-command-centers.config.ts`
 - `frontend/e2e/role-command-centers.visual.spec.ts`
 
 La config visual de Vite usara un plugin de alias solo para este harness. Los aliases reemplazan auth, API client, Firebase y data legacy por mocks/fixtures locales. Asi se renderizan los command centers reales, pero sin tocar backend, emuladores, Firebase ni Auth.
@@ -44,14 +44,15 @@ La config visual de Vite usara un plugin de alias solo para este harness. Los al
 - No hay link desde `App.tsx`, rutas reales ni navbar.
 - La app normal usa `vite.config.ts`; el harness usa `vite.visual-harness.config.ts`.
 - `npm run build --prefix frontend` no usa la config visual.
-- Playwright visual usa `playwright.visual.config.ts`, sin `globalSetup` de e2e productivo.
+- Playwright visual usa `playwright.role-command-centers.config.ts`, sin `globalSetup` de e2e productivo.
 
 ## Como se ejecuta
 
 Comando previsto:
 
 ```powershell
-npm exec --prefix frontend playwright test --config=playwright.role-command-centers.config.ts
+cd frontend
+npm exec -- playwright test --config=playwright.role-command-centers.config.ts
 ```
 
 URLs locales previstas:
