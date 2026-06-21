@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { getModuleStatusLabel } from '../../lib/roleNavigation';
 import type { NavIcon, RoleModule } from '../../lib/rbac';
-import { SectionHeader } from '../../components/ui/Primitives';
+import { Badge, MetricTile, SectionHeader } from '../../components/ui/Primitives';
 
 const MODULE_ICON: Record<NavIcon, LucideIcon> = {
   dashboard: FileText,
@@ -39,14 +39,6 @@ export interface CommandStat {
   tone?: 'accent' | 'success' | 'warn' | 'info' | 'neutral';
 }
 
-const TONE_CLASS: Record<NonNullable<CommandStat['tone']>, string> = {
-  accent: 'bg-[var(--accent-soft)] text-[var(--accent)]',
-  success: 'bg-[var(--success-soft)] text-[var(--success)]',
-  warn: 'bg-[var(--warn-soft)] text-[var(--warn)]',
-  info: 'bg-[var(--info-soft)] text-[var(--info)]',
-  neutral: 'bg-slate-100 text-slate-600',
-};
-
 export const CommandCenterShell: React.FC<
   React.PropsWithChildren<{ testId: string; className?: string }>
 > = ({ testId, className = '', children }) => (
@@ -63,9 +55,9 @@ export const CommandHero: React.FC<{
   variant: 'clinical' | 'clinic' | 'entity' | 'platform';
 }> = ({ eyebrow, title, description, action, variant }) => {
   const elevatedHero = ['clinical', 'clinic', 'entity', 'platform'].includes(variant);
-  const variantClass = elevatedHero ? 'command-hero text-white' : 'premium-card bg-white';
-  const textClass = elevatedHero ? 'text-white/78' : 'text-slate-600';
-  const titleClass = elevatedHero ? 'text-white' : 'text-slate-950';
+  const variantClass = elevatedHero ? 'command-hero text-white' : 'premium-card bg-[var(--surface)]';
+  const textClass = elevatedHero ? 'text-white/78' : 'text-[var(--muted)]';
+  const titleClass = elevatedHero ? 'text-white' : 'text-[var(--text)]';
   const badgeClass =
     elevatedHero
       ? 'border-white/15 bg-white/10 text-white'
@@ -92,16 +84,14 @@ export const CommandHero: React.FC<{
 export const StatStrip: React.FC<{ stats: CommandStat[] }> = ({ stats }) => (
   <section aria-label="Indicadores principales" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
     {stats.map((stat) => (
-      <div key={stat.label} className="metric-tile p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">{stat.label}</p>
-            <strong className="mt-1 block text-2xl font-black text-slate-950">{stat.value}</strong>
-            {stat.hint ? <p className="mt-1 text-xs leading-5 text-slate-500">{stat.hint}</p> : null}
-          </div>
-          <span className={`h-2.5 w-2.5 rounded-full ${TONE_CLASS[stat.tone ?? 'accent']}`} />
-        </div>
-      </div>
+      <MetricTile
+        key={stat.label}
+        label={stat.label}
+        value={stat.value}
+        helper={stat.hint}
+        tone={stat.tone ?? 'accent'}
+        className="min-h-0 p-4"
+      />
     ))}
   </section>
 );
@@ -140,7 +130,7 @@ export const ModuleGrid: React.FC<{
   <section aria-label={title} className="space-y-4">
     <SectionHeader title={title} description={description} />
     {modules.length === 0 ? (
-      <div className="premium-card p-5 text-sm text-slate-500">{emptyText}</div>
+      <div className="premium-card p-5 text-sm text-[var(--muted)]">{emptyText}</div>
     ) : (
       <div className={GRID_CLASS[variant]}>
         {modules.map((module) => {
@@ -155,7 +145,7 @@ export const ModuleGrid: React.FC<{
             >
               <div className="flex h-full flex-col justify-between gap-4">
                 <div className="flex items-start gap-3 sm:gap-4">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_14%,transparent)] sm:h-12 sm:w-12">
+                  <div className="ui-metric-tile-icon shrink-0 sm:h-12 sm:w-12">
                     <Icon className="h-5 w-5" />
                   </div>
                   <div className="min-w-0">
@@ -164,17 +154,13 @@ export const ModuleGrid: React.FC<{
                         {module.label}
                       </h3>
                       {module.badge ? (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                          {module.badge}
-                        </span>
+                        <Badge estado={module.badge} size="sm">{module.badge}</Badge>
                       ) : null}
                       {module.status !== 'active' ? (
-                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
-                          {statusLabel}
-                        </span>
+                        <Badge estado={statusLabel} size="sm">{statusLabel}</Badge>
                       ) : null}
                     </div>
-                    <p className="mt-2 text-sm leading-5 text-slate-500">{module.description}</p>
+                    <p className="mt-2 text-sm leading-5 text-[var(--muted)]">{module.description}</p>
                   </div>
                 </div>
                 <span className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-[var(--accent)]">
@@ -213,7 +199,7 @@ export const CommandActionCard: React.FC<{
   const content = (
     <div className="flex h-full flex-col justify-between gap-4">
       <div className="flex items-start gap-3 sm:gap-4">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_14%,transparent)] sm:h-12 sm:w-12">
+        <div className="ui-metric-tile-icon shrink-0 sm:h-12 sm:w-12">
           {icon}
         </div>
         <div className="min-w-0">
@@ -222,17 +208,13 @@ export const CommandActionCard: React.FC<{
               {title}
             </h3>
             {badge ? (
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                {badge}
-              </span>
+              <Badge estado={badge} size="sm">{badge}</Badge>
             ) : null}
             {statusLabel ? (
-              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
-                {statusLabel}
-              </span>
+              <Badge estado={statusLabel} size="sm">{statusLabel}</Badge>
             ) : null}
           </div>
-          <p className="mt-2 text-sm leading-5 text-slate-500">{description}</p>
+          <p className="mt-2 text-sm leading-5 text-[var(--muted)]">{description}</p>
         </div>
       </div>
       {actionLabel ? (
@@ -264,8 +246,8 @@ export const InsightPanel: React.FC<{
   <section className="premium-card p-5">
     <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div>
-        <h2 className="text-base font-black text-slate-950">{title}</h2>
-        {description ? <p className="mt-1 text-sm leading-6 text-slate-500">{description}</p> : null}
+        <h2 className="text-base font-black text-[var(--text)]">{title}</h2>
+        {description ? <p className="mt-1 text-sm leading-6 text-[var(--muted)]">{description}</p> : null}
       </div>
       {action}
     </div>
@@ -280,7 +262,9 @@ export const PrimaryLink: React.FC<{
 }> = ({ to, children, icon }) => (
   <Link
     to={to}
-    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-black text-[var(--accent-contrast)] shadow-[var(--shadow-accent)] transition-all hover:brightness-95"
+    data-variant="primary"
+    data-size="md"
+    className="ui-button"
   >
     {icon}
     {children}
