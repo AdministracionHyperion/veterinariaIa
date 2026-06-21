@@ -43,6 +43,18 @@ Se cerraron los gates locales de Fase 0 sin deploy, push, secretos ni escrituras
 
 Detalle: `docs/qa/P0_GATE_EVIDENCE.md`.
 
+## Addendum Fase 1 - P0 clinico/legal - 2026-06-21
+
+Se cerraron localmente los bloqueos clinico-legales P0 sin deploy, push, secretos ni escrituras productivas:
+
+| ID | Estado posterior | Evidencia |
+|---|---|---|
+| P0-03 | Cerrado localmente. | `/v1/consultas/:id/aprobar` asigna `numeroHC` dentro de la transaccion de aprobacion, conserva HC existente, falla cerrado si no puede asignarlo y no duplica consumo por reintentos/concurrencia. |
+| P0-04 | Cerrado localmente para PDF individual. | PDF oficial server-side rechaza no aprobadas, rechaza HC vacio/`S/N`, exige matricula y firma textual/profesional, resuelve logo server-side con fallback controlado, omite secciones clinicas vacias y audita `download`, `whatsapp`, `email` por canal. |
+| P0-06 | Abierto. | No se ejecuto smoke multirol con dataset controlado ni se validaron cuentas productivas; no declarar demo-ready todavia. |
+
+Evidencia detallada: `docs/qa/P0_CLINICAL_LEGAL_EVIDENCE.md`.
+
 ## P1 antes de demo comercial
 
 | Area | Gap | Accion |
