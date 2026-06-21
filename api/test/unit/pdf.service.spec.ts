@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, UnprocessableEntityException } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 
 // pdfkit arrastra fontkit (datos de fuentes) que jest no resuelve; lo mockeamos con un
@@ -14,6 +14,7 @@ jest.mock('pdfkit', () => {
     moveDown: chain,
     rect: chain,
     roundedRect: chain,
+    image: chain,
     circle: chain,
     fill: chain,
     stroke: chain,
@@ -37,6 +38,7 @@ jest.mock('pdfkit', () => {
     moveDown = chain;
     rect = chain;
     roundedRect = chain;
+    image = chain;
     circle = chain;
     fill = chain;
     stroke = chain;
@@ -174,6 +176,7 @@ function build(consulta: ConsultaDoc, extraDocs: Record<string, Record<string, u
   const repo = { getById: jest.fn(async () => ({ ...consulta })) } as unknown as ConsultasRepository;
   const storage = {
     subirBuffer: jest.fn(async () => undefined),
+    descargar: jest.fn(async () => ({ buffer: Buffer.from('stored'), contentType: 'image/png' })),
     signedUrl: jest.fn(async (path: string) => `https://signed/${path}`),
   } as unknown as StorageService;
   const auditoria = { registrar: jest.fn(async () => ({ id: 'log1' })) } as unknown as AuditoriaService;
@@ -238,6 +241,8 @@ describe('PdfService', () => {
     expect(modelo.observaciones).toContain('Transcripción original');
     expect(modelo.examenesComplementarios).toBe('No documentado');
     expect(modelo.evolucion).toBe('No documentado');
+    expect(modelo.logo).toMatchObject({ source: 'fallback', label: 'Vethos AI' });
+    expect(modelo.firma).toMatchObject({ source: 'profesional_validada', texto: 'Dr(a). Dra' });
   });
 
   it('construirModelo usa No documentado cuando faltan campos', () => {
@@ -246,6 +251,7 @@ describe('PdfService', () => {
     expect(modelo.propietario.nombre).toBe('No documentado');
     expect(modelo.soap.subjetivo).toBe('No documentado');
     expect(modelo.matricula).toBe('No documentado');
+    expect(modelo.firma.texto).toBe('');
   });
 
   it('construirModelo usa analisis SOAP como fallback para consultas antiguas', () => {
@@ -334,6 +340,83 @@ describe('PdfService', () => {
     );
   });
 
+  it('rechaza aprobada sin HC oficial y no sube PDF incompleto', async () => {
+    const { svc, storage } = build(
+      { id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA', veterinarioId: 'u1' },
+      {
+        'consultas/c1': {
+          id: 'c1',
+          estado: 'aprobada',
+          pacienteId: 'p1',
+          orgId: 'orgA',
+          veterinarioId: 'u1',
+          motivo: 'tos',
+          soap: { subjetivo: 'Tos', objetivo: 'Normal', analisis: 'Control', plan: 'Reposo' },
+        },
+      },
+    );
+
+    await expect(svc.generar('c1', user)).rejects.toBeInstanceOf(UnprocessableEntityException);
+    await expect(svc.generar('c1', user)).rejects.toThrow('numeroHC');
+    expect(storage.subirBuffer).not.toHaveBeenCalled();
+  });
+
+  it('rechaza PDF oficial si falta matricula profesional', async () => {
+    const { svc, storage } = build(
+      { id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA', veterinarioId: 'u1' },
+      {
+        'veterinarios/u1': {
+          nombre: 'Dra. Sol',
+          veterinaria: 'VetSol',
+          sede: 'Principal',
+          ciudad: 'Bogotá',
+          telefono: '6011234567',
+        },
+      },
+    );
+
+    await expect(svc.generar('c1', user)).rejects.toThrow('matriculaProfesional');
+    expect(storage.subirBuffer).not.toHaveBeenCalled();
+  });
+
+  it('rechaza PDF oficial si falta firma textual/profesional validada', async () => {
+    const { svc, storage } = build(
+      { id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA', veterinarioId: 'u1' },
+      {
+        'veterinarios/u1': {
+          veterinaria: 'VetSol',
+          ciudad: 'Bogotá',
+          matriculaProfesional: 'MVZ-12345',
+        },
+      },
+    );
+
+    await expect(svc.generar('c1', user)).rejects.toThrow('firmaProfesional');
+    expect(storage.subirBuffer).not.toHaveBeenCalled();
+  });
+
+  it('resuelve logo configurado server-side sin exponer paths en el PDF', async () => {
+    const { svc, storage } = build(
+      { id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA', veterinarioId: 'u1' },
+      {
+        'organizaciones/orgA': {
+          nombre: 'Clínica VetSol',
+          ciudad: 'Bogotá',
+          logoUrl: 'logos/orgA/logo.png',
+        },
+      },
+    );
+
+    await svc.generar('c1', user);
+
+    expect(storage.descargar).toHaveBeenCalledWith('logos/orgA/logo.png');
+    expect(storage.subirBuffer).toHaveBeenCalledWith(
+      'historiales/orgA/c1.pdf',
+      expect.any(Buffer),
+      'application/pdf',
+    );
+  });
+
   it('historial completo solo incluye consultas aprobadas del scope clinico del paciente', async () => {
     delete process.env.FIRESTORE_EMULATOR_HOST;
     const { svc, storage, auditoria } = build(
@@ -363,6 +446,12 @@ describe('PdfService', () => {
           planOwnerType: 'entidad',
           planOwnerId: 'entA',
           propietario: { nombre: 'Ana', telefono: '300', email: 'ana@test.com' },
+        },
+        'veterinarios/vet1': {
+          nombre: 'Dra. Scope',
+          veterinaria: 'VetSol',
+          ciudad: 'Bogotá',
+          matriculaProfesional: 'MVZ-SCOPE',
         },
         'consultas/c-other-vet': {
           id: 'c-other-vet',

@@ -82,6 +82,32 @@ function modeloDatosFaltantes(): ModeloPdf {
   return svc.construirModelo({}, {}, {}, {});
 }
 
+function modeloClinicoSinSeccionesVacias(): ModeloPdf {
+  const base = modeloHc000002();
+  return {
+    ...base,
+    motivo: 'Control preventivo',
+    anamnesis: 'No documentado',
+    examenFisico: {
+      vitales: base.examenFisico.vitales.map((v) => ({ ...v, value: 'No documentado' })),
+      hallazgos: 'No documentado',
+    },
+    revisionSistemas: 'No documentado',
+    soap: {
+      subjetivo: 'No documentado',
+      objetivo: 'No documentado',
+      analisis: 'No documentado',
+      plan: 'No documentado',
+    },
+    diagnostico: 'No documentado',
+    examenesComplementarios: 'No documentado',
+    planTerapeutico: 'No documentado',
+    medicamentos: [],
+    evolucion: 'No documentado',
+    observaciones: 'No documentado',
+  };
+}
+
 function modeloHc000002Real(): ModeloPdf {
   const { consulta, paciente, vet, entidad } = hc000002Fixture;
   return svc.construirModelo(
@@ -289,6 +315,28 @@ describe('PdfService render (pdfkit real)', () => {
   it('render incluye acentos UTF-8/WinAnsi en Helvetica', async () => {
     const buffer = await renderPdf(modeloHc000002(), { compress: false });
     expect(pdfContainsAccentMarkers(buffer)).toBe(true);
+  });
+
+  it('render incluye matricula y firma profesional textual', async () => {
+    const buffer = await renderPdf(modeloHc000002(), { compress: false });
+    expect(pdfContainsPdfKitText(buffer, 'MVZ-99')).toBe(true);
+    expect(pdfContainsPdfKitText(buffer, 'Dr(a). Dr. Test')).toBe(true);
+    expect(pdfContainsPdfKitText(buffer, 'FIRMA DEL PROFESIONAL')).toBe(true);
+  });
+
+  it('render usa fallback controlado de marca cuando no hay logo configurado', async () => {
+    const buffer = await renderPdf(modeloHc000002(), { compress: false });
+    expect(pdfContainsPdfKitText(buffer, 'Vethos AI')).toBe(true);
+  });
+
+  it('render no imprime secciones clinicas dinamicas sin contenido', async () => {
+    const buffer = await renderPdf(modeloClinicoSinSeccionesVacias(), { compress: false });
+    expect(pdfContainsPdfKitText(buffer, 'Anamnesis')).toBe(false);
+    expect(pdfContainsPdfKitText(buffer, 'Signos vitales')).toBe(false);
+    expect(pdfContainsPdfKitText(buffer, 'Hallazgos del examen')).toBe(false);
+    expect(pdfContainsPdfKitText(buffer, 'Nota cl')).toBe(false);
+    expect(pdfContainsPdfKitText(buffer, 'Plan terap')).toBe(false);
+    expect(pdfContainsPdfKitText(buffer, 'Observaciones y anexos')).toBe(false);
   });
 
   it('HC000002 no genera páginas fantasma (contenido ~2 páginas → ≤3 páginas)', async () => {

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, UnprocessableEntityException } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
@@ -15,6 +15,7 @@ import {
   normalizarDiagnosticosEstructurados,
   textoDiagnosticoFallback,
 } from './diagnostico-estructurado';
+import { numeroHcValido } from './hc.service';
 
 const ND = 'No documentado';
 const EMPTY_FIELD = 'No registrado';
@@ -68,6 +69,18 @@ export interface VitalPdf {
   value: string;
 }
 
+export interface LogoPdf {
+  source: 'configured' | 'fallback';
+  label: string;
+  buffer?: Buffer;
+  contentType?: string;
+}
+
+export interface FirmaPdf {
+  source: 'perfil' | 'profesional_validada';
+  texto: string;
+}
+
 export interface ModeloPdf {
   entidad: {
     nombre: string;
@@ -75,6 +88,7 @@ export interface ModeloPdf {
     ciudad: string;
     telefono: string;
   };
+  logo: LogoPdf;
   numeroHC: string;
   fechaConsulta: string;
   fechaImpresion: string;
@@ -113,6 +127,7 @@ export interface ModeloPdf {
   observaciones: string;
   vetNombre: string;
   matricula: string;
+  firma: FirmaPdf;
   /** @deprecated Usar entidad.nombre; se mantiene por compatibilidad interna. */
   veterinaria: string;
   transcripcion: string;
@@ -161,6 +176,10 @@ export function displayPdfValue(value: string): string {
   return displayPdfSection(value);
 }
 
+function hasClinicalContent(value: string | undefined | null): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value !== ND && value !== EMPTY_FIELD && value !== EMPTY_SECTION;
+}
+
 // PDF server-side UNICO (pdfkit). Reglas: solo historias APROBADAS son exportables; el
 // almacenamiento esta aislado por tenant (historiales/{tenant}/{id}.pdf) y la exportacion
 // queda registrada en auditoria. construirModelo es puro (testeable sin pdfkit).
@@ -188,7 +207,12 @@ export class PdfService {
       this.leerDoc(COLLECTIONS.organizaciones, consulta.orgId),
     ]);
 
-    const modelo = this.construirModelo(consultaRaw, paciente, vet, entidad);
+    const modelo = await this.construirModeloOficial(
+      { ...consultaRaw, numeroHC: consultaRaw.numeroHC ?? consulta.numeroHC },
+      paciente,
+      vet,
+      entidad,
+    );
     const buffer = await this.render(modelo);
     const tenant = consulta.orgId ?? particionTenant(user, consulta);
     const path = `historiales/${tenant}/${consultaId}.pdf`;
@@ -227,10 +251,22 @@ export class PdfService {
     if (consulta.estado !== 'aprobada') {
       throw new BadRequestException('Solo se pueden exportar historias aprobadas.');
     }
+    const [consultaRaw, paciente, vet, entidad] = await Promise.all([
+      this.leerDoc(COLLECTIONS.consultas, consultaId),
+      this.leerDoc(COLLECTIONS.pacientes, consulta.pacienteId),
+      this.leerDoc(COLLECTIONS.veterinarios, consulta.veterinarioId),
+      this.leerDoc(COLLECTIONS.organizaciones, consulta.orgId),
+    ]);
+    const modelo = await this.construirModeloOficial(
+      { ...consultaRaw, numeroHC: consultaRaw.numeroHC ?? consulta.numeroHC },
+      paciente,
+      vet,
+      entidad,
+    );
     const tenant = consulta.orgId ?? particionTenant(user, consulta);
     const path = `historiales/${tenant}/${consultaId}.pdf`;
     const { buffer } = await this.storage.descargar(path);
-    const numero = consulta.numeroHC ?? consultaId;
+    const numero = modelo.numeroHC;
     return { buffer, filename: `HC_${numero}.pdf` };
   }
 
@@ -321,6 +357,12 @@ export class PdfService {
     const sexoRaw = typeof paciente.sexo === 'string' ? paciente.sexo : '';
     const estadoRepRaw =
       typeof paciente.estadoReproductivo === 'string' ? paciente.estadoReproductivo : '';
+    const vetNombre = str(vet.nombre, 'Veterinario');
+    const matricula =
+      typeof vet.matriculaProfesional === 'string' && vet.matriculaProfesional.trim()
+        ? vet.matriculaProfesional.trim()
+        : ND;
+    const firmaTexto = this.firmaProfesional(vet, vetNombre, matricula);
 
     return {
       entidad: {
@@ -329,7 +371,8 @@ export class PdfService {
         ciudad: ciudadEntidad,
         telefono: telefonoEntidad,
       },
-      numeroHC: str(consulta.numeroHC, 'S/N'),
+      logo: this.logoFallback(),
+      numeroHC: str(consulta.numeroHC, ''),
       fechaConsulta: formatFechaHora(consulta.fechaHora ?? consulta.creadoEn),
       fechaImpresion: formatFechaHora(new Date()),
       prioridad: PRIORIDAD_LABELS[prioridadRaw] ?? prioridadRaw,
@@ -370,14 +413,130 @@ export class PdfService {
       medicamentos,
       evolucion: ND,
       observaciones: observacionesPartes.length > 0 ? observacionesPartes.join('\n\n') : ND,
-      vetNombre: str(vet.nombre, 'Veterinario'),
-      matricula:
-        typeof vet.matriculaProfesional === 'string' && vet.matriculaProfesional.trim()
-          ? vet.matriculaProfesional.trim()
-          : ND,
+      vetNombre,
+      matricula,
+      firma: firmaTexto,
       veterinaria: nombreEntidad,
       transcripcion,
     };
+  }
+
+  private async construirModeloOficial(
+    consulta: Record<string, unknown>,
+    paciente: Record<string, unknown>,
+    vet: Record<string, unknown>,
+    entidad: Record<string, unknown> = {},
+  ): Promise<ModeloPdf> {
+    const modelo = this.construirModelo(consulta, paciente, vet, entidad);
+    modelo.logo = await this.resolverLogo(entidad, vet);
+    this.validarContratoOficial(modelo);
+    return modelo;
+  }
+
+  private validarContratoOficial(modelo: ModeloPdf): void {
+    const faltantes: string[] = [];
+    if (!numeroHcValido(modelo.numeroHC)) faltantes.push('numeroHC');
+    if (!hasClinicalContent(modelo.matricula)) faltantes.push('matriculaProfesional');
+    if (!hasClinicalContent(modelo.firma.texto)) faltantes.push('firmaProfesional');
+
+    if (faltantes.length > 0) {
+      throw new UnprocessableEntityException(
+        `PDF clinico oficial incompleto: faltan ${faltantes.join(', ')}.`,
+      );
+    }
+  }
+
+  private firmaProfesional(
+    vet: Record<string, unknown>,
+    vetNombre: string,
+    matricula: string,
+  ): FirmaPdf {
+    const firmaExplicita = this.firstString(
+      vet.firmaTexto,
+      vet.firmaProfesional,
+      vet.firmaDigitalTexto,
+      vet.firma,
+    );
+    if (firmaExplicita) {
+      return { source: 'perfil', texto: firmaExplicita };
+    }
+    if (hasClinicalContent(vetNombre) && vetNombre !== 'Veterinario' && hasClinicalContent(matricula)) {
+      return { source: 'profesional_validada', texto: `Dr(a). ${vetNombre}` };
+    }
+    return { source: 'profesional_validada', texto: '' };
+  }
+
+  private async resolverLogo(
+    entidad: Record<string, unknown>,
+    vet: Record<string, unknown>,
+  ): Promise<LogoPdf> {
+    const ref = this.firstString(
+      entidad.logoStoragePath,
+      entidad.logoPath,
+      entidad.logoUrl,
+      entidad.logo,
+      vet.logoStoragePath,
+      vet.logoPath,
+      vet.logoUrl,
+      vet.logo,
+    );
+    if (!ref) return this.logoFallback();
+
+    const storagePath = extraerStoragePathLogo(ref);
+    if (storagePath) {
+      try {
+        const { buffer, contentType } = await this.storage.descargar(storagePath);
+        return { source: 'configured', label: 'Logo institucional', buffer, contentType };
+      } catch {
+        return this.logoFallback();
+      }
+    }
+
+    const remoto = await this.descargarLogoRemoto(ref);
+    return remoto ?? this.logoFallback();
+  }
+
+  private async descargarLogoRemoto(ref: string): Promise<LogoPdf | null> {
+    if (!/^https:\/\//i.test(ref) || process.env.NODE_ENV === 'test') return null;
+    const fetchFn = (
+      globalThis as {
+        fetch?: (
+          input: string,
+          init?: Record<string, unknown>,
+        ) => Promise<{
+          ok: boolean;
+          headers: { get(name: string): string | null };
+          arrayBuffer(): Promise<ArrayBuffer>;
+        }>;
+      }
+    ).fetch;
+    if (!fetchFn) return null;
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 1500);
+    try {
+      const res = await fetchFn(ref, { signal: controller.signal });
+      if (!res.ok) return null;
+      const contentType = res.headers.get('content-type') ?? 'application/octet-stream';
+      if (!contentType.toLowerCase().startsWith('image/')) return null;
+      const buffer = Buffer.from(await res.arrayBuffer());
+      return { source: 'configured', label: 'Logo institucional', buffer, contentType };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  private logoFallback(): LogoPdf {
+    return { source: 'fallback', label: 'Vethos AI' };
+  }
+
+  private firstString(...values: unknown[]): string | null {
+    for (const value of values) {
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+    return null;
   }
 
   private parseMedicamentos(raw: unknown): MedicamentoPdf[] {
@@ -420,11 +579,16 @@ export class PdfService {
     }
 
     const orgId = (paciente.orgId as string | undefined) ?? user.orgId;
-    const [vet, entidad] = await Promise.all([
-      this.leerDoc(COLLECTIONS.veterinarios, (paciente.veterinarioId as string) ?? user.uid),
-      this.leerDoc(COLLECTIONS.organizaciones, orgId),
-    ]);
-    const modelos = aprobadasScope.map((c) => this.construirModelo(c, paciente, vet, entidad));
+    const entidad = await this.leerDoc(COLLECTIONS.organizaciones, orgId);
+    const modelos = await Promise.all(
+      aprobadasScope.map(async (c) => {
+        const vet = await this.leerDoc(
+          COLLECTIONS.veterinarios,
+          (c.veterinarioId as string | undefined) ?? (paciente.veterinarioId as string | undefined) ?? user.uid,
+        );
+        return this.construirModeloOficial(c, paciente, vet, entidad);
+      }),
+    );
     const buffer = await this.renderHistorial(modelos);
 
     const tenant = orgId ?? particionTenant(user, paciente as { orgId?: string; veterinarioId?: string });
@@ -514,7 +678,7 @@ class PdfLayout {
   }
 
   drawPortadaHistorial(cab: ModeloPdf | undefined, totalConsultas: number): void {
-    this.drawHeaderBand(cab?.entidad ?? { nombre: ND, sede: ND, ciudad: ND, telefono: ND });
+    this.drawHeaderBand(cab?.entidad ?? { nombre: ND, sede: ND, ciudad: ND, telefono: ND }, cab?.logo);
     this.y += 8;
     this.drawBlockTitle('Historial clínico completo');
     if (cab) {
@@ -541,7 +705,7 @@ class PdfLayout {
     this.y = this.doc.page.margins.top;
     this.resetCursor();
 
-    this.drawHeaderBand(m.entidad);
+    this.drawHeaderBand(m.entidad, m.logo);
     this.drawHcBanner(m.numeroHC, m.fechaConsulta, m.prioridad, opts?.tituloExtra);
     this.drawClinicalSummary(m);
 
@@ -567,65 +731,93 @@ class PdfLayout {
       ],
     );
 
-    this.drawSection('Anamnesis', () => {
-      this.drawParagraph(m.anamnesis);
-    });
+    if (hasClinicalContent(m.anamnesis)) {
+      this.drawSection('Anamnesis', () => {
+        this.drawParagraph(m.anamnesis);
+      });
+    }
 
-    this.drawSection('Examen físico', () => {
-      this.drawSubheading('Signos vitales y constantes');
-      this.drawVitalesCards(m.examenFisico.vitales);
-      this.y += 6;
-      this.drawSubheading('Hallazgos del examen');
-      this.drawParagraph(m.examenFisico.hallazgos);
-    });
-
-    this.drawSection('Revisión por sistemas', () => {
-      this.drawParagraph(m.revisionSistemas);
-    });
-
-    this.drawSection(
-      'Nota clínica SOAP',
-      () => {
-        this.drawSoapCards(m.soap);
-      },
-      { minFirstBlockHeight: this.measureSoapCardHeight(m.soap.subjetivo) },
-    );
-
-    this.drawSection(
-      'Diagnóstico',
-      () => {
-        this.drawHighlightBox(m.diagnostico, COLOR.brandDark, COLOR.brandLight);
-      },
-      { minFirstBlockHeight: this.measureHighlightBoxHeight(m.diagnostico) },
-    );
-
-    this.drawSection('Exámenes complementarios', () => {
-      this.drawParagraph(m.examenesComplementarios);
-    });
-
-    this.drawSection(
-      'Plan terapéutico',
-      () => {
-        this.drawHighlightBox(m.planTerapeutico, COLOR.brandDark, COLOR.brandLight);
-        if (m.medicamentos.length > 0) {
-          this.y += 8;
-          this.ensureSpaceForSubsection(this.measureMedicamentoCardHeight(m.medicamentos[0]));
-          this.drawSubheading('Medicamentos prescritos');
-          this.drawMedicamentosCards(m.medicamentos);
+    const vitales = m.examenFisico.vitales.filter((v) => hasClinicalContent(v.value));
+    const tieneHallazgos = hasClinicalContent(m.examenFisico.hallazgos);
+    if (vitales.length > 0 || tieneHallazgos) {
+      this.drawSection('Examen físico', () => {
+        if (vitales.length > 0) {
+          this.drawSubheading('Signos vitales y constantes');
+          this.drawVitalesCards(vitales);
+          this.y += 6;
         }
-      },
-      { minFirstBlockHeight: this.measureHighlightBoxHeight(m.planTerapeutico) },
-    );
+        if (tieneHallazgos) {
+          this.drawSubheading('Hallazgos del examen');
+          this.drawParagraph(m.examenFisico.hallazgos);
+        }
+      });
+    }
 
-    if (m.evolucion !== ND) {
+    if (hasClinicalContent(m.revisionSistemas)) {
+      this.drawSection('Revisión por sistemas', () => {
+        this.drawParagraph(m.revisionSistemas);
+      });
+    }
+
+    const soapCards = this.soapCards(m.soap);
+    if (soapCards.length > 0) {
+      this.drawSection(
+        'Nota clínica SOAP',
+        () => {
+          this.drawSoapCards(soapCards);
+        },
+        { minFirstBlockHeight: this.measureSoapCardHeight(soapCards[0].text) },
+      );
+    }
+
+    if (hasClinicalContent(m.diagnostico)) {
+      this.drawSection(
+        'Diagnóstico',
+        () => {
+          this.drawHighlightBox(m.diagnostico, COLOR.brandDark, COLOR.brandLight);
+        },
+        { minFirstBlockHeight: this.measureHighlightBoxHeight(m.diagnostico) },
+      );
+    }
+
+    if (hasClinicalContent(m.examenesComplementarios)) {
+      this.drawSection('Exámenes complementarios', () => {
+        this.drawParagraph(m.examenesComplementarios);
+      });
+    }
+
+    const tienePlan = hasClinicalContent(m.planTerapeutico);
+    if (tienePlan || m.medicamentos.length > 0) {
+      this.drawSection(
+        'Plan terapéutico',
+        () => {
+          if (tienePlan) this.drawHighlightBox(m.planTerapeutico, COLOR.brandDark, COLOR.brandLight);
+          if (m.medicamentos.length > 0) {
+            this.y += 8;
+            this.ensureSpaceForSubsection(this.measureMedicamentoCardHeight(m.medicamentos[0]));
+            this.drawSubheading('Medicamentos prescritos');
+            this.drawMedicamentosCards(m.medicamentos);
+          }
+        },
+        {
+          minFirstBlockHeight: tienePlan
+            ? this.measureHighlightBoxHeight(m.planTerapeutico)
+            : this.measureMedicamentoCardHeight(m.medicamentos[0]),
+        },
+      );
+    }
+
+    if (hasClinicalContent(m.evolucion)) {
       this.drawSection('Evolución', () => {
         this.drawParagraph(m.evolucion);
       });
     }
 
-    this.drawSection('Observaciones y anexos', () => {
-      this.drawParagraph(m.observaciones);
-    });
+    if (hasClinicalContent(m.observaciones)) {
+      this.drawSection('Observaciones y anexos', () => {
+        this.drawParagraph(m.observaciones);
+      });
+    }
 
     this.drawSignatureSection(m);
   }
@@ -732,14 +924,14 @@ class PdfLayout {
 
   /** Altura total del primer bloque SOAP (card + gap) para el orphan guard del título de sección. */
   private measureSoapCardHeight(text: string): number {
-    const body = displayPdfSection(text);
+    const body = text;
     this.doc.font('Helvetica').fontSize(8.5);
     const bodyH = this.doc.heightOfString(body, { width: this.contentWidth - 28, lineGap: 2 });
     return bodyH + 24 + PDF_SOAP_CARD_TRAILING_GAP;
   }
 
   private measureHighlightBoxHeight(text: string): number {
-    const content = displayPdfSection(text);
+    const content = text;
     this.doc.font('Helvetica').fontSize(9);
     const bodyH = this.doc.heightOfString(content, { width: this.contentWidth - 24, lineGap: 2 });
     return bodyH + 18;
@@ -749,13 +941,7 @@ class PdfLayout {
     const pad = 10;
     const labelW = 68;
     const valueW = this.contentWidth - pad * 2 - labelW - 4;
-    const rows: [string, string][] = [
-      ['Dosis', med.dosis],
-      ['Vía', med.via],
-      ['Frecuencia', med.frecuencia],
-      ['Duración', med.duracion],
-    ];
-    if (med.indicacion !== ND) rows.push(['Indicación', med.indicacion]);
+    const rows = this.medicamentoRows(med);
 
     this.doc.font('Helvetica-Bold').fontSize(9);
     const titleH = this.doc.heightOfString(med.nombre, { width: this.contentWidth - pad * 2 });
@@ -818,14 +1004,14 @@ class PdfLayout {
 
     if (inline) {
       this.y += PDF_SIGNATURE_SECTION_PADDING;
-      this.drawProfessionalSignature(m.vetNombre, m.matricula, m.entidad.nombre, m.fechaImpresion, {
+      this.drawProfessionalSignature(m.vetNombre, m.matricula, m.firma, m.entidad.nombre, m.fechaImpresion, {
         compact: true,
       });
       this.y += 4;
     } else {
       this.y += PDF_SIGNATURE_SECTION_PADDING;
       this.drawBlockTitle('Firma del profesional');
-      this.drawProfessionalSignature(m.vetNombre, m.matricula, m.entidad.nombre, m.fechaImpresion, {
+      this.drawProfessionalSignature(m.vetNombre, m.matricula, m.firma, m.entidad.nombre, m.fechaImpresion, {
         compact,
       });
       this.y += PDF_SIGNATURE_SECTION_PADDING;
@@ -872,16 +1058,16 @@ class PdfLayout {
     this.resetCursor();
   }
 
-  private drawHeaderBand(entidad: ModeloPdf['entidad']): void {
+  private drawHeaderBand(entidad: ModeloPdf['entidad'], logo?: LogoPdf): void {
     const bandH = 62;
     this.doc.save();
     this.doc.rect(0, 0, this.pageWidth, bandH).fill(COLOR.brand);
     this.doc.rect(0, bandH - 3, this.pageWidth, 3).fill(COLOR.brandDark);
 
-    this.doc.fillColor(COLOR.white).font('Helvetica-Bold').fontSize(22);
-    this.doc.text('Vethos AI', this.left, 12);
+    this.drawLogoMark(logo);
+
     this.doc.font('Helvetica').fontSize(8.5);
-    this.doc.text('Historia clínica veterinaria', this.left, 36);
+    this.doc.text('Historia clínica veterinaria', this.left, 42);
 
     const badgeW = 88;
     const badgeX = this.left + 130;
@@ -911,6 +1097,31 @@ class PdfLayout {
     this.doc.restore();
     this.y = bandH + 14;
     this.resetCursor();
+  }
+
+  private drawLogoMark(logo?: LogoPdf): void {
+    const x = this.left;
+    const y = 10;
+    const w = 112;
+    const h = 28;
+    const image = (
+      this.doc as PDFKit.PDFDocument & {
+        image?: (src: Buffer, x?: number, y?: number, options?: Record<string, unknown>) => PDFKit.PDFDocument;
+      }
+    ).image;
+
+    if (logo?.source === 'configured' && logo.buffer && typeof image === 'function') {
+      try {
+        image.call(this.doc, logo.buffer, x, y, { fit: [w, h], align: 'left', valign: 'center' });
+        return;
+      } catch {
+        // Un logo corrupto o no soportado no debe romper la emisión oficial.
+      }
+    }
+
+    this.doc.roundedRect(x, y, w, h, 4).fill(COLOR.brandDark);
+    this.doc.fillColor(COLOR.white).font('Helvetica-Bold').fontSize(15);
+    this.doc.text('Vethos AI', x + 8, y + 7, { width: w - 16, height: h - 10 });
   }
 
   private drawContinuationHeader(): void {
@@ -965,7 +1176,9 @@ class PdfLayout {
       { label: 'Prioridad', value: m.prioridad },
       { label: 'Diagnóstico', value: m.diagnostico },
       { label: 'Plan', value: m.planTerapeutico },
-    ];
+    ].filter((tile) => hasClinicalContent(tile.value));
+    if (tiles.length === 0) return;
+
     const gap = 10;
     const tileW = (this.contentWidth - gap) / 2;
     const padX = 10;
@@ -974,14 +1187,16 @@ class PdfLayout {
 
     this.doc.font('Helvetica').fontSize(8.5);
     const tileHeights = tiles.map((tile) => {
-      const content = displayPdfSection(tile.value);
+      const content = tile.value;
       const bodyH = this.doc.heightOfString(content, { width: tileW - padX * 2, lineGap: 1 });
       return Math.max(36, padTop + labelH + bodyH + 8);
     });
+    const rowHeights: number[] = [];
+    for (let i = 0; i < tiles.length; i += 2) {
+      rowHeights.push(Math.max(tileHeights[i], tileHeights[i + 1] ?? 0));
+    }
 
-    const row0H = Math.max(tileHeights[0], tileHeights[1]);
-    const row1H = Math.max(tileHeights[2], tileHeights[3]);
-    const gridH = row0H + gap + row1H;
+    const gridH = rowHeights.reduce((total, h) => total + h, 0) + gap * (rowHeights.length - 1);
     this.ensureSpace(gridH + 24);
 
     this.drawBlockTitle('Resumen clínico');
@@ -990,16 +1205,16 @@ class PdfLayout {
       const col = idx % 2;
       const row = Math.floor(idx / 2);
       const x = this.left + col * (tileW + gap);
-      const y = this.y + (row === 0 ? 0 : row0H + gap);
-      const tileH = row === 0 ? row0H : row1H;
-      const content = displayPdfSection(tile.value);
+      const y = this.y + rowHeights.slice(0, row).reduce((total, h) => total + h + gap, 0);
+      const tileH = rowHeights[row];
+      const content = tile.value;
 
       this.doc.save();
       this.doc.roundedRect(x, y, tileW, tileH, 5).fill(COLOR.white);
       this.doc.roundedRect(x, y, tileW, tileH, 5).strokeColor(COLOR.borderLight).lineWidth(0.5).stroke();
       this.doc.fillColor(COLOR.muted).font('Helvetica-Bold').fontSize(7);
       this.doc.text(tile.label.toUpperCase(), x + padX, y + padTop, { width: tileW - padX * 2 });
-      this.doc.fillColor(tile.value === ND ? COLOR.muted : COLOR.text).font('Helvetica').fontSize(8.5);
+      this.doc.fillColor(COLOR.text).font('Helvetica').fontSize(8.5);
       this.doc.text(content, x + padX, y + padTop + labelH, {
         width: tileW - padX * 2,
         lineGap: 1,
@@ -1141,13 +1356,7 @@ class PdfLayout {
     const valueW = this.contentWidth - pad * 2 - labelW - 4;
 
     meds.forEach((m, idx) => {
-      const rows: [string, string][] = [
-        ['Dosis', m.dosis],
-        ['Vía', m.via],
-        ['Frecuencia', m.frecuencia],
-        ['Duración', m.duracion],
-      ];
-      if (m.indicacion !== ND) rows.push(['Indicación', m.indicacion]);
+      const rows = this.medicamentoRows(m);
 
       this.doc.font('Helvetica-Bold').fontSize(9);
       const titleH = this.doc.heightOfString(m.nombre, { width: this.contentWidth - pad * 2 });
@@ -1190,16 +1399,29 @@ class PdfLayout {
     this.resetCursor();
   }
 
-  private drawSoapCards(soap: ModeloPdf['soap']): void {
-    const cards: { letter: string; title: string; text: string }[] = [
+  private soapCards(soap: ModeloPdf['soap']): { letter: string; title: string; text: string }[] {
+    return [
       { letter: 'S', title: 'Subjetivo', text: soap.subjetivo },
       { letter: 'O', title: 'Objetivo', text: soap.objetivo },
       { letter: 'A', title: 'Análisis', text: soap.analisis },
       { letter: 'P', title: 'Plan', text: soap.plan },
-    ];
+    ].filter((card) => hasClinicalContent(card.text));
+  }
 
+  private medicamentoRows(med: MedicamentoPdf): [string, string][] {
+    const rows: [string, string][] = [
+      ['Dosis', med.dosis],
+      ['Vía', med.via],
+      ['Frecuencia', med.frecuencia],
+      ['Duración', med.duracion],
+      ['Indicación', med.indicacion],
+    ];
+    return rows.filter(([, value]) => hasClinicalContent(value));
+  }
+
+  private drawSoapCards(cards: { letter: string; title: string; text: string }[]): void {
     cards.forEach((card) => {
-      const body = displayPdfSection(card.text);
+      const body = card.text;
       this.doc.font('Helvetica').fontSize(8.5);
       const bodyH = this.doc.heightOfString(body, { width: this.contentWidth - 28, lineGap: 2 });
       const cardH = bodyH + 24;
@@ -1216,7 +1438,7 @@ class PdfLayout {
 
       this.doc.fillColor(COLOR.brandDark).font('Helvetica-Bold').fontSize(8.5);
       this.doc.text(`${card.letter} · ${card.title}`, this.left + 12, this.y + 8);
-      this.doc.fillColor(card.text === ND ? COLOR.muted : COLOR.text).font('Helvetica').fontSize(8.5);
+      this.doc.fillColor(COLOR.text).font('Helvetica').fontSize(8.5);
       this.doc.text(body, this.left + 12, this.y + 22, {
         width: this.contentWidth - 28,
         lineGap: 2,
@@ -1266,6 +1488,7 @@ class PdfLayout {
   private drawProfessionalSignature(
     vetNombre: string,
     matricula: string,
+    firma: FirmaPdf,
     entidad: string,
     fechaEmision: string,
     opts?: { compact?: boolean },
@@ -1302,7 +1525,7 @@ class PdfLayout {
       .stroke();
 
     this.doc.fillColor(COLOR.text).font('Helvetica-Bold').fontSize(nameSize);
-    this.doc.text(`Dr(a). ${vetNombre}`, this.left + padX, this.y + nameY);
+    this.doc.text(firma.texto || `Dr(a). ${vetNombre}`, this.left + padX, this.y + nameY);
     this.doc.font('Helvetica').fontSize(metaSize).fillColor(COLOR.muted);
     this.doc.text(`Matrícula: ${displayPdfField(matricula)}`, this.left + padX, this.y + metaStartY);
     this.doc.text(`Entidad: ${displayPdfField(entidad)}`, this.left + padX, this.y + metaStartY + metaGap);
@@ -1374,6 +1597,23 @@ function calcEdad(fechaNacimiento: unknown, edadRaw: unknown): string {
     (hoy.getMonth() === nacimiento.getMonth() && hoy.getDate() >= nacimiento.getDate());
   if (!yaCumplio) anios -= 1;
   return `${Math.max(anios, 0)} años`;
+}
+
+function extraerStoragePathLogo(ref: string): string | null {
+  const trimmed = ref.trim();
+  if (/^logos\//.test(trimmed) || /^branding\//.test(trimmed)) return trimmed;
+  const gsMatch = /^gs:\/\/[^/]+\/(.+)$/i.exec(trimmed);
+  if (gsMatch?.[1]) return decodeURIComponent(gsMatch[1]);
+
+  try {
+    const url = new URL(trimmed);
+    const encodedPath = url.pathname.match(/\/o\/([^/]+)/)?.[1];
+    if (!encodedPath) return null;
+    const storagePath = decodeURIComponent(encodedPath);
+    return /^logos\//.test(storagePath) || /^branding\//.test(storagePath) ? storagePath : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Cuenta páginas en un buffer PDF (utilidad de tests). */
