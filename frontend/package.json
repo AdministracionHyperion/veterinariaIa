@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/verify-prod-build.mjs",
+    "build": "tsc -b && npm run guard:commercial-client-boundaries && vite build && node scripts/verify-prod-build.mjs",
+    "guard:commercial-client-boundaries": "node scripts/guard-commercial-client-boundaries.mjs",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "preview": "vite preview",
