@@ -91,6 +91,16 @@ function build() {
   return { svc, repo, pacientes, notificaciones };
 }
 
+async function withSystemTime<T>(now: Date, action: () => Promise<T>): Promise<T> {
+  jest.useFakeTimers();
+  jest.setSystemTime(now);
+  try {
+    return await action();
+  } finally {
+    jest.useRealTimers();
+  }
+}
+
 describe('VacunasService', () => {
   it('crear devuelve la vacuna con estado calculado', async () => {
     const { svc } = build();
@@ -251,10 +261,11 @@ describe('VacunasService', () => {
 
   it('crea recordatorio interno proximo con fecha fija y dedupeKey estable', async () => {
     const { svc, notificaciones } = build();
-    await svc.crear(
-      { pacienteId: 'p1', nombre: 'Rabia', proximaDosis: '2026-06-28' },
-      user,
-      HOY,
+    await withSystemTime(HOY, () =>
+      svc.crear(
+        { pacienteId: 'p1', nombre: 'Rabia', proximaDosis: '2026-06-28' },
+        user,
+      ),
     );
     expect(notificaciones.crear).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -268,10 +279,11 @@ describe('VacunasService', () => {
 
   it('crea recordatorio interno vencido con fecha fija y dedupeKey estable', async () => {
     const { svc, notificaciones } = build();
-    await svc.crear(
-      { pacienteId: 'p1', nombre: 'Rabia', proximaDosis: '2026-06-13' },
-      user,
-      HOY,
+    await withSystemTime(HOY, () =>
+      svc.crear(
+        { pacienteId: 'p1', nombre: 'Rabia', proximaDosis: '2026-06-13' },
+        user,
+      ),
     );
     expect(notificaciones.crear).toHaveBeenCalledWith(
       expect.objectContaining({
