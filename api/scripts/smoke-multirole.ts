@@ -165,6 +165,15 @@ async function assertAuditChannels(
   }
 }
 
+function asArray(res: AxiosResponse, label: string): Record<string, unknown>[] {
+  assertCondition(Array.isArray(res.data), `${label}: respuesta no es lista.`);
+  return res.data as Record<string, unknown>[];
+}
+
+function assertContainsId(items: Record<string, unknown>[], id: string, label: string): void {
+  assertCondition(items.some((item) => item.id === id), `${label}: no contiene id=${id}`);
+}
+
 async function smokeVeterinario(ctx: SmokeContext): Promise<void> {
   const client = await loginRole(ctx, 'veterinario');
   const consultaPath = `/v1/consultas/${SMOKE_IDS.consultaId}`;
@@ -255,6 +264,104 @@ async function smokeVeterinario(ctx: SmokeContext): Promise<void> {
   console.log(`[smoke:multirol] veterinario contrato clinico OK numeroHC=${numeroHC}`);
 }
 
+async function smokeAdminVeterinaria(ctx: SmokeContext): Promise<void> {
+  const client = await loginRole(ctx, 'admin_veterinaria');
+
+  const permisos = await client.get('/v1/backoffice/permisos');
+  assertStatus(permisos, 200, 'admin_veterinaria permisos');
+  assertCondition(permisos.data?.rol === 'admin_veterinaria', 'Permisos no reconocen admin_veterinaria.');
+  assertCondition(permisos.data?.alcance === 'veterinaria', 'Admin veterinaria no queda en alcance veterinaria.');
+
+  const veterinaria = await client.get('/v1/backoffice/veterinaria');
+  assertStatus(veterinaria, 200, 'admin_veterinaria veterinaria actual');
+  assertCondition(veterinaria.data?.id === SMOKE_IDS.veterinariaId, 'Admin veterinaria ve otra veterinaria.');
+
+  const miembros = await client.get('/v1/backoffice/miembros');
+  assertStatus(miembros, 200, 'admin_veterinaria miembros');
+  const miembrosList = asArray(miembros, 'admin_veterinaria miembros');
+  assertContainsId(miembrosList, 'm_smoke_veterinario_20260621', 'admin_veterinaria miembros');
+  assertContainsId(miembrosList, 'm_smoke_admin_veterinaria_20260621', 'admin_veterinaria miembros');
+  assertCondition(
+    !miembrosList.some((m) => m.id === 'm_smoke_admin_entidad_20260621'),
+    'Admin veterinaria no debe ver admin entidad como miembro propio de sede.',
+  );
+
+  const consumos = await client.get('/v1/backoffice/consumos');
+  assertStatus(consumos, 200, 'admin_veterinaria consumos');
+  assertCondition(asArray(consumos, 'admin_veterinaria consumos').length > 0, 'Admin veterinaria no ve consumo.');
+
+  await expectStatus(() => client.get('/v1/backoffice/auditoria'), [403], 'admin_veterinaria sin auditoria global');
+  console.log('[smoke:multirol] admin_veterinaria OK');
+}
+
+async function smokeAdminEntidad(ctx: SmokeContext): Promise<void> {
+  const client = await loginRole(ctx, 'admin_entidad');
+
+  const permisos = await client.get('/v1/backoffice/permisos');
+  assertStatus(permisos, 200, 'admin_entidad permisos');
+  assertCondition(permisos.data?.rol === 'admin_entidad', 'Permisos no reconocen admin_entidad.');
+  assertCondition(permisos.data?.alcance === 'entidad', 'Admin entidad no queda en alcance entidad.');
+
+  const entidad = await client.get('/v1/backoffice/entidad');
+  assertStatus(entidad, 200, 'admin_entidad entidad actual');
+  assertCondition(entidad.data?.id === SMOKE_IDS.entidadId, 'Admin entidad ve otra entidad.');
+
+  const veterinarias = await client.get('/v1/backoffice/veterinarias');
+  assertStatus(veterinarias, 200, 'admin_entidad veterinarias');
+  assertContainsId(asArray(veterinarias, 'admin_entidad veterinarias'), SMOKE_IDS.veterinariaId, 'admin_entidad veterinarias');
+
+  const miembros = await client.get('/v1/backoffice/miembros');
+  assertStatus(miembros, 200, 'admin_entidad miembros');
+  const miembrosList = asArray(miembros, 'admin_entidad miembros');
+  assertContainsId(miembrosList, 'm_smoke_veterinario_20260621', 'admin_entidad miembros');
+  assertContainsId(miembrosList, 'm_smoke_admin_veterinaria_20260621', 'admin_entidad miembros');
+  assertContainsId(miembrosList, 'm_smoke_admin_entidad_20260621', 'admin_entidad miembros');
+
+  const consumos = await client.get('/v1/backoffice/consumos');
+  assertStatus(consumos, 200, 'admin_entidad consumos');
+  assertCondition(asArray(consumos, 'admin_entidad consumos').length > 0, 'Admin entidad no ve consumo agregado.');
+
+  await expectStatus(() => client.get('/v1/backoffice/auditoria'), [403], 'admin_entidad sin auditoria global');
+  console.log('[smoke:multirol] admin_entidad OK');
+}
+
+async function smokeSuperadmin(ctx: SmokeContext): Promise<void> {
+  const client = await loginRole(ctx, 'superadmin');
+
+  const permisos = await client.get('/v1/backoffice/permisos');
+  assertStatus(permisos, 200, 'superadmin permisos');
+  assertCondition(permisos.data?.rol === 'superadmin', 'Permisos no reconocen superadmin V2.');
+  assertCondition(permisos.data?.alcance === 'global', 'Superadmin no queda en alcance global.');
+
+  const entidades = await client.get('/v1/backoffice/entidades');
+  assertStatus(entidades, 200, 'superadmin entidades');
+  assertContainsId(asArray(entidades, 'superadmin entidades'), SMOKE_IDS.entidadId, 'superadmin entidades');
+
+  const veterinarias = await client.get('/v1/backoffice/veterinarias');
+  assertStatus(veterinarias, 200, 'superadmin veterinarias');
+  assertContainsId(asArray(veterinarias, 'superadmin veterinarias'), SMOKE_IDS.veterinariaId, 'superadmin veterinarias');
+
+  const miembros = await client.get('/v1/backoffice/miembros');
+  assertStatus(miembros, 200, 'superadmin miembros');
+  const miembrosList = asArray(miembros, 'superadmin miembros');
+  assertContainsId(miembrosList, 'm_smoke_veterinario_20260621', 'superadmin miembros');
+  assertContainsId(miembrosList, 'm_smoke_admin_veterinaria_20260621', 'superadmin miembros');
+  assertContainsId(miembrosList, 'm_smoke_admin_entidad_20260621', 'superadmin miembros');
+
+  const auditoria = await client.get('/v1/backoffice/auditoria');
+  assertStatus(auditoria, 200, 'superadmin auditoria global');
+  assertCondition(asArray(auditoria, 'superadmin auditoria').length > 0, 'Superadmin no ve auditoria global.');
+
+  await expectStatus(() => client.get('/v1/pacientes'), [403], 'superadmin sin tenant clinico normal');
+  console.log('[smoke:multirol] superadmin role=superadmin OK');
+}
+
+async function smokeAdminRoles(ctx: SmokeContext): Promise<void> {
+  await smokeAdminVeterinaria(ctx);
+  await smokeAdminEntidad(ctx);
+  await smokeSuperadmin(ctx);
+}
+
 async function main(): Promise<void> {
   const app = initAdmin();
   const ctx: SmokeContext = { db: app.firestore(), calls: [], evidence: [] };
@@ -262,9 +369,10 @@ async function main(): Promise<void> {
   const health = await apiClient(ctx).get('/v1/health');
   assertStatus(health, 200, 'health');
   await smokeVeterinario(ctx);
+  await smokeAdminRoles(ctx);
   assertV1Calls(ctx);
 
-  console.log('[smoke:multirol] OK veterinario.');
+  console.log('[smoke:multirol] OK veterinario + roles administrativos.');
 }
 
 main().catch((err) => {
