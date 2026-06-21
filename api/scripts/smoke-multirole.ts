@@ -13,6 +13,7 @@ import {
   type SmokeUserKey,
   type SmokeUserFixture,
 } from './smoke-multirole-fixture';
+import { consumoDocId, periodoActual } from '../src/common/firebase/collections';
 
 const API_BASE = (process.env.SMOKE_API_BASE ?? process.env.E2E_API_BASE ?? 'http://127.0.0.1:8081').replace(/\/$/, '');
 const AUTH_EMULATOR = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099';
@@ -362,6 +363,61 @@ async function smokeAdminRoles(ctx: SmokeContext): Promise<void> {
   await smokeSuperadmin(ctx);
 }
 
+async function smokeSystemJobs(ctx: SmokeContext): Promise<void> {
+  const workerSecret = process.env.SMOKE_WORKER_SECRET ?? process.env.IA_WORKER_SECRET;
+  assertCondition(
+    workerSecret && workerSecret.length >= 16,
+    'SMOKE_WORKER_SECRET o IA_WORKER_SECRET local requerido para validar WorkerGuard.',
+  );
+
+  const client = apiClient(ctx);
+  const jobsPath = '/v1/sistema/jobs/run';
+  await expectStatus(() => client.post(jobsPath, {}), [401], 'jobs bloqueado sin worker secret');
+  await expectStatus(
+    () => client.post(jobsPath, {}, { headers: { 'x-worker-secret': 'wrong-local-smoke-secret' } }),
+    [401],
+    'jobs bloqueado con worker secret incorrecto',
+  );
+
+  const run = await client.post(jobsPath, {}, { headers: { 'x-worker-secret': workerSecret } });
+  assertStatus(run, 200, 'jobs con worker secret local');
+  assertCondition(run.data?.errors === 0, `Jobs reporto errores: ${JSON.stringify(run.data?.errorDetails ?? [])}`);
+  assertCondition(Array.isArray(run.data?.events), 'Jobs no devolvio lista de eventos.');
+  const events = run.data.events as Array<Record<string, unknown>>;
+  const kinds = new Set(events.map((event) => event.kind));
+  assertCondition(
+    kinds.has('vacuna_vencida') || kinds.has('vacuna_proxima') || kinds.has('vacunas_resumen_semanal'),
+    'Jobs no genero evento de vacunas controlado.',
+  );
+  assertCondition(kinds.has('invitacion_expirada'), 'Jobs no genero invitacion_expirada.');
+  assertCondition(kinds.has('consumo_80'), 'Jobs no genero consumo_80 controlado.');
+
+  const vacuna = await ctx.db.collection('vacunas').doc(SMOKE_IDS.vacunaId).get();
+  assertCondition(vacuna.exists, 'Vacuna smoke no existe tras jobs.');
+  assertCondition(vacuna.data()?.estado === 'vencida', 'Jobs no recalculo vacuna smoke a vencida.');
+
+  const invitacion = await ctx.db.collection('invitaciones').doc(SMOKE_IDS.invitacionId).get();
+  assertCondition(invitacion.exists, 'Invitacion smoke no existe tras jobs.');
+  assertCondition(invitacion.data()?.expiradaEn, 'Jobs no marco invitacion expirada.');
+
+  const consumoJobDocId = consumoDocId(SMOKE_IDS.consumoJobScopeId, periodoActual());
+  const jobEvents = await ctx.db
+    .collection('jobEventos')
+    .where('resourceId', 'in', [SMOKE_IDS.vacunaId, SMOKE_IDS.invitacionId, consumoJobDocId])
+    .get();
+  const storedKinds = new Set(jobEvents.docs.map((doc) => doc.data().kind));
+  assertCondition(storedKinds.has('invitacion_expirada'), 'jobEventos no persistio invitacion_expirada.');
+  assertCondition(storedKinds.has('consumo_80'), 'jobEventos no persistio consumo_80.');
+  assertCondition(
+    storedKinds.has('vacuna_vencida') || storedKinds.has('vacuna_proxima'),
+    'jobEventos no persistio evento de vacuna.',
+  );
+
+  const audit = await ctx.db.collection('auditoria').where('accion', '==', 'job.sistema').get();
+  assertCondition(!audit.empty, 'No se encontro auditoria job.sistema.');
+  console.log('[smoke:multirol] sistema/jobs OK');
+}
+
 async function main(): Promise<void> {
   const app = initAdmin();
   const ctx: SmokeContext = { db: app.firestore(), calls: [], evidence: [] };
@@ -370,9 +426,10 @@ async function main(): Promise<void> {
   assertStatus(health, 200, 'health');
   await smokeVeterinario(ctx);
   await smokeAdminRoles(ctx);
+  await smokeSystemJobs(ctx);
   assertV1Calls(ctx);
 
-  console.log('[smoke:multirol] OK veterinario + roles administrativos.');
+  console.log('[smoke:multirol] OK veterinario + roles administrativos + sistema/jobs.');
 }
 
 main().catch((err) => {
