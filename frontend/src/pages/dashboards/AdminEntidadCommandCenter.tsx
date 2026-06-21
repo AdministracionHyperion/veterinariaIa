@@ -34,12 +34,12 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
     .filter((module): module is RoleModule => Boolean(module));
 
   return (
-    <CommandCenterShell testId="admin-entidad-command-center">
+    <CommandCenterShell testId="admin-entidad-command-center" className="command-center-entity-admin">
       <CommandHero
         variant="entity"
         eyebrow="Operación multi-sede"
-        title="Gestiona sedes, veterinarios, brigadas y consumo maestro."
-        description="Consola para entidades con varias veterinarias o profesionales vinculados. Separa resumen, sedes, consumo y usuarios sin mezclar formularios planos."
+        title="Operación multi-sede, consumo y brigadas."
+        description="Consola para entidades con varias veterinarias o profesionales vinculados. Resume sedes, consumo y usuarios sin mezclar cuentas."
         action={
           <>
             <PrimaryLink to="/entidad" icon={<Building2 className="h-4 w-4" />}>
@@ -119,15 +119,15 @@ const MODULE_COPY: Record<
 
 function RoleModulePanel({ modules }: { modules: RoleModule[] }) {
   return (
-    <section aria-label="Módulos del rol" className="premium-card p-5">
+    <section aria-label="Módulos del rol" className="premium-card p-4 sm:p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">
-            Accesos principales
+            Mapa operativo
           </p>
           <h2 className="mt-2 text-xl font-black tracking-tight text-[var(--text)]">Módulos del rol</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-            Cuatro entradas limpias para operar entidad, métricas, brigadas y plan sin duplicar submódulos internos.
+            Cuatro entradas limpias para coordinar entidad, métricas, brigadas y plan sin duplicar submódulos internos.
           </p>
         </div>
         <Badge size="sm">
@@ -149,7 +149,7 @@ function RoleModulePanel({ modules }: { modules: RoleModule[] }) {
             <Link
               key={module.id}
               to={module.path}
-              className="group premium-card premium-card-hover flex min-h-[132px] flex-col justify-between p-4"
+              className="group premium-card premium-card-hover flex min-h-[124px] flex-col justify-between p-4"
             >
               <div className="flex items-start gap-3">
                 <span className={`ui-metric-tile-icon shrink-0 ${meta.tone}`}>

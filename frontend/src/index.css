@@ -701,6 +701,18 @@ body {
     border-color: color-mix(in srgb, var(--clinical-cyan) 18%, var(--border));
   }
 
+  .command-center-entity-admin .command-hero {
+    border-color: color-mix(in srgb, var(--clinical-blue) 30%, rgba(255, 255, 255, 0.7));
+    background:
+      radial-gradient(circle at 88% 14%, rgba(23, 59, 115, 0.24), transparent 15rem),
+      radial-gradient(circle at 16% 10%, rgba(12, 107, 90, 0.22), transparent 14rem),
+      linear-gradient(135deg, #07332f 0%, #0b524d 44%, #122e54 100%);
+  }
+
+  .command-center-entity-admin [aria-label="Módulos del rol"] {
+    border-color: color-mix(in srgb, var(--clinical-blue) 16%, var(--border));
+  }
+
   .clinical-chip {
     display: inline-flex;
     align-items: center;
