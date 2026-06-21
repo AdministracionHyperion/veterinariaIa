@@ -55,6 +55,18 @@ Se cerraron localmente los bloqueos clinico-legales P0 sin deploy, push, secreto
 
 Evidencia detallada: `docs/qa/P0_CLINICAL_LEGAL_EVIDENCE.md`.
 
+## Addendum Fase 2 - Smoke multirol controlado - 2026-06-21
+
+Se cerro localmente el bloqueo `DEMO-002` / P0-06 sin deploy, push, secretos reales, cuentas de clientes ni escrituras productivas:
+
+| ID | Estado posterior | Evidencia |
+|---|---|---|
+| P0-06 | Cerrado local/controlado. | Seed sintetico en Firebase emulators con `veterinario`, `admin_veterinaria`, `admin_entidad`, `superadmin` y sistema/worker; smoke API `/v1` valido HC/PDF/share/auditoria, backoffice por rol y jobs minimos. |
+| Superadmin V2 | Cerrado localmente. | El smoke detecto que `role=superadmin` sin `rol` no veia auditoria global; se corrigio `esSuperadmin` y se agrego test. |
+| Sistema/jobs | Cerrado local/controlado. | `/v1/sistema/jobs/run` falla sin secreto y con secreto incorrecto, pasa con secreto local, genera `jobEventos` de vacuna/invitacion/consumo y auditoria `job.sistema`. |
+
+Evidencia detallada: `docs/qa/SMOKE_MULTIROL_EVIDENCE.md`.
+
 ## P1 antes de demo comercial
 
 | Area | Gap | Accion |
