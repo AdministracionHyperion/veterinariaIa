@@ -16,6 +16,7 @@ import {
   textoDiagnosticoFallback,
 } from './diagnostico-estructurado';
 import { numeroHcValido } from './hc.service';
+import { ConsultaDoc } from './consulta.types';
 
 const ND = 'No documentado';
 const EMPTY_FIELD = 'No registrado';
@@ -80,6 +81,9 @@ export interface FirmaPdf {
   source: 'perfil' | 'profesional_validada';
   texto: string;
 }
+
+export type CanalPdfCompartir = 'download' | 'whatsapp' | 'email';
+export type EstadoPdfCompartir = 'downloaded' | 'link_generated' | 'sent' | 'mocked' | 'queued' | 'failed';
 
 export interface ModeloPdf {
   entidad: {
@@ -267,7 +271,45 @@ export class PdfService {
     const path = `historiales/${tenant}/${consultaId}.pdf`;
     const { buffer } = await this.storage.descargar(path);
     const numero = modelo.numeroHC;
+    await this.registrarCanalComparticion(consulta, user, 'download', 'downloaded', {
+      numeroHC: numero,
+      storagePath: path,
+    });
     return { buffer, filename: `HC_${numero}.pdf` };
+  }
+
+  async compartirWhatsApp(consultaId: string, user: AuthUser): Promise<{ url: string }> {
+    const consulta = await this.consultas.getById(consultaId);
+    assertAcceso(user, consulta);
+    if (consulta.estado !== 'aprobada') {
+      throw new BadRequestException('Solo se pueden compartir historias aprobadas.');
+    }
+
+    const paciente = await this.leerDoc(COLLECTIONS.pacientes, consulta.pacienteId);
+    const telefono = this.telefonoWhatsApp(paciente);
+    if (!telefono) {
+      throw new BadRequestException('El propietario no tiene telefono o WhatsApp registrado.');
+    }
+
+    const { url: pdfUrl } = await this.generar(consultaId, user);
+    const url = this.construirUrlWhatsApp(paciente, consulta, telefono, pdfUrl);
+    await this.registrarCanalComparticion(consulta, user, 'whatsapp', 'link_generated', {
+      numeroHC: consulta.numeroHC ?? null,
+      destino: telefono.numero,
+    });
+    return { url };
+  }
+
+  async auditarCanal(
+    consultaId: string,
+    user: AuthUser,
+    canal: CanalPdfCompartir,
+    estado: EstadoPdfCompartir,
+    meta: Record<string, unknown> = {},
+  ): Promise<void> {
+    const consulta = await this.consultas.getById(consultaId);
+    assertAcceso(user, consulta);
+    await this.registrarCanalComparticion(consulta, user, canal, estado, meta);
   }
 
   private async urlAccesoPdf(consultaId: string, storagePath: string): Promise<string> {
@@ -276,6 +318,62 @@ export class PdfService {
       return `http://127.0.0.1:${cfg.port}/${cfg.apiPrefix}/consultas/${consultaId}/pdf/download`;
     }
     return this.storage.signedUrl(storagePath);
+  }
+
+  private async registrarCanalComparticion(
+    consulta: ConsultaDoc,
+    user: AuthUser,
+    canal: CanalPdfCompartir,
+    estado: EstadoPdfCompartir,
+    meta: Record<string, unknown> = {},
+  ): Promise<void> {
+    const tenant = consulta.orgId ?? particionTenant(user, consulta);
+    const fechaEvento = new Date().toISOString();
+    await this.auditoria.registrar({
+      accion: 'pdf.compartir',
+      actorUid: user.uid,
+      orgId: consulta.orgId ?? null,
+      recurso: consulta.id,
+      meta: {
+        canal,
+        estado,
+        consultaId: consulta.id,
+        pacienteId: consulta.pacienteId ?? null,
+        veterinarioId: consulta.veterinarioId ?? null,
+        tenant,
+        usuarioUid: user.uid,
+        fechaEvento,
+        dedupeKey: `pdf:${canal}:${estado}:${consulta.id}:${user.uid}`,
+        ...meta,
+      },
+    });
+  }
+
+  private telefonoWhatsApp(paciente: Record<string, unknown>): { numero: string; codigoPais: string } | null {
+    const prop = (paciente.propietario ?? {}) as Record<string, unknown>;
+    const telefono = this.firstString(prop.whatsapp, prop.telefono);
+    if (!telefono) return null;
+    const codigoPais = this.firstString(prop.codigoPais) ?? process.env.WHATSAPP_COUNTRY_CODE ?? '57';
+    const limpio = telefono.trim().startsWith('+') ? telefono.replace(/\D/g, '') : telefono.replace(/\D/g, '');
+    const codigo = codigoPais.replace(/\D/g, '') || '57';
+    const numero = telefono.trim().startsWith('+') || limpio.startsWith(codigo) ? limpio : `${codigo}${limpio}`;
+    return numero ? { numero, codigoPais: codigo } : null;
+  }
+
+  private construirUrlWhatsApp(
+    paciente: Record<string, unknown>,
+    consulta: ConsultaDoc,
+    telefono: { numero: string },
+    pdfUrl: string,
+  ): string {
+    const prop = (paciente.propietario ?? {}) as Record<string, unknown>;
+    const propietario = this.firstString(prop.nombre) ?? 'Propietario';
+    const pacienteNombre = this.firstString(paciente.nombre) ?? 'paciente';
+    const fecha = formatFechaCorta(consulta.fechaHora);
+    const mensaje =
+      `Hola ${propietario}, adjunto encontrara la historia clinica de ${pacienteNombre} ` +
+      `generada el ${fecha}. Puede descargarla aqui: ${pdfUrl}`;
+    return `https://wa.me/${telefono.numero}?text=${encodeURIComponent(mensaje)}`;
   }
 
   // Modelo puro a partir de los docs crudos (testeable sin renderizar el PDF).
@@ -1580,6 +1678,12 @@ function formatFechaHora(value: unknown): string {
     minute: 'numeric',
     second: 'numeric',
   }).format(date);
+}
+
+function formatFechaCorta(value: unknown): string {
+  const date = toDate(value);
+  if (!date) return 'fecha no documentada';
+  return new Intl.DateTimeFormat('es-CO', { timeZone: FECHA_COLOMBIA }).format(date);
 }
 
 function calcEdad(fechaNacimiento: unknown, edadRaw: unknown): string {

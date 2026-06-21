@@ -16,6 +16,7 @@ export type AccionAuditada =
   | 'historia.editar_borrador'
   | 'historia.enmienda'
   | 'pdf.exportar'
+  | 'pdf.compartir'
   | 'plan.cambiar'
   | 'pago.aprobado'
   | 'pago.rechazado'

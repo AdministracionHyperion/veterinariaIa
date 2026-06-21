@@ -105,6 +105,19 @@ export const obtenerUrlPDF = async (
   return getDownloadURL(pdfRef);
 };
 
+export const obtenerUrlWhatsAppHistorial = async (consultaId: string): Promise<string> => {
+  const { useApiDocs } = getFeatureFlags();
+  if (!useApiDocs) {
+    throw new Error('El link de WhatsApp por API requiere VITE_USE_API_DOCS=true.');
+  }
+  try {
+    const res = await apiClient.post<{ url: string }>(`/v1/consultas/${consultaId}/whatsapp`);
+    return res.data.url;
+  } catch (err) {
+    throw toAppError(err, 'docs/whatsapp', 'Error al generar el enlace de WhatsApp.');
+  }
+};
+
 // ─── DOCUMENTOS: EMAIL ─────────────────────────────────────
 export interface EmailHistorialPayload {
   emailDestinatario: string;

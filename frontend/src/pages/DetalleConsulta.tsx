@@ -25,7 +25,7 @@ import {
   type HistoriaClinicaPDFInput,
 } from '../features/consultas/pdf';
 import { construirUrlWhatsApp } from '../features/consultas/sharing';
-import { obtenerUrlPDF, enviarHistorialEmail } from '../features/consultas/api';
+import { obtenerUrlPDF, enviarHistorialEmail, obtenerUrlWhatsAppHistorial } from '../features/consultas/api';
 import {
   PRIORIDAD_COLORS,
   PRIORIDAD_LABELS,
@@ -264,6 +264,12 @@ const DetalleConsulta: React.FC = () => {
     }
     setIsSendingWhatsApp(true);
     try {
+      if (getFeatureFlags().useApiDocs) {
+        const url = await obtenerUrlWhatsAppHistorial(consultaId!);
+        window.open(url, '_blank');
+        toast('WhatsApp abierto con enlace al PDF.', 'success');
+        return;
+      }
       const input = buildPdfInput();
       if (!input) throw new Error('No se pudo generar el PDF');
       const urlPdf = await obtenerUrlPDF(consultaId!, () =>

@@ -8,7 +8,7 @@ import { EmailConsultaDto } from './dto/email.dto';
 import { CrearConsultaDto } from './dto/crear-consulta.dto';
 import { ActualizarConsultaDto } from './dto/actualizar-consulta.dto';
 import { ConsultaDoc } from './consulta.types';
-import { EmailService } from '../email/email.service';
+import { EMAIL_PROVIDER_NOT_CONFIGURED, EmailService } from '../email/email.service';
 import { IaService } from '../ia/ia.service';
 import { ConsultasRepository } from './consultas.repository';
 import { ProcesarConsultaDto } from '../ia/dto/procesar.dto';
@@ -103,6 +103,16 @@ export class ConsultasController {
     res.send(buffer);
   }
 
+  // POST /v1/consultas/:id/whatsapp -> { url }. No envia WhatsApp real; audita y devuelve link seguro.
+  @Post(':id/whatsapp')
+  @HttpCode(200)
+  async compartirWhatsApp(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<{ url: string }> {
+    return this.pdf.compartirWhatsApp(id, user);
+  }
+
   // POST /v1/consultas/:id/email -> { success: true }.
   @Post(':id/email')
   @HttpCode(200)
@@ -113,9 +123,35 @@ export class ConsultasController {
   ): Promise<{ success: true }> {
     const consulta = await this.consultas.getById(id);
     assertAcceso(user, consulta);
-    this.email.assertProviderConfigurado();
+    try {
+      this.email.assertProviderConfigurado();
+    } catch (err) {
+      await this.pdf.auditarCanal(id, user, 'email', 'failed', {
+        code: EMAIL_PROVIDER_NOT_CONFIGURED,
+      });
+      throw err;
+    }
+
     const { url: pdfUrl } = await this.pdf.generar(id, user);
-    return this.email.enviarHistorial({ ...dto, pdfUrl, actorUid: user.uid, orgId: user.orgId ?? null });
+    try {
+      const resultado = await this.email.enviarHistorial({
+        ...dto,
+        pdfUrl,
+        actorUid: user.uid,
+        orgId: user.orgId ?? null,
+      });
+      await this.pdf.auditarCanal(id, user, 'email', resultado.mock ? 'mocked' : 'sent', {
+        emailDestinatario: dto.emailDestinatario,
+        messageId: resultado.messageId ?? null,
+      });
+      return resultado;
+    } catch (err) {
+      await this.pdf.auditarCanal(id, user, 'email', 'failed', {
+        emailDestinatario: dto.emailDestinatario,
+        message: err instanceof Error ? err.message : 'email_failed',
+      });
+      throw err;
+    }
   }
 
   // POST /v1/consultas/:id/procesar -> encola el pipeline async de IA (no en el contrato base,

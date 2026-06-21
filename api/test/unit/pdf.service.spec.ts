@@ -417,6 +417,67 @@ describe('PdfService', () => {
     );
   });
 
+  it('descarga PDF aprobado y audita canal download', async () => {
+    const { svc, auditoria } = build({
+      id: 'c1',
+      estado: 'aprobada',
+      pacienteId: 'p1',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+      numeroHC: 'HC000010',
+    });
+
+    const res = await svc.descargar('c1', user);
+
+    expect(res.filename).toBe('HC_HC000010.pdf');
+    expect(auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accion: 'pdf.compartir',
+        recurso: 'c1',
+        meta: expect.objectContaining({
+          canal: 'download',
+          estado: 'downloaded',
+          consultaId: 'c1',
+          pacienteId: 'p1',
+          veterinarioId: 'u1',
+          tenant: 'orgA',
+          usuarioUid: 'u1',
+        }),
+      }),
+    );
+  });
+
+  it('genera link WhatsApp desde API y audita canal whatsapp', async () => {
+    const { svc, auditoria } = build({
+      id: 'c1',
+      estado: 'aprobada',
+      pacienteId: 'p1',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+      numeroHC: 'HC000010',
+    });
+
+    const res = await svc.compartirWhatsApp('c1', user);
+
+    expect(res.url).toContain('https://wa.me/57300');
+    expect(decodeURIComponent(res.url)).toContain('historiales/orgA/c1.pdf');
+    expect(auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accion: 'pdf.compartir',
+        recurso: 'c1',
+        meta: expect.objectContaining({
+          canal: 'whatsapp',
+          estado: 'link_generated',
+          consultaId: 'c1',
+          pacienteId: 'p1',
+          veterinarioId: 'u1',
+          tenant: 'orgA',
+          usuarioUid: 'u1',
+        }),
+      }),
+    );
+  });
+
   it('historial completo solo incluye consultas aprobadas del scope clinico del paciente', async () => {
     delete process.env.FIRESTORE_EMULATOR_HOST;
     const { svc, storage, auditoria } = build(

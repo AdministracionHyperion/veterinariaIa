@@ -27,7 +27,7 @@ vi.mock('firebase/functions', () => ({
   httpsCallable: vi.fn(),
 }));
 
-import { enviarHistorialEmail } from './api';
+import { enviarHistorialEmail, obtenerUrlWhatsAppHistorial } from './api';
 
 describe('features/consultas/api email', () => {
   beforeEach(() => {
@@ -78,5 +78,15 @@ describe('features/consultas/api email', () => {
       code: 'EMAIL_PROVIDER_NOT_CONFIGURED',
       message: 'El envio por correo no esta configurado para esta cuenta.',
     } satisfies Partial<AppError>);
+  });
+
+  it('genera link de WhatsApp por /v1 para auditar el canal', async () => {
+    api.post.mockResolvedValue({ data: { url: 'https://wa.me/573001234567?text=ok' } });
+
+    await expect(obtenerUrlWhatsAppHistorial('c1')).resolves.toBe(
+      'https://wa.me/573001234567?text=ok',
+    );
+
+    expect(api.post).toHaveBeenCalledWith('/v1/consultas/c1/whatsapp');
   });
 });
