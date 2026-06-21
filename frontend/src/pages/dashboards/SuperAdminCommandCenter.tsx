@@ -31,12 +31,12 @@ const SuperAdminCommandCenter: React.FC<SuperAdminCommandCenterProps> = ({ me })
   const pendingModules = modules.filter((module) => module.status === 'pending' || module.status === 'configurable');
 
   return (
-    <CommandCenterShell testId="superadmin-command-center">
+    <CommandCenterShell testId="superadmin-command-center" className="command-center-platform-admin">
       <CommandHero
         variant="platform"
         eyebrow="Operación Plataforma"
-        title="Soporte global sin operar como tenant clínico."
-        description="Panel para administrar entidades, veterinarias, usuarios, planes, suscripciones, auditoría y configuración. Las integraciones no activas se muestran como estados premium, no como placeholders rotos."
+        title="Backoffice global seguro, sin operar tenants."
+        description="Administración de entidades, veterinarias, usuarios, planes, suscripciones, auditoría y configuración. Las integraciones no activas quedan como estados gobernados."
         action={
           <>
             <PrimaryLink to="/admin" icon={<ShieldCheck className="h-4 w-4" />}>
@@ -60,7 +60,7 @@ const SuperAdminCommandCenter: React.FC<SuperAdminCommandCenterProps> = ({ me })
 
       <ModuleGrid
         title="Gestión centralizada"
-        description="Entidades, veterinarias, miembros, auditoría y configuración desde soporte plataforma."
+        description="Entidades, veterinarias, miembros, auditoría y configuración desde soporte global."
         modules={platformModules}
       />
       <ModuleGrid
@@ -89,7 +89,7 @@ const SuperAdminCommandCenter: React.FC<SuperAdminCommandCenterProps> = ({ me })
 
         <InsightPanel title="Sistema interno" description="Jobs y automatizaciones siguen protegidos por backend/internal guard.">
           <div className="space-y-3">
-            <div className="premium-card p-4">
+            <div className="premium-card platform-internal-card p-4">
               <span className="ui-metric-tile-icon">
                 <Activity className="h-5 w-5" />
               </span>

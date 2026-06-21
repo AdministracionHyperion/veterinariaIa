@@ -713,6 +713,23 @@ body {
     border-color: color-mix(in srgb, var(--clinical-blue) 16%, var(--border));
   }
 
+  .command-center-platform-admin .command-hero {
+    border-color: color-mix(in srgb, var(--ink) 34%, rgba(255, 255, 255, 0.62));
+    background:
+      radial-gradient(circle at 86% 14%, rgba(14, 116, 144, 0.16), transparent 14rem),
+      radial-gradient(circle at 18% 8%, rgba(12, 107, 90, 0.16), transparent 13rem),
+      linear-gradient(135deg, #07111f 0%, #0b2b2d 48%, #10253f 100%);
+  }
+
+  .command-center-platform-admin [aria-label="Gestión centralizada"] .premium-card,
+  .command-center-platform-admin [aria-label="Planes, suscripciones y cobros"] .premium-card {
+    border-color: color-mix(in srgb, var(--ink) 14%, var(--border));
+  }
+
+  .command-center-platform-admin .platform-internal-card {
+    border-color: color-mix(in srgb, var(--ink) 14%, var(--border));
+  }
+
   .clinical-chip {
     display: inline-flex;
     align-items: center;
