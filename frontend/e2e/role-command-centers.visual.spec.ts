@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
+type VisualMode = 'capture' | 'check';
+
 type RoleCase = {
   id: string;
   heading: RegExp;
@@ -26,11 +28,13 @@ const viewports: ViewportCase[] = [
   { id: 'desktop-1440', width: 1440, height: 1000 },
 ];
 
+const visualMode: VisualMode =
+  process.env.ROLE_COMMAND_CENTER_VISUAL_MODE === 'capture' ? 'capture' : 'check';
 const repoRoot = path.basename(process.cwd()) === 'frontend' ? path.dirname(process.cwd()) : process.cwd();
 const screenshotDir = path.join(repoRoot, 'docs/design/screenshots/role-command-centers');
 
 test.beforeAll(() => {
-  fs.mkdirSync(screenshotDir, { recursive: true });
+  if (visualMode === 'capture') fs.mkdirSync(screenshotDir, { recursive: true });
 });
 
 for (const role of roles) {
@@ -62,10 +66,16 @@ for (const role of roles) {
 
       expect(criticalConsole, `${role.id} ${viewport.id}: consola sin errores criticos`).toEqual([]);
 
-      await page.screenshot({
-        path: path.join(screenshotDir, `${role.id}-${viewport.id}.png`),
-        fullPage: true,
-      });
+      const screenshotName = `${role.id}-${viewport.id}.png`;
+      if (visualMode === 'capture') {
+        await page.screenshot({
+          path: path.join(screenshotDir, screenshotName),
+          fullPage: true,
+        });
+        return;
+      }
+
+      await expect(page).toHaveScreenshot(screenshotName, { fullPage: true });
     });
   }
 }

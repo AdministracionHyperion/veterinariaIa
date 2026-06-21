@@ -6,10 +6,18 @@ const VISUAL_BASE_URL = `http://127.0.0.1:${VISUAL_PORT}`;
 export default defineConfig({
   testDir: './e2e',
   testMatch: ['role-command-centers.visual.spec.ts'],
+  snapshotPathTemplate: '{testDir}/role-command-centers.visual.spec.ts-snapshots/{arg}{ext}',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: 'list',
+  expect: {
+    toHaveScreenshot: {
+      animations: 'disabled',
+      caret: 'hide',
+      maxDiffPixelRatio: 0.01,
+    },
+  },
   use: {
     baseURL: VISUAL_BASE_URL,
     trace: 'on-first-retry',
