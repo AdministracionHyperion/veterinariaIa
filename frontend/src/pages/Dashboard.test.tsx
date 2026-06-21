@@ -126,7 +126,7 @@ describe('Dashboard role command center router', () => {
 
     expect(await screen.findByTestId('admin-veterinaria-command-center')).toBeInTheDocument();
     expect(screen.getByText(/Operaci[oó]n de Cl[ií]nica/i)).toBeInTheDocument();
-    expect(screen.getByText(/Control ejecutivo/i)).toBeInTheDocument();
+    expect(screen.getByText(/Control operativo para decidir/i)).toBeInTheDocument();
     expect(screen.queryByText(/Operaci[oó]n Multi-sede/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Operaci[oó]n Plataforma/i)).not.toBeInTheDocument();
   });
@@ -141,7 +141,7 @@ describe('Dashboard role command center router', () => {
     renderDashboard();
 
     expect(await screen.findByTestId('admin-entidad-command-center')).toBeInTheDocument();
-    expect(screen.getByText(/Operaci[oó]n Multi-sede/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Operaci[oó]n multi-sede, consumo y brigadas/i })).toBeInTheDocument();
     expect(screen.getByText(/M[oó]dulos del rol/i)).toBeInTheDocument();
     expect(screen.queryByText(/Cobertura territorial/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Centro Cl[ií]nico/i)).not.toBeInTheDocument();

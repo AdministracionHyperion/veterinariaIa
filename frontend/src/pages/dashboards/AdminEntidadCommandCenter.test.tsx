@@ -61,11 +61,11 @@ describe('AdminEntidadCommandCenter', () => {
     renderCenter();
 
     expect(await screen.findByTestId('admin-entidad-command-center')).toBeInTheDocument();
-    const hero = screen.getByText(/Gestiona sedes/i).closest('section');
+    const hero = screen.getByText(/Consola para entidades/i).closest('section');
     expect(hero).toBeTruthy();
     expect(hero).toHaveClass('command-hero');
     expect(hero).not.toHaveClass('premium-card');
-    expect(screen.getByText(/Operaci[oó]n Multi-sede/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Operaci[oó]n multi-sede, consumo y brigadas/i })).toBeInTheDocument();
     expect(screen.getByText(/M[oó]dulos del rol/i)).toBeInTheDocument();
     expect(screen.getAllByText(/^Vista entidad$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^M[eé]tricas$/i).length).toBeGreaterThan(0);

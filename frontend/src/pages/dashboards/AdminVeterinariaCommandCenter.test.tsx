@@ -66,13 +66,13 @@ describe('AdminVeterinariaCommandCenter', () => {
     renderCenter();
 
     expect(await screen.findByTestId('admin-veterinaria-command-center')).toBeInTheDocument();
-    const hero = screen.getByText(/Control ejecutivo/i).closest('section');
+    const hero = screen.getByText(/Control operativo para decidir/i).closest('section');
     expect(hero).toBeTruthy();
     expect(hero).toHaveClass('command-hero');
     expect(hero).not.toHaveClass('premium-card');
     expect(screen.getByText(/Operaci[oó]n de Cl[ií]nica/i)).toBeInTheDocument();
-    expect(screen.getByText(/Control ejecutivo/i)).toBeInTheDocument();
-    expect(screen.getByText(/Centro de mando/i)).toBeInTheDocument();
+    expect(screen.getByText(/Control operativo para decidir/i)).toBeInTheDocument();
+    expect(screen.getByText(/Capacidad de sede/i)).toBeInTheDocument();
     expect(screen.getByText(/Sede, equipo y operaci[oó]n/i)).toBeInTheDocument();
     expect(screen.getAllByText(/^Mi veterinaria$/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Equipo cl[ií]nico$/i).length).toBeGreaterThan(0);
