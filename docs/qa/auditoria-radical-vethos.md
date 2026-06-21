@@ -28,6 +28,21 @@ Los bloqueos principales son:
 | P0-05 | Jobs/vacunas tienen inconsistencia activa. | Test de vacunas espera `proxima_a_vencer` y recibe `vencida` para recordatorio interno. | Alinear fecha fija/regla de estado y demostrar job semanal. |
 | P0-06 | No hay smoke de demo multirol con dataset controlado. | La auditoria fue repo/local; no se tocaron cuentas prod. | Ejecutar smoke con roles `veterinario`, `admin_veterinaria`, `admin_entidad`, `superadmin`, `sistema` en entorno controlado. |
 
+## Addendum Fase 0 - 2026-06-21
+
+Se cerraron los gates locales de Fase 0 sin deploy, push, secretos ni escrituras productivas:
+
+| ID | Estado posterior | Evidencia |
+|---|---|---|
+| P0-01 | Cerrado localmente. | API typecheck/lint/build/unit pasan; frontend lint/typecheck/test/build pasa con perfil live controlado. Lint conserva warnings no bloqueantes documentados. |
+| P0-02 | Mitigado como gate, no cerrado funcionalmente. | `frontend/scripts/guard-commercial-client-boundaries.mjs` bloquea nuevos imports Firestore/Storage/Functions fuera de allowlist; `docs/qa/FIRESTORE_LEGACY_EXIT_PLAN.md` lista la deuda restante. |
+| P0-05 | Cerrado para divergencia test/servicio; job smoke pendiente. | `vacunas.service.spec.ts` usa reloj fijo y valida recordatorios `proxima_a_vencer`/`vencida` con `dedupeKey` estable. Falta ejecutar job semanal con fecha fija. |
+| P0-03 | Abierto. | HC obligatorio en `/aprobar` no fue implementado en esta fase. |
+| P0-04 | Abierto. | PDF con logo/firma/matricula/HC obligatorio y auditoria por canal no fue implementado en esta fase. |
+| P0-06 | Abierto. | No se ejecuto smoke multirol ni se tocaron cuentas productivas. |
+
+Detalle: `docs/qa/P0_GATE_EVIDENCE.md`.
+
 ## P1 antes de demo comercial
 
 | Area | Gap | Accion |
