@@ -442,20 +442,20 @@ body {
 
   .ui-metric-tile {
     display: flex;
-    min-height: 136px;
+    min-height: 112px;
     flex-direction: column;
     justify-content: space-between;
-    gap: var(--space-4);
-    padding: var(--space-5);
+    gap: var(--space-3);
+    padding: var(--space-4);
   }
 
   .ui-metric-tile-icon {
     display: inline-flex;
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     align-items: center;
     justify-content: center;
-    border-radius: var(--radius);
+    border-radius: var(--radius-sm);
     background: var(--accent-soft);
     color: var(--accent);
   }
@@ -503,7 +503,7 @@ body {
 
   .ui-metric-helper {
     color: var(--muted);
-    font-size: 0.8125rem;
+    font-size: 0.78rem;
     line-height: 1.45;
   }
 
@@ -603,14 +603,14 @@ body {
   .command-hero {
     position: relative;
     overflow: hidden;
-    border-radius: 32px;
+    border-radius: 24px;
     border: 1px solid rgba(255, 255, 255, 0.72);
     background:
       radial-gradient(circle at 86% 16%, rgba(156, 207, 63, 0.22), transparent 18rem),
       radial-gradient(circle at 18% 10%, rgba(45, 212, 191, 0.22), transparent 17rem),
       linear-gradient(135deg, #062722 0%, #0b594d 48%, #132f59 100%);
     color: #ffffff;
-    box-shadow: 0 34px 90px -54px rgba(7, 17, 31, 0.75);
+    box-shadow: 0 26px 68px -48px rgba(7, 17, 31, 0.72);
   }
 
   .command-hero::after {
@@ -636,7 +636,7 @@ body {
 
   .command-panel {
     border: 1px solid rgba(203, 213, 225, 0.72);
-    border-radius: 26px;
+    border-radius: 20px;
     background: rgba(255, 255, 255, 0.82);
     box-shadow: 0 26px 70px -52px rgba(7, 17, 31, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.9);
     backdrop-filter: blur(18px);
@@ -644,7 +644,7 @@ body {
 
   .command-panel-dark {
     border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 24px;
+    border-radius: 18px;
     background: rgba(255, 255, 255, 0.1);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
     backdrop-filter: blur(18px);
@@ -652,10 +652,10 @@ body {
 
   .premium-card {
     border: 1px solid rgba(203, 213, 225, 0.74);
-    border-radius: 24px;
+    border-radius: 18px;
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 251, 252, 0.9));
-    box-shadow: 0 24px 62px -50px rgba(7, 17, 31, 0.66), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    box-shadow: 0 18px 44px -36px rgba(7, 17, 31, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.92);
   }
 
   .premium-card-hover {
@@ -663,18 +663,18 @@ body {
   }
 
   .premium-card-hover:hover {
-    transform: translateY(-3px);
+    transform: translateY(-2px);
     border-color: rgba(12, 107, 90, 0.24);
-    box-shadow: 0 32px 72px -46px rgba(7, 17, 31, 0.72), 0 12px 28px -22px rgba(12, 107, 90, 0.55);
+    box-shadow: 0 24px 58px -40px rgba(7, 17, 31, 0.68), 0 10px 24px -20px rgba(12, 107, 90, 0.46);
   }
 
   .metric-tile {
     border: 1px solid rgba(203, 213, 225, 0.72);
-    border-radius: 22px;
+    border-radius: 18px;
     background:
       radial-gradient(circle at 92% 10%, rgba(12, 107, 90, 0.12), transparent 42%),
       rgba(255, 255, 255, 0.88);
-    box-shadow: 0 18px 46px -40px rgba(7, 17, 31, 0.62);
+    box-shadow: 0 14px 36px -32px rgba(7, 17, 31, 0.56);
   }
 
   .clinical-chip {
@@ -709,6 +709,19 @@ body {
       top: 0;
       position: sticky;
       z-index: 25;
+    }
+  }
+
+  @media (max-width: 639px) {
+    .command-hero,
+    .premium-card,
+    .metric-tile {
+      border-radius: 16px;
+    }
+
+    .ui-metric-tile {
+      min-height: 96px;
+      padding: var(--space-3);
     }
   }
 

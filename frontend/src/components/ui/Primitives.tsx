@@ -59,15 +59,16 @@ export const Badge: React.FC<{ estado?: string; children?: React.ReactNode; size
         display: 'inline-flex',
         alignItems: 'center',
         gap: 6,
-        fontSize: size === 'sm' ? 10 : 12,
-        fontWeight: 700,
-        letterSpacing: size === 'sm' ? '0.04em' : undefined,
+        minHeight: size === 'sm' ? 22 : 26,
+        fontSize: size === 'sm' ? 10.5 : 12,
+        fontWeight: 800,
+        letterSpacing: size === 'sm' ? '0.045em' : undefined,
         textTransform: size === 'sm' ? 'uppercase' : undefined,
         color,
-        background: `color-mix(in srgb, ${color} 12%, transparent)`,
-        border: `1px solid color-mix(in srgb, ${color} 28%, transparent)`,
+        background: `color-mix(in srgb, ${color} 14%, transparent)`,
+        border: `1px solid color-mix(in srgb, ${color} 34%, transparent)`,
         borderRadius: 999,
-        padding: size === 'sm' ? '2px 8px' : '3px 10px',
+        padding: size === 'sm' ? '2px 9px' : '3px 10px',
       }}
     >
       {children ?? estado ?? ''}

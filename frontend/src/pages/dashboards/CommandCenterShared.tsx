@@ -42,7 +42,7 @@ export interface CommandStat {
 export const CommandCenterShell: React.FC<
   React.PropsWithChildren<{ testId: string; className?: string }>
 > = ({ testId, className = '', children }) => (
-  <div data-testid={testId} className={`space-y-8 animate-fade-in ${className}`}>
+  <div data-testid={testId} className={`space-y-6 animate-fade-in sm:space-y-7 ${className}`}>
     {children}
   </div>
 );
@@ -64,16 +64,16 @@ export const CommandHero: React.FC<{
       : 'border-[color-mix(in_srgb,var(--accent)_20%,transparent)] bg-[var(--accent-soft)] text-[var(--accent)]';
 
   return (
-    <section className={`${variantClass} overflow-hidden p-6 sm:p-8`} aria-label={eyebrow}>
-      <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
+    <section className={`${variantClass} overflow-hidden px-5 py-5 sm:px-6 sm:py-6 lg:px-7 lg:py-7`} aria-label={eyebrow}>
+      <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-center">
         <div className="min-w-0">
-          <span className={`inline-flex rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] ${badgeClass}`}>
+          <span className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] ${badgeClass}`}>
             {eyebrow}
           </span>
-          <h1 className={`mt-4 max-w-4xl text-3xl font-black leading-[1.04] tracking-tight sm:text-4xl ${titleClass}`}>
+          <h1 className={`mt-3 max-w-4xl text-2xl font-extrabold leading-[1.08] tracking-normal sm:text-3xl lg:text-[2.05rem] ${titleClass}`}>
             {title}
           </h1>
-          <p className={`mt-4 max-w-3xl text-sm leading-7 sm:text-base ${textClass}`}>{description}</p>
+          <p className={`mt-3 max-w-3xl text-sm leading-6 sm:text-[0.95rem] ${textClass}`}>{description}</p>
         </div>
         {action ? <div className="flex shrink-0 flex-wrap gap-3">{action}</div> : null}
       </div>
@@ -90,7 +90,7 @@ export const StatStrip: React.FC<{ stats: CommandStat[] }> = ({ stats }) => (
         value={stat.value}
         helper={stat.hint}
         tone={stat.tone ?? 'accent'}
-        className="min-h-0 p-4"
+        className="min-h-0 p-3.5 sm:p-4"
       />
     ))}
   </section>
@@ -106,10 +106,10 @@ const GRID_CLASS: Record<ModuleGridVariant, string> = {
 };
 
 const CARD_CLASS: Record<ModuleGridVariant, string> = {
-  default: 'group premium-card premium-card-hover relative min-h-[156px] overflow-hidden p-5',
-  primary: 'group premium-card premium-card-hover relative min-h-[168px] overflow-hidden p-5 ring-1 ring-[color-mix(in_srgb,var(--accent)_12%,transparent)]',
-  secondary: 'group premium-card premium-card-hover relative min-h-[156px] overflow-hidden p-5',
-  document: 'group premium-card premium-card-hover relative min-h-[128px] overflow-hidden p-4 bg-[color-mix(in_srgb,var(--surface)_88%,var(--accent-soft))]',
+  default: 'group premium-card premium-card-hover relative min-h-[132px] overflow-hidden p-4',
+  primary: 'group premium-card premium-card-hover relative min-h-[136px] overflow-hidden p-4 ring-1 ring-[color-mix(in_srgb,var(--accent)_12%,transparent)]',
+  secondary: 'group premium-card premium-card-hover relative min-h-[132px] overflow-hidden p-4',
+  document: 'group premium-card premium-card-hover relative min-h-[112px] overflow-hidden p-4 bg-[color-mix(in_srgb,var(--surface)_88%,var(--accent-soft))]',
 };
 
 export const ModuleGrid: React.FC<{
@@ -127,7 +127,7 @@ export const ModuleGrid: React.FC<{
   variant = 'default',
   resolveHref,
 }) => (
-  <section aria-label={title} className="space-y-4">
+  <section aria-label={title} className="space-y-3">
     <SectionHeader title={title} description={description} />
     {modules.length === 0 ? (
       <div className="premium-card p-5 text-sm text-[var(--muted)]">{emptyText}</div>
@@ -195,7 +195,7 @@ export const CommandActionCard: React.FC<{
   statusLabel,
   className = '',
 }) => {
-  const classes = `group premium-card ${to ? 'premium-card-hover' : ''} relative min-h-[156px] overflow-hidden p-5 ${className}`;
+  const classes = `group premium-card ${to ? 'premium-card-hover' : ''} relative min-h-[132px] overflow-hidden p-4 ${className}`;
   const content = (
     <div className="flex h-full flex-col justify-between gap-4">
       <div className="flex items-start gap-3 sm:gap-4">
@@ -243,7 +243,7 @@ export const InsightPanel: React.FC<{
   children: React.ReactNode;
   action?: React.ReactNode;
 }> = ({ title, description, children, action }) => (
-  <section className="premium-card p-5">
+  <section className="premium-card p-4 sm:p-5">
     <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div>
         <h2 className="text-base font-black text-[var(--text)]">{title}</h2>
