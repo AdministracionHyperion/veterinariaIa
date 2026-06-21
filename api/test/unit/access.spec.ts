@@ -45,6 +45,10 @@ describe('access (aislamiento tenant)', () => {
     expect(puedeAccederDoc(superadmin, {})).toBe(true);
   });
 
+  it('superadmin V2 se reconoce por role aunque no tenga rol legacy', () => {
+    expect(esSuperadmin({ uid: 'root-v2', v: 2, role: 'superadmin' })).toBe(true);
+  });
+
   it('esSuperadmin es false para otros roles', () => {
     expect(esSuperadmin(conOrg)).toBe(false);
     expect(esSuperadmin(legacy)).toBe(false);

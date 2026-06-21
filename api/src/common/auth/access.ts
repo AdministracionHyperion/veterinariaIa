@@ -10,7 +10,7 @@ import {
 
 // El dueño de VetIA (superadmin) tiene supervision cross-tenant.
 export function esSuperadmin(user: AuthUser): boolean {
-  return user.rol === 'superadmin';
+  return user.rol === 'superadmin' || user.role === 'superadmin';
 }
 
 // Misma logica que firestore.rules pero del lado de la API (que usa Admin SDK y se
