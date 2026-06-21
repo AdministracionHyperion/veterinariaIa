@@ -130,12 +130,16 @@ describe('useConsultas.aprobarConsulta', () => {
   });
 
   it('delega en aprobarConsultaDoc y no usa actualizarConsultaDoc', async () => {
-    const { result } = renderHook(() => useConsultas());
-    let ok = false;
-    await act(async () => {
-      ok = await result.current.aprobarConsulta('c1');
+    (aprobarConsultaDoc as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      estado: 'aprobada',
+      numeroHC: 'HC000123',
     });
-    expect(ok).toBe(true);
+    const { result } = renderHook(() => useConsultas());
+    let aprobada: { estado: 'aprobada'; numeroHC?: string } | null = null;
+    await act(async () => {
+      aprobada = await result.current.aprobarConsulta('c1');
+    });
+    expect(aprobada).toEqual({ estado: 'aprobada', numeroHC: 'HC000123' });
     expect(aprobarConsultaDoc).toHaveBeenCalledWith('c1');
     expect(actualizarConsultaDoc).not.toHaveBeenCalled();
   });

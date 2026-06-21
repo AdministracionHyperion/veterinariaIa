@@ -163,11 +163,19 @@ export const actualizarConsultaDoc = async (
   }
 };
 
+export interface AprobarConsultaResult {
+  estado: 'aprobada';
+  numeroHC?: string;
+}
+
 /** Aprobación final: API dedicada (consumo + auditoría + peso/talla) o legacy Firestore. */
-export const aprobarConsultaDoc = async (id: string): Promise<{ estado: 'aprobada' }> => {
+export const aprobarConsultaDoc = async (id: string): Promise<AprobarConsultaResult> => {
   if (getFeatureFlags().useApiCRUD) {
-    const res = await apiClient.post<{ estado: 'aprobada' }>(`/v1/consultas/${id}/aprobar`);
-    return { estado: res.data?.estado ?? 'aprobada' };
+    const res = await apiClient.post<AprobarConsultaResult>(`/v1/consultas/${id}/aprobar`);
+    return {
+      estado: res.data?.estado ?? 'aprobada',
+      ...(res.data?.numeroHC ? { numeroHC: res.data.numeroHC } : {}),
+    };
   }
   await actualizarConsultaDoc(id, { estado: 'aprobada' });
   return { estado: 'aprobada' };

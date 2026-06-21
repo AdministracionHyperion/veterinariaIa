@@ -115,18 +115,26 @@ export const useConsultas = () => {
     }
   };
 
-  const aprobarConsulta = async (id: string): Promise<boolean> => {
+  const aprobarConsulta = async (id: string): Promise<{ estado: 'aprobada'; numeroHC?: string } | null> => {
     setError(null);
     try {
-      await aprobarConsultaDoc(id);
+      const resultado = await aprobarConsultaDoc(id);
       setConsultas((prev) =>
-        prev.map((c) => (c.id === id ? { ...c, estado: 'aprobada' as const } : c))
+        prev.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                estado: 'aprobada' as const,
+                ...(resultado.numeroHC ? { numeroHC: resultado.numeroHC } : {}),
+              }
+            : c,
+        )
       );
-      return true;
+      return resultado;
     } catch (err) {
       console.error('Error approving consultation:', err);
       setError('Error al aprobar la consulta.');
-      return false;
+      return null;
     }
   };
 

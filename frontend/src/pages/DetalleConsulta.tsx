@@ -173,9 +173,20 @@ const DetalleConsulta: React.FC = () => {
     setIsApproving(true);
     setError(null);
     try {
-      const ok = await aprobarConsulta(consultaId);
-      if (ok) setConsulta((prev) => (prev ? { ...prev, estado: 'aprobada' } : null));
-      else throw new Error('No se pudo cambiar el estado de la consulta.');
+      const aprobada = await aprobarConsulta(consultaId);
+      if (aprobada) {
+        setConsulta((prev) =>
+          prev
+            ? {
+                ...prev,
+                estado: 'aprobada',
+                ...(aprobada.numeroHC ? { numeroHC: aprobada.numeroHC } : {}),
+              }
+            : null,
+        );
+      } else {
+        throw new Error('No se pudo cambiar el estado de la consulta.');
+      }
     } catch (err) {
       console.error(err);
       setError(getErrorMessage(err, 'Error al aprobar la consulta.'));

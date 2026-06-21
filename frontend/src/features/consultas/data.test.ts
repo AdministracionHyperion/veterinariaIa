@@ -61,12 +61,13 @@ describe('features/consultas/data aprobarConsultaDoc', () => {
     flagState.useApiCRUD = true;
   });
 
-  it('usa POST /v1/consultas/:id/aprobar cuando useApiCRUD esta on', async () => {
-    api.post.mockResolvedValue({ data: { estado: 'aprobada' } });
+  it('usa POST /v1/consultas/:id/aprobar y devuelve numeroHC cuando useApiCRUD esta on', async () => {
+    api.post.mockResolvedValue({ data: { estado: 'aprobada', numeroHC: 'HC000123' } });
     const res = await aprobarConsultaDoc('c1');
     expect(api.post).toHaveBeenCalledWith('/v1/consultas/c1/aprobar');
     expect(api.patch).not.toHaveBeenCalled();
     expect(res.estado).toBe('aprobada');
+    expect(res.numeroHC).toBe('HC000123');
   });
 
   it('legacy usa Firestore updateDoc sin POST /aprobar', async () => {

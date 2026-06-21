@@ -27,7 +27,7 @@ vi.mock('firebase/functions', () => ({
   httpsCallable: vi.fn(),
 }));
 
-import { enviarHistorialEmail, obtenerUrlWhatsAppHistorial } from './api';
+import { enviarHistorialEmail, obtenerUrlPDF, obtenerUrlWhatsAppHistorial } from './api';
 
 describe('features/consultas/api email', () => {
   beforeEach(() => {
@@ -88,5 +88,41 @@ describe('features/consultas/api email', () => {
     );
 
     expect(api.post).toHaveBeenCalledWith('/v1/consultas/c1/whatsapp');
+  });
+
+  it('preserva error contractual al generar PDF oficial', async () => {
+    api.post.mockRejectedValue({
+      response: {
+        status: 422,
+        data: {
+          code: 'PDF_CONTRACT_INCOMPLETE',
+          message: 'PDF clinico oficial incompleto: faltan numeroHC, matriculaProfesional.',
+        },
+      },
+    });
+
+    await expect(obtenerUrlPDF('c1', () => new Blob())).rejects.toMatchObject({
+      name: 'AppError',
+      code: 'PDF_CONTRACT_INCOMPLETE',
+      message: 'PDF clinico oficial incompleto: faltan numeroHC, matriculaProfesional.',
+    } satisfies Partial<AppError>);
+  });
+
+  it('preserva error contractual al generar link WhatsApp auditado', async () => {
+    api.post.mockRejectedValue({
+      response: {
+        status: 422,
+        data: {
+          code: 'PDF_CONTRACT_INCOMPLETE',
+          message: 'PDF clinico oficial incompleto: faltan firmaProfesional.',
+        },
+      },
+    });
+
+    await expect(obtenerUrlWhatsAppHistorial('c1')).rejects.toMatchObject({
+      name: 'AppError',
+      code: 'PDF_CONTRACT_INCOMPLETE',
+      message: 'PDF clinico oficial incompleto: faltan firmaProfesional.',
+    } satisfies Partial<AppError>);
   });
 });

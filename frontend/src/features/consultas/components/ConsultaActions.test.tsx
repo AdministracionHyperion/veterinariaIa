@@ -141,6 +141,13 @@ describe('ConsultaActions (documentos aprobados)', () => {
     vi.clearAllMocks();
   });
 
+  it('no muestra PDF, WhatsApp ni email en consulta no aprobada', () => {
+    renderActions('vet');
+    expect(screen.queryByRole('button', { name: /descargar pdf/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /whatsapp/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /enviar por email/i })).not.toBeInTheDocument();
+  });
+
   it('mantiene WhatsApp, PDF y email visibles para consulta aprobada con correo', () => {
     mockUseMe.mockReturnValue({ data: { rol: 'vet' } });
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
