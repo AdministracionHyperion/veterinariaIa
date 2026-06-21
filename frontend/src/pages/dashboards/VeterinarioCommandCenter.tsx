@@ -22,7 +22,7 @@ import {
 import { getDashboardModulesForProfile } from '../../lib/roleNavigation';
 import type { RbacProfileLike, RoleModule } from '../../lib/rbac';
 import type { Cita, Consulta, Paciente, Veterinario } from '../../types';
-import { EmptyState } from '../../components/ui/Primitives';
+import { Badge, DataList, EmptyState, MetricTile } from '../../components/ui/Primitives';
 import {
   CommandCenterShell,
   CommandHero,
@@ -93,11 +93,9 @@ const CompactConsultaAction: React.FC<{
   <Link
     to={to}
     aria-label={ariaLabel}
-    className={`inline-flex shrink-0 items-center rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
-      primary
-        ? 'border border-transparent bg-[var(--accent)] text-white shadow-[var(--shadow-accent)] hover:bg-[var(--accent-strong)]'
-        : 'border border-[color-mix(in_srgb,var(--accent)_18%,var(--border))] bg-white text-[var(--accent)] hover:bg-[var(--accent-soft)]'
-    }`}
+    className="ui-button shrink-0"
+    data-variant={primary ? 'primary' : 'secondary'}
+    data-size="sm"
   >
     {children}
   </Link>
@@ -123,18 +121,14 @@ const ConsultaRecienteRow: React.FC<{
           className="group min-w-0 flex-1"
           aria-label={`Abrir ficha de ${patientName}`}
         >
-          <p className="truncate text-sm font-black text-slate-900 group-hover:text-[var(--accent)]">
+          <p className="truncate text-sm font-black text-[var(--text)] group-hover:text-[var(--accent)]">
             {patientName}
           </p>
-          <p className="mt-0.5 text-xs text-slate-500">{formatClinicalDateTime(consulta.fechaHora)}</p>
+          <p className="mt-0.5 text-xs text-[var(--muted)]">{formatClinicalDateTime(consulta.fechaHora)}</p>
         </Link>
-        <span
-          className={`inline-flex shrink-0 self-start rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wide ${
-            aprobada ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
-          }`}
-        >
+        <Badge estado={consulta.estado} size="sm">
           {formatConsultaEstado(consulta.estado)}
-        </span>
+        </Badge>
       </div>
       {aprobada ? (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -165,7 +159,7 @@ const ConsultaRecienteRow: React.FC<{
           )}
         </div>
       ) : (
-        <p className="mt-2 text-xs leading-5 text-slate-500">
+        <p className="mt-2 text-xs leading-5 text-[var(--muted)]">
           Documentos disponibles después de aprobación clínica.
         </p>
       )}
@@ -305,7 +299,7 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
               icon={<FileText className="h-6 w-6" />}
             />
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[var(--border)]">
               {consultas.slice(0, 5).map((consulta) => (
                 <ConsultaRecienteRow
                   key={consulta.id}
@@ -320,32 +314,40 @@ const VeterinarioCommandCenter: React.FC<VeterinarioCommandCenterProps> = ({ me,
 
         <InsightPanel title="Agenda y alertas" description="Atenciones del día, vacunas y consumo clínico.">
           <div className="space-y-3">
-            {citasHoy.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
-                No hay citas programadas para hoy.
-              </div>
-            ) : (
-              citasHoy.slice(0, 4).map((cita) => (
-                <div key={cita.id} className="rounded-2xl border border-slate-200 bg-white p-4">
-                  <p className="text-sm font-black text-slate-900">
-                    {cita.horaInicio} · {formatClinicalName(cita.nombrePaciente, 'Paciente')}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">{cita.motivo}</p>
-                </div>
-              ))
-            )}
-            <div className="rounded-2xl border border-slate-200 bg-white p-4">
-              <p className="text-xs font-black uppercase tracking-wide text-slate-400">Consumo SOAP</p>
-              <p className="mt-1 text-lg font-black text-slate-950">
-                {metricas.data?.soapUsados ?? 0}/{metricas.data?.soapLimite ?? 0}
-              </p>
-            </div>
-            {pacientes.slice(0, 3).map((paciente) => (
-              <Link key={paciente.id} to={`/pacientes/${paciente.id ?? ''}`} className="flex items-center justify-between rounded-2xl bg-slate-50 p-3">
-                <span className="text-sm font-bold text-slate-800">{formatClinicalName(paciente.nombre, 'Paciente')}</span>
-                <span className="text-xs text-slate-500">{getSpeciesLabel(getPatientSpecies(paciente.id ?? ''))}</span>
-              </Link>
-            ))}
+            <DataList
+              ariaLabel="Citas de hoy"
+              emptyTitle="No hay citas programadas para hoy."
+              items={citasHoy.slice(0, 4).map((cita) => ({
+                id: cita.id,
+                title: `${cita.horaInicio} · ${formatClinicalName(cita.nombrePaciente, 'Paciente')}`,
+                subtitle: cita.motivo,
+              }))}
+            />
+            <MetricTile
+              label="Consumo SOAP"
+              value={`${metricas.data?.soapUsados ?? 0}/${metricas.data?.soapLimite ?? 0}`}
+              tone="info"
+            />
+            <DataList
+              ariaLabel="Pacientes recientes"
+              emptyTitle="Sin pacientes recientes"
+              items={pacientes.slice(0, 3).map((paciente) => ({
+                id: paciente.id,
+                title: (
+                  <Link
+                    to={`/pacientes/${paciente.id ?? ''}`}
+                    className="font-bold text-[var(--text)] hover:text-[var(--accent)]"
+                  >
+                    {formatClinicalName(paciente.nombre, 'Paciente')}
+                  </Link>
+                ),
+                actions: (
+                  <span className="text-xs text-[var(--muted)]">
+                    {getSpeciesLabel(getPatientSpecies(paciente.id ?? ''))}
+                  </span>
+                ),
+              }))}
+            />
           </div>
         </InsightPanel>
       </div>
