@@ -13,7 +13,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import { Badge, Skeleton } from '../../components/ui/Primitives';
+import { Badge, DataList, MetricTile } from '../../components/ui/Primitives';
 import { formatSedeLabel } from '../../lib/clinicalLabels';
 import { rolLabel, type Rol } from '../../lib/rbac';
 import { obtenerConsumo, obtenerMetricas } from './api';
@@ -26,14 +26,6 @@ const ALCANCE_LABEL: Record<string, string> = {
 };
 
 type MetricTone = 'accent' | 'info' | 'success' | 'warn' | 'danger';
-
-const TONE_CLASS: Record<MetricTone, string> = {
-  accent: 'bg-[var(--accent-soft)] text-[var(--accent)]',
-  info: 'bg-[var(--info-soft)] text-[var(--info)]',
-  success: 'bg-[var(--success-soft)] text-[var(--success)]',
-  warn: 'bg-[var(--warn-soft)] text-[var(--warn)]',
-  danger: 'bg-[var(--danger-soft)] text-[var(--danger)]',
-};
 
 function boundedPercent(value: number | null | undefined): number {
   const n = Number.isFinite(value) ? Number(value) : 0;
@@ -49,11 +41,7 @@ const MetricsPanel: React.FC<{ rol?: Rol | null }> = ({ rol }) => {
       <section aria-label="Panel de métricas" className="space-y-5">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="metric-tile min-h-[142px] p-5">
-              <Skeleton height={18} width="46%" />
-              <Skeleton className="mt-4" height={34} width="34%" />
-              <Skeleton className="mt-3" height={14} width="72%" />
-            </div>
+            <MetricTile key={index} label="Cargando" value="" helper="Preparando datos" loading />
           ))}
         </div>
       </section>
@@ -71,8 +59,8 @@ const MetricsPanel: React.FC<{ rol?: Rol | null }> = ({ rol }) => {
             <AlertTriangle className="h-5 w-5" />
           </span>
           <div>
-            <h2 className="text-base font-black text-slate-950">No se pudieron cargar las métricas</h2>
-            <p className="mt-1 text-sm leading-6 text-slate-500">
+            <h2 className="text-base font-black text-[var(--text)]">No se pudieron cargar las métricas</h2>
+            <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
               La ruta está activa, pero el servicio no devolvió información para este contexto.
             </p>
           </div>
@@ -95,6 +83,14 @@ const MetricsPanel: React.FC<{ rol?: Rol | null }> = ({ rol }) => {
   const consolidadoVeterinarias = m.consolidadoVeterinarias ?? [];
   const consumoBloqueado = Boolean(c?.bloqueado);
   const consumoAlto = Boolean(c?.alcanzo80);
+  const progresoToneClass = consumoBloqueado
+    ? 'bg-[var(--danger)]'
+    : consumoAlto
+      ? 'bg-[var(--warn)]'
+      : 'bg-[var(--accent)]';
+  const consumoAlertClass = consumoBloqueado
+    ? 'border-[color-mix(in_srgb,var(--danger)_24%,var(--border))] bg-[var(--danger-soft)] text-[var(--danger)]'
+    : 'border-[color-mix(in_srgb,var(--warn)_24%,var(--border))] bg-[var(--warn-soft)] text-[var(--warn)]';
 
   return (
     <section aria-label="Panel de métricas" className="space-y-5">
@@ -103,8 +99,8 @@ const MetricsPanel: React.FC<{ rol?: Rol | null }> = ({ rol }) => {
           <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">
             Panel — {rolLabel(rol)}
           </p>
-          <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">Rendimiento operativo</h2>
-          <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
+          <h2 className="mt-2 text-2xl font-black tracking-tight text-[var(--text)]">Rendimiento operativo</h2>
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-[var(--muted)]">
             {alcanceLabel}: pacientes, consultas, SOAP, agenda, vacunas y consumo de IA consolidados.
           </p>
         </div>
@@ -161,15 +157,15 @@ const MetricsPanel: React.FC<{ rol?: Rol | null }> = ({ rol }) => {
       <section className="premium-card p-5" aria-label="Consumo de IA">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+            <span className="ui-metric-tile-icon shrink-0">
               <Gauge className="h-5 w-5" />
             </span>
             <div>
-              <h3 className="text-base font-black text-slate-950">Consumo de IA del periodo</h3>
-              <p className="mt-1 text-sm text-slate-500">{periodoLabel}</p>
+              <h3 className="text-base font-black text-[var(--text)]">Consumo de IA del periodo</h3>
+              <p className="mt-1 text-sm text-[var(--muted)]">{periodoLabel}</p>
             </div>
           </div>
-          <strong className="text-sm text-slate-700">
+          <strong className="text-sm text-[var(--text)]">
             {consumoUsados}/{consumoLimite || 0}
           </strong>
         </div>
@@ -181,27 +177,19 @@ const MetricsPanel: React.FC<{ rol?: Rol | null }> = ({ rol }) => {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={consumoPorcentaje}
-            className="h-3 overflow-hidden rounded-full bg-slate-100 ring-1 ring-slate-200/80"
+            className="h-3 overflow-hidden rounded-full bg-[var(--surface-2)] ring-1 ring-[var(--border)]"
           >
             <div
-              className={`h-full rounded-full ${
-                consumoBloqueado ? 'bg-red-500' : consumoAlto ? 'bg-amber-500' : 'bg-[var(--accent)]'
-              }`}
+              className={`h-full rounded-full ${progresoToneClass}`}
               style={{ width: `${consumoPorcentaje}%` }}
             />
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--muted)]">
             <span>{consumoLimite ? `${consumoRestante} disponibles` : 'Sin límite informado'}</span>
-            <span className="font-black text-slate-900">{consumoPorcentaje}%</span>
+            <span className="font-black text-[var(--text)]">{consumoPorcentaje}%</span>
           </div>
           {(consumoBloqueado || consumoAlto) && (
-            <div
-              className={`flex items-start gap-2 rounded-2xl border p-3 text-sm ${
-                consumoBloqueado
-                  ? 'border-red-200 bg-red-50 text-red-800'
-                  : 'border-amber-200 bg-amber-50 text-amber-800'
-              }`}
-            >
+            <div className={`flex items-start gap-2 rounded-2xl border p-3 text-sm ${consumoAlertClass}`}>
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 {consumoBloqueado
@@ -272,20 +260,13 @@ function MetricCard({
   tone: MetricTone;
 }) {
   return (
-    <article className="metric-tile min-h-[142px] p-5">
-      <div className="flex h-full flex-col justify-between gap-4">
-        <div className="flex items-start justify-between gap-3">
-          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${TONE_CLASS[tone]}`}>
-            <Icon className="h-5 w-5" />
-          </span>
-        </div>
-        <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">{label}</p>
-          <strong className="mt-1 block break-words text-2xl font-black text-slate-950">{value}</strong>
-          <p className="mt-1 text-xs leading-5 text-slate-500">{hint}</p>
-        </div>
-      </div>
-    </article>
+    <MetricTile
+      label={label}
+      value={value}
+      helper={hint}
+      tone={tone}
+      icon={<Icon className="h-5 w-5" />}
+    />
   );
 }
 
@@ -305,35 +286,25 @@ function MetricList({
   return (
     <section className="premium-card p-5">
       <div className="mb-4 flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+        <span className="ui-metric-tile-icon shrink-0">
           <Icon className="h-5 w-5" />
         </span>
         <div>
-          <h3 className="text-base font-black text-slate-950">{title}</h3>
-          <p className="mt-1 text-sm leading-6 text-slate-500">{description}</p>
+          <h3 className="text-base font-black text-[var(--text)]">{title}</h3>
+          <p className="mt-1 text-sm leading-6 text-[var(--muted)]">{description}</p>
         </div>
       </div>
 
-      {items.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 text-sm text-slate-500">
-          {empty}
-        </div>
-      ) : (
-        <ul className="grid gap-2">
-          {items.map((item) => (
-            <li
-              key={`${item.label}-${String(item.value)}`}
-              className="rounded-2xl border border-slate-200/80 bg-white/78 p-3"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <span className="min-w-0 text-sm font-bold text-slate-800">{item.label}</span>
-                <strong className="shrink-0 text-sm font-black text-slate-950">{item.value}</strong>
-              </div>
-              {item.detail ? <p className="mt-1 text-xs leading-5 text-slate-500">{item.detail}</p> : null}
-            </li>
-          ))}
-        </ul>
-      )}
+      <DataList
+        ariaLabel={title}
+        emptyTitle={empty}
+        items={items.map((item) => ({
+          id: `${item.label}-${String(item.value)}`,
+          title: item.label,
+          metadata: item.detail,
+          actions: <strong className="text-sm font-black text-[var(--text)]">{item.value}</strong>,
+        }))}
+      />
     </section>
   );
 }
