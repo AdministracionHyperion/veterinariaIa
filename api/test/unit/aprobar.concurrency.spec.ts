@@ -4,6 +4,7 @@ import { ConsultasRepository } from '../../src/modules/consultas/consultas.repos
 import { ConsumoService } from '../../src/modules/saas/consumo.service';
 import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
 import { CitasService } from '../../src/modules/citas/citas.service';
+import { HcService } from '../../src/modules/consultas/hc.service';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
 import { ConsultaDoc } from '../../src/modules/consultas/consulta.types';
 import { FakeFirestore } from './saas.fakes';
@@ -40,6 +41,7 @@ describe('ConsultasService.aprobar concurrencia', () => {
     } as unknown as ConsultasRepository;
 
     const consumo = new ConsumoService(fb);
+    const hc = new HcService(fb, repo);
     const subs = { limiteHistoriasMes: async () => 10 } as unknown as SuscripcionesService;
     const citas = {
       cerrarDesdeConsulta: jest.fn(),
@@ -54,15 +56,18 @@ describe('ConsultasService.aprobar concurrencia', () => {
       { registrar: jest.fn().mockResolvedValue({ id: 'log' }) } as never,
       { crear: jest.fn(), notificarAdminsEntidad: jest.fn() } as never,
       citas,
+      hc,
     );
 
     const N = 20;
     const resultados = await Promise.all(Array.from({ length: N }, () => svc.aprobar('c1', user)));
     expect(resultados.every((r) => r.estado === 'aprobada')).toBe(true);
+    expect(new Set(resultados.map((r) => r.numeroHC))).toEqual(new Set(['HC000001']));
 
     const periodo = `${new Date().getUTCFullYear()}-${String(new Date().getUTCMonth() + 1).padStart(2, '0')}`;
     expect(fs.store.get(`consumos/orgA_${periodo}`)?.usados).toBe(1);
-    expect(fs.store.get('consultas/c1')?.estado).toBe('aprobada');
+    expect(fs.store.get('consultas/c1')).toMatchObject({ estado: 'aprobada', numeroHC: 'HC000001' });
+    expect(fs.store.get('configuracion/contadorHC_orgA')).toMatchObject({ ultimo: 1, orgId: 'orgA' });
   });
 });
 

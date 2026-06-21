@@ -7,6 +7,7 @@ import { AppModule } from '../../src/app.module';
 import { FirebaseService } from '../../src/common/firebase/firebase.service';
 import { ConsultasRepository } from '../../src/modules/consultas/consultas.repository';
 import { ConsultasService } from '../../src/modules/consultas/consultas.service';
+import { HcService } from '../../src/modules/consultas/hc.service';
 import { ConsumoService } from '../../src/modules/saas/consumo.service';
 import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
 import { COLLECTIONS } from '../../src/common/firebase/collections';
@@ -68,6 +69,7 @@ describeIf('Consultas (integracion con emulador)', () => {
       cerrarDesdeConsulta: jest.fn(),
       vincularConsulta: jest.fn(),
     };
+    const hc = new HcService(firebase, repo);
     svc = new ConsultasService(
       firebase,
       repo,
@@ -76,6 +78,7 @@ describeIf('Consultas (integracion con emulador)', () => {
       auditoria as never,
       notificaciones as never,
       citas as never,
+      hc,
     );
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();

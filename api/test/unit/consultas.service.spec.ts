@@ -5,6 +5,7 @@ import { ConsumoService } from '../../src/modules/saas/consumo.service';
 import { CitasService } from '../../src/modules/citas/citas.service';
 import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
 import { ConsultaDoc } from '../../src/modules/consultas/consulta.types';
+import { HcService } from '../../src/modules/consultas/hc.service';
 import { AuthUser, AuthUserV2 } from '../../src/common/auth/auth-user.interface';
 import type { DiagnosticoEstructurado } from '../../src/modules/consultas/diagnostico-estructurado';
 import { fakeFirebase } from './saas.fakes';
@@ -13,7 +14,7 @@ const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
 const asistente: AuthUser = { uid: 'assist', orgId: 'orgA', rol: 'asistente' };
 const superadmin: AuthUser = { uid: 'root', rol: 'superadmin' };
 
-function build(consulta: ConsultaDoc) {
+function build(consulta: ConsultaDoc, overrides: { hc?: HcService } = {}) {
   const { fb, fs } = fakeFirebase();
   fs.store.set(`consultas/${consulta.id}`, {
     ...consulta,
@@ -42,6 +43,7 @@ function build(consulta: ConsultaDoc) {
     cerrarDesdeConsulta: jest.fn().mockResolvedValue(undefined),
     vincularConsulta: jest.fn().mockResolvedValue(undefined),
   } as unknown as CitasService;
+  const hc = overrides.hc ?? new HcService(fb, repo);
   const svc = new ConsultasService(
     fb,
     repo,
@@ -50,11 +52,12 @@ function build(consulta: ConsultaDoc) {
     auditoria as never,
     notificaciones as never,
     citas,
+    hc,
   );
-  return { svc, repo, consumo, subs, fs, repoState, auditoria, notificaciones, citas };
+  return { svc, repo, consumo, subs, fs, repoState, auditoria, notificaciones, citas, hc };
 }
 
-function buildCrud(pacienteData: Record<string, unknown> = {}) {
+function buildCrud(pacienteData: Record<string, unknown> = {}, overrides: { hc?: HcService } = {}) {
   const { fb, fs } = fakeFirebase();
   fs.store.set('pacientes/p1', { orgId: 'orgA', veterinarioId: 'u1', nombre: 'Rex', ...pacienteData });
   const repoState: ConsultaDoc = { id: 'c-new', orgId: 'orgA', veterinarioId: 'u1', pacienteId: 'p1', estado: 'borrador' };
@@ -97,6 +100,7 @@ function buildCrud(pacienteData: Record<string, unknown> = {}) {
     cerrarDesdeConsulta: jest.fn(),
     vincularConsulta: jest.fn(),
   } as unknown as CitasService;
+  const hc = overrides.hc ?? new HcService(fb, repo);
   const svc = new ConsultasService(
     fb,
     repo,
@@ -105,8 +109,9 @@ function buildCrud(pacienteData: Record<string, unknown> = {}) {
     auditoria as never,
     notificaciones as never,
     citas,
+    hc,
   );
-  return { svc, repo, fs, repoState };
+  return { svc, repo, fs, repoState, hc };
 }
 
 const adminEntidadV2: AuthUserV2 = {
@@ -458,15 +463,19 @@ describe('ConsultasService.eliminar', () => {
 });
 
 describe('ConsultasService.aprobar', () => {
-  it('aprueba un borrador, descuenta 1 del consumo y propaga peso/talla', async () => {
+  it('aprueba un borrador, asigna HC, descuenta 1 del consumo y propaga peso/talla', async () => {
     const { svc, fs, notificaciones } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
     const res = await svc.aprobar('c1', user);
     expect(res.estado).toBe('aprobada');
+    expect(res.numeroHC).toBe('HC000001');
     expect(res.consumo?.usados).toBe(1);
+    expect(fs.store.get('consultas/c1')).toMatchObject({ estado: 'aprobada', numeroHC: 'HC000001' });
+    expect(fs.store.get('configuracion/contadorHC_orgA')).toMatchObject({ ultimo: 1, orgId: 'orgA' });
     expect(fs.store.get('pacientes/p1')).toMatchObject({ ultimoPeso: 12, ultimaTalla: 30 });
     expect(notificaciones.crear).toHaveBeenCalledWith(
       expect.objectContaining({
         tipo: 'consulta_aprobada',
+        cuerpo: 'La historia clinica HC000001 quedo aprobada.',
         resourceType: 'consulta',
         resourceId: 'c1',
         resourcePath: '/pacientes/p1/consultas/c1',
@@ -475,6 +484,20 @@ describe('ConsultasService.aprobar', () => {
         dedupeKey: 'consulta_aprobada:c1:u1',
       }),
     );
+  });
+
+  it('aprobar conserva un HC existente y no incrementa contador', async () => {
+    const { svc, fs } = build({
+      id: 'c1',
+      estado: 'borrador',
+      pacienteId: 'p1',
+      orgId: 'orgA',
+      numeroHC: 'HC000777',
+    });
+    const res = await svc.aprobar('c1', user);
+    expect(res.numeroHC).toBe('HC000777');
+    expect(fs.store.get('consultas/c1')).toMatchObject({ estado: 'aprobada', numeroHC: 'HC000777' });
+    expect(fs.store.has('configuracion/contadorHC_orgA')).toBe(false);
   });
 
   it('aprobar conserva el snapshot de diagnostico estructurado', async () => {
@@ -501,11 +524,36 @@ describe('ConsultasService.aprobar', () => {
   });
 
   it('re-aprobar una ya aprobada es idempotente: NO descuenta de nuevo', async () => {
-    const { svc, fs } = build({ id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA' });
+    const { svc, fs } = build({ id: 'c1', estado: 'aprobada', pacienteId: 'p1', orgId: 'orgA', numeroHC: 'HC000123' });
     fs.store.set('consumos/orgA_2026-06', { usados: 5, scopeId: 'orgA', periodo: '2026-06' });
     const res = await svc.aprobar('c1', user);
     expect(res.consumo).toBeNull();
+    expect(res.numeroHC).toBe('HC000123');
     expect(fs.store.get('consumos/orgA_2026-06')?.usados).toBe(5);
+  });
+
+  it('reintento despues de aprobar no descuenta doble y devuelve el mismo HC', async () => {
+    const { svc, fs } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    const primero = await svc.aprobar('c1', user);
+    const segundo = await svc.aprobar('c1', user);
+    const periodo = `${new Date().getUTCFullYear()}-${String(new Date().getUTCMonth() + 1).padStart(2, '0')}`;
+    expect(primero.numeroHC).toBe('HC000001');
+    expect(segundo).toMatchObject({ estado: 'aprobada', numeroHC: 'HC000001', consumo: null });
+    expect(fs.store.get(`consumos/orgA_${periodo}`)?.usados).toBe(1);
+    expect(fs.store.get('configuracion/contadorHC_orgA')?.ultimo).toBe(1);
+  });
+
+  it('si falla asignar HC no aprueba ni descuenta consumo', async () => {
+    const hc = {
+      prepararAsignacionEnTransaccion: jest.fn(async () => {
+        throw new Error('contador HC no disponible');
+      }),
+    } as unknown as HcService;
+    const { svc, fs } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' }, { hc });
+    await expect(svc.aprobar('c1', user)).rejects.toThrow('contador HC no disponible');
+    const periodo = `${new Date().getUTCFullYear()}-${String(new Date().getUTCMonth() + 1).padStart(2, '0')}`;
+    expect(fs.store.get('consultas/c1')?.estado).toBe('borrador');
+    expect(fs.store.get(`consumos/orgA_${periodo}`)).toBeUndefined();
   });
 
   it('no se puede aprobar una consulta en procesando/error', async () => {

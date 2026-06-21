@@ -11,6 +11,7 @@ import {
   assertAcceso,
   assertOperacionClinica,
   filtroTenantRuntime,
+  particionTenant,
   scopeClinicoParaCrearV2,
 } from '../../common/auth/access';
 import { runtimeScopeFromRecord } from '../../common/auth/runtime-v2';
@@ -20,6 +21,7 @@ import { AuditoriaService } from '../plataforma/auditoria.service';
 import { NotificacionesService } from '../plataforma/notificaciones.service';
 import { jobEventKey } from '../plataforma/system-jobs.service';
 import { CitasService } from '../citas/citas.service';
+import { HcService } from './hc.service';
 import {
   DiagnosticoEstructuradoValidationError,
   normalizarDiagnosticosEstructurados,
@@ -27,6 +29,7 @@ import {
 
 export interface AprobarResult {
   estado: 'aprobada';
+  numeroHC: string;
   consumo: EstadoConsumo | null;
 }
 
@@ -45,6 +48,7 @@ export class ConsultasService {
     private readonly auditoria: AuditoriaService,
     private readonly notificaciones: NotificacionesService,
     private readonly citas: CitasService,
+    private readonly hc: HcService,
   ) {}
 
   async crear(dto: CrearConsultaDto, user: AuthUser): Promise<ConsultaDoc> {
@@ -174,8 +178,8 @@ export class ConsultasService {
     const consultaRef = this.consultas.ref(consultaId);
 
     type TxResult =
-      | { kind: 'already' }
-      | { kind: 'approved'; consumo: EstadoConsumo; pacienteId?: string; citaId?: string; numeroHC?: string };
+      | { kind: 'already'; numeroHC: string }
+      | { kind: 'approved'; consumo: EstadoConsumo; pacienteId?: string; citaId?: string; numeroHC: string };
 
     const txResult = await db.runTransaction(async (tx): Promise<TxResult> => {
       const snap = await tx.get(consultaRef);
@@ -184,9 +188,20 @@ export class ConsultasService {
       }
       const data = snap.data() ?? {};
       const estado = typeof data.estado === 'string' ? data.estado : undefined;
+      const tenant = particionTenant(user, {
+        orgId: typeof data.orgId === 'string' ? data.orgId : undefined,
+        veterinarioId: typeof data.veterinarioId === 'string' ? data.veterinarioId : undefined,
+      });
 
       if (estado === 'aprobada') {
-        return { kind: 'already' };
+        const asignacionHc = await this.hc.prepararAsignacionEnTransaccion(
+          tx,
+          consultaRef,
+          tenant,
+          data.numeroHC,
+        );
+        asignacionHc.aplicar();
+        return { kind: 'already', numeroHC: asignacionHc.numeroHC };
       }
       if (estado !== 'borrador') {
         throw new BadRequestException(
@@ -194,11 +209,19 @@ export class ConsultasService {
         );
       }
 
+      const asignacionHc = await this.hc.prepararAsignacionEnTransaccion(
+        tx,
+        consultaRef,
+        tenant,
+        data.numeroHC,
+      );
       const consumo = await this.consumo.reservarUsoEnTransaccion(tx, user, limite);
+      asignacionHc.aplicar();
       tx.set(
         consultaRef,
         {
           estado: 'aprobada',
+          numeroHC: asignacionHc.numeroHC,
           actualizadoEn: admin.firestore.FieldValue.serverTimestamp(),
         },
         { merge: true },
@@ -209,12 +232,12 @@ export class ConsultasService {
         consumo,
         pacienteId: typeof data.pacienteId === 'string' ? data.pacienteId : undefined,
         citaId: typeof data.citaId === 'string' ? data.citaId : undefined,
-        numeroHC: typeof data.numeroHC === 'string' ? data.numeroHC : undefined,
+        numeroHC: asignacionHc.numeroHC,
       };
     });
 
     if (txResult.kind === 'already') {
-      return { estado: 'aprobada', consumo: null };
+      return { estado: 'aprobada', numeroHC: txResult.numeroHC, consumo: null };
     }
 
     await this.propagarSignos(consultaId, txResult.pacienteId);
@@ -231,7 +254,7 @@ export class ConsultasService {
     });
     await this.notificarConsultaAprobada(user, consultaId, txResult.pacienteId, txResult.numeroHC);
     await this.notificarConsumo(user, txResult.consumo);
-    return { estado: 'aprobada', consumo: txResult.consumo };
+    return { estado: 'aprobada', numeroHC: txResult.numeroHC, consumo: txResult.consumo };
   }
 
   async crearEnmienda(

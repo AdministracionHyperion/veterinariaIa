@@ -10,6 +10,19 @@ export interface NumeroHcResult {
   numeroHC: string;
 }
 
+export interface AsignacionHcTransaccional {
+  numeroHC: string;
+  aplicar: () => void;
+}
+
+export function numeroHcValido(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const numero = value.trim();
+  if (!numero) return null;
+  if (/^s\s*\/?\s*n$/i.test(numero)) return null;
+  return numero;
+}
+
 // Genera el numero de HC. El problema del diseño viejo: UN solo doc global
 // (configuracion/contadorHC) con una transaccion -> todas las clinicas pelean por el
 // mismo documento y Firestore aguanta ~1 escritura/seg por doc. Con 10k usuarios eso
@@ -35,8 +48,9 @@ export class HcService {
     assertAcceso(user, consulta);
 
     // si la consulta ya tiene numero, lo devolvemos (idempotente: reintentos no duplican).
-    if (consulta.numeroHC) {
-      return { numeroHC: consulta.numeroHC };
+    const existente = numeroHcValido(consulta.numeroHC);
+    if (existente) {
+      return { numeroHC: existente };
     }
 
     const tenant = particionTenant(user, consulta);
@@ -44,23 +58,51 @@ export class HcService {
     return { numeroHC };
   }
 
+  async prepararAsignacionEnTransaccion(
+    tx: admin.firestore.Transaction,
+    consultaRef: admin.firestore.DocumentReference,
+    tenant: string,
+    numeroActual?: unknown,
+  ): Promise<AsignacionHcTransaccional> {
+    const existente = numeroHcValido(numeroActual);
+    if (existente) {
+      return { numeroHC: existente, aplicar: () => undefined };
+    }
+
+    const contadorRef = this.firebase.firestore
+      .collection(COLLECTIONS.configuracion)
+      .doc(contadorHcDocId(tenant));
+    const snap = await tx.get(contadorRef);
+    const actual = snap.exists ? this.leerUltimo(snap) : 0;
+    const nuevo = actual + 1;
+    const numeroHC = this.formato(nuevo);
+
+    return {
+      numeroHC,
+      aplicar: () => {
+        tx.set(contadorRef, { ultimo: nuevo, orgId: tenant }, { merge: true });
+        tx.set(consultaRef, { numeroHC }, { merge: true });
+      },
+    };
+  }
+
   // Transaccion: lee el contador de la clinica, lo incrementa y de paso escribe el
   // numeroHC en la consulta. Todo atomico para que dos requests no se pisen el numero.
   private async siguienteNumero(tenant: string, consultaId: string): Promise<string> {
     const db = this.firebase.firestore;
-    const contadorRef = db.collection(COLLECTIONS.configuracion).doc(contadorHcDocId(tenant));
     const consultaRef = this.consultas.ref(consultaId);
 
-    const numero = await db.runTransaction(async (tx) => {
-      const snap = await tx.get(contadorRef);
-      const actual = snap.exists ? this.leerUltimo(snap) : 0;
-      const nuevo = actual + 1;
-      tx.set(contadorRef, { ultimo: nuevo, orgId: tenant }, { merge: true });
-      tx.set(consultaRef, { numeroHC: this.formato(nuevo) }, { merge: true });
-      return nuevo;
+    const numeroHC = await db.runTransaction(async (tx) => {
+      const asignacion = await this.prepararAsignacionEnTransaccion(
+        tx,
+        consultaRef,
+        tenant,
+      );
+      asignacion.aplicar();
+      return asignacion.numeroHC;
     });
 
-    return this.formato(numero);
+    return numeroHC;
   }
 
   private leerUltimo(snap: admin.firestore.DocumentSnapshot): number {
