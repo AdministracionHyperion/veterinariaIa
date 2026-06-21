@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Activity, CreditCard, Settings, ShieldCheck } from 'lucide-react';
 import { obtenerMetricas } from '../../features/metricas/api';
+import { Badge, DataList } from '../../components/ui/Primitives';
 import { getDashboardModulesForProfile, getModuleStatusLabel } from '../../lib/roleNavigation';
 import type { RbacProfileLike } from '../../lib/rbac';
 import {
@@ -70,37 +71,46 @@ const SuperAdminCommandCenter: React.FC<SuperAdminCommandCenterProps> = ({ me })
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_0.85fr]">
         <InsightPanel title="Estados de plataforma" description="Módulo no activo no significa pantalla rota. Cada estado queda explicitado.">
-          <div className="space-y-3">
-            {pendingModules.map((module) => (
-              <div key={module.id} className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-                <p className="text-sm font-black text-slate-950">{module.label}</p>
-                <p className="mt-1 text-xs font-bold uppercase tracking-wide text-amber-700">
+          <DataList
+            ariaLabel="Estados de plataforma"
+            emptyTitle="Sin modulos pendientes"
+            items={pendingModules.map((module) => ({
+              id: module.id,
+              title: module.label,
+              metadata: module.description,
+              actions: (
+                <Badge estado={module.status} size="sm">
                   {getModuleStatusLabel(module)}
-                </p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">{module.description}</p>
-              </div>
-            ))}
-          </div>
+                </Badge>
+              ),
+            }))}
+          />
         </InsightPanel>
 
         <InsightPanel title="Sistema interno" description="Jobs y automatizaciones siguen protegidos por backend/internal guard.">
           <div className="space-y-3">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4">
-              <Activity className="h-5 w-5 text-[var(--accent)]" />
-              <p className="mt-3 text-sm font-black text-slate-900">Jobs/sistema</p>
-              <p className="mt-1 text-sm leading-6 text-slate-500">
+            <div className="premium-card p-4">
+              <span className="ui-metric-tile-icon">
+                <Activity className="h-5 w-5" />
+              </span>
+              <p className="mt-3 text-sm font-black text-[var(--text)]">Jobs/sistema</p>
+              <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
                 Capacidad interna oculta de navegación pública. No se ejecutan jobs reales desde este dashboard.
               </p>
             </div>
             <Link to="/auditoria" className="premium-card premium-card-hover block p-4">
-              <ShieldCheck className="h-5 w-5 text-[var(--accent)]" />
-              <p className="mt-3 text-sm font-black text-slate-900">Auditoría</p>
-              <p className="mt-1 text-xs text-slate-500">Ruta controlada para trazabilidad global.</p>
+              <span className="ui-metric-tile-icon">
+                <ShieldCheck className="h-5 w-5" />
+              </span>
+              <p className="mt-3 text-sm font-black text-[var(--text)]">Auditoría</p>
+              <p className="mt-1 text-xs text-[var(--muted)]">Ruta controlada para trazabilidad global.</p>
             </Link>
             <Link to="/suscripciones" className="premium-card premium-card-hover block p-4">
-              <CreditCard className="h-5 w-5 text-[var(--accent)]" />
-              <p className="mt-3 text-sm font-black text-slate-900">Suscripciones</p>
-              <p className="mt-1 text-xs text-slate-500">Operación administrada desde soporte plataforma.</p>
+              <span className="ui-metric-tile-icon">
+                <CreditCard className="h-5 w-5" />
+              </span>
+              <p className="mt-3 text-sm font-black text-[var(--text)]">Suscripciones</p>
+              <p className="mt-1 text-xs text-[var(--muted)]">Operación administrada desde soporte plataforma.</p>
             </Link>
           </div>
         </InsightPanel>
