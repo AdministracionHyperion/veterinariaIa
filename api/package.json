@@ -19,6 +19,7 @@
     "seed:e2e-local": "ts-node scripts/seed-e2e-local.ts",
     "seed:smoke-multirole": "ts-node scripts/seed-smoke-multirole.ts",
     "e2e:runtime-smoke": "ts-node scripts/e2e-runtime-smoke.ts",
+    "smoke:multirole": "ts-node scripts/smoke-multirole.ts",
     "smoke": "ts-node scripts/smoke.ts",
     "set-superadmin": "ts-node scripts/set-superadmin.ts"
   },
