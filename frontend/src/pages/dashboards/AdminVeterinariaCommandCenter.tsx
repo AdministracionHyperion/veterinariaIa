@@ -59,12 +59,12 @@ const AdminVeterinariaCommandCenter: React.FC<AdminVeterinariaCommandCenterProps
   const soapLimite = metricas.data?.soapLimite ?? 0;
 
   return (
-    <CommandCenterShell testId="admin-veterinaria-command-center">
+    <CommandCenterShell testId="admin-veterinaria-command-center" className="command-center-clinic-admin">
       <CommandHero
         variant="clinic"
         eyebrow="Operación de Clínica"
-        title="Control ejecutivo de sede y atención diaria."
-        description="Una consola para decidir rápido: capacidad clínica, pacientes activos, equipo, agenda, brigadas y consumo del plan."
+        title="Sede, equipo y capacidad clínica diaria."
+        description="Control operativo para decidir rápido: pacientes activos, equipo, agenda, brigadas y consumo disponible de la sede."
         action={
           <>
             <PrimaryLink to="/veterinaria" icon={<Building2 className="h-4 w-4" />}>
@@ -86,7 +86,7 @@ const AdminVeterinariaCommandCenter: React.FC<AdminVeterinariaCommandCenterProps
         ]}
       />
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.18fr)_minmax(380px,0.82fr)]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(340px,0.75fr)]">
         <ClinicOperationsDesk
           commandModules={commandModules}
           pacientes={loading ? '...' : pacientes.length}
@@ -239,15 +239,15 @@ function ClinicOperationsDesk({
   citas2h: number;
 }) {
   return (
-    <section className="premium-card overflow-hidden p-5 sm:p-6" aria-label="Centro de mando de sede">
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px] lg:items-start">
+    <section className="premium-card overflow-hidden p-4 sm:p-5" aria-label="Centro de mando de sede">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-start">
         <div className="min-w-0">
           <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">
-            Centro de mando
+            Capacidad de sede
           </p>
           <h2 className="mt-2 text-2xl font-black tracking-tight text-[var(--text)]">Sede, equipo y operación</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-            Vista corta para administrar la clínica sin abrir pantallas profundas ni duplicar módulos clínicos.
+            Vista corta para administrar equipo, cupos y operación diaria sin duplicar módulos clínicos.
           </p>
         </div>
         <div className="grid grid-cols-3 gap-2 lg:grid-cols-1">
@@ -257,7 +257,7 @@ function ClinicOperationsDesk({
         </div>
       </div>
 
-      <div className="mt-6 grid gap-3">
+      <div className="mt-5 grid gap-3">
         {commandModules.map((module) => (
           <CommandRow key={module.id} module={module} />
         ))}

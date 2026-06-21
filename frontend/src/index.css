@@ -689,6 +689,18 @@ body {
     border-color: color-mix(in srgb, var(--accent) 22%, var(--border));
   }
 
+  .command-center-clinic-admin .command-hero {
+    border-color: color-mix(in srgb, var(--clinical-cyan) 30%, rgba(255, 255, 255, 0.7));
+    background:
+      radial-gradient(circle at 88% 16%, rgba(156, 207, 63, 0.18), transparent 14rem),
+      radial-gradient(circle at 18% 8%, rgba(14, 116, 144, 0.2), transparent 15rem),
+      linear-gradient(135deg, #07302c 0%, #0b5a55 48%, #133a5f 100%);
+  }
+
+  .command-center-clinic-admin [aria-label="Centro de mando de sede"] {
+    border-color: color-mix(in srgb, var(--clinical-cyan) 18%, var(--border));
+  }
+
   .clinical-chip {
     display: inline-flex;
     align-items: center;
