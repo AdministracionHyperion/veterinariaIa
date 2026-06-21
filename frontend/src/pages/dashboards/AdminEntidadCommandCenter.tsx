@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Activity, ArrowRight, BarChart3, Building2, CreditCard, type LucideIcon } from 'lucide-react';
 import { BusinessOverview } from '../../features/saas/BusinessOverview';
+import { Badge, DataList } from '../../components/ui/Primitives';
 import { obtenerMetricas } from '../../features/metricas/api';
 import { formatSedeLabel } from '../../lib/clinicalLabels';
 import { getDashboardModulesForProfile, getModuleStatusLabel } from '../../lib/roleNavigation';
@@ -66,23 +67,21 @@ const AdminEntidadCommandCenter: React.FC<AdminEntidadCommandCenterProps> = ({ m
       </div>
 
       <InsightPanel title="Sedes y consumo por sede" description="Resumen operativo de sedes propias, sin mezclar información entre cuentas.">
-        {sedes.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
-            No hay consolidado de sedes disponible para este contexto.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            {sedes.slice(0, 6).map((sede) => (
-              <div key={sede.veterinariaId} className="rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="text-sm font-black text-slate-900">{formatSedeLabel(sede.veterinariaId)}</p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {sede.pacientes} pacientes, {sede.consultas} consultas, {sede.soapGenerados} SOAP.
-                </p>
-                <p className="mt-2 text-xs font-bold text-amber-700">{sede.vacunasVencidas} vacunas vencidas</p>
-              </div>
-            ))}
-          </div>
-        )}
+        <DataList
+          ariaLabel="Sedes y consumo por sede"
+          emptyTitle="No hay consolidado de sedes disponible para este contexto."
+          className="lg:grid-cols-2"
+          items={sedes.slice(0, 6).map((sede) => ({
+            id: sede.veterinariaId,
+            title: formatSedeLabel(sede.veterinariaId),
+            subtitle: `${sede.pacientes} pacientes, ${sede.consultas} consultas, ${sede.soapGenerados} SOAP.`,
+            actions: (
+              <Badge estado={sede.vacunasVencidas > 0 ? 'vencida' : 'al_dia'} size="sm">
+                {sede.vacunasVencidas} vacunas vencidas
+              </Badge>
+            ),
+          }))}
+        />
       </InsightPanel>
     </CommandCenterShell>
   );
@@ -126,14 +125,14 @@ function RoleModulePanel({ modules }: { modules: RoleModule[] }) {
           <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">
             Accesos principales
           </p>
-          <h2 className="mt-2 text-xl font-black tracking-tight text-slate-950">Módulos del rol</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">
+          <h2 className="mt-2 text-xl font-black tracking-tight text-[var(--text)]">Módulos del rol</h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--muted)]">
             Cuatro entradas limpias para operar entidad, métricas, brigadas y plan sin duplicar submódulos internos.
           </p>
         </div>
-        <span className="inline-flex w-fit rounded-full bg-slate-100 px-3 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
+        <Badge size="sm">
           {modules.length} rutas
-        </span>
+        </Badge>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -150,29 +149,29 @@ function RoleModulePanel({ modules }: { modules: RoleModule[] }) {
             <Link
               key={module.id}
               to={module.path}
-              className="group flex min-h-[132px] flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/78 p-4 transition-all duration-200 hover:border-[color-mix(in_srgb,var(--accent)_28%,var(--border))] hover:bg-white hover:shadow-[0_22px_52px_-42px_rgba(12,107,90,0.72)]"
+              className="group premium-card premium-card-hover flex min-h-[132px] flex-col justify-between p-4"
             >
               <div className="flex items-start gap-3">
-                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ring-1 ring-black/5 ${meta.tone}`}>
+                <span className={`ui-metric-tile-icon shrink-0 ${meta.tone}`}>
                   <Icon className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-black text-slate-950 group-hover:text-[var(--accent)]">
+                    <h3 className="text-sm font-black text-[var(--text)] group-hover:text-[var(--accent)]">
                       {module.label}
                     </h3>
                     {module.badge ? (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                      <Badge estado={module.badge} size="sm">
                         {module.badge}
-                      </span>
+                      </Badge>
                     ) : null}
                     {module.status !== 'active' ? (
-                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
+                      <Badge estado={module.status} size="sm">
                         {statusLabel}
-                      </span>
+                      </Badge>
                     ) : null}
                   </div>
-                  <p className="mt-2 text-sm leading-5 text-slate-500">{meta.description}</p>
+                  <p className="mt-2 text-sm leading-5 text-[var(--muted)]">{meta.description}</p>
                 </div>
               </div>
               <span className="mt-4 inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-[var(--accent)]">
