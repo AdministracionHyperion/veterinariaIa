@@ -18,41 +18,8 @@ const VAR_COLOR: Record<BadgeVariant, string> = {
   neutral: 'var(--muted)',
 };
 
-type ButtonVariant = 'primary' | 'ghost' | 'secondary' | 'danger' | 'success' | 'whatsapp';
-
-const BUTTON_STYLES: Record<ButtonVariant, React.CSSProperties> = {
-  primary: {
-    background: 'var(--accent)',
-    color: 'var(--accent-contrast)',
-    border: 'none',
-    boxShadow: 'var(--shadow-accent)',
-  },
-  secondary: {
-    background: 'var(--accent-soft)',
-    color: 'var(--accent)',
-    border: '1px solid color-mix(in srgb, var(--accent) 24%, transparent)',
-  },
-  ghost: {
-    background: 'transparent',
-    color: 'var(--text)',
-    border: '1px solid var(--border)',
-  },
-  danger: {
-    background: 'var(--danger-soft)',
-    color: 'var(--danger)',
-    border: '1px solid color-mix(in srgb, var(--danger) 24%, transparent)',
-  },
-  success: {
-    background: 'var(--success-soft)',
-    color: 'var(--success)',
-    border: '1px solid color-mix(in srgb, var(--success) 24%, transparent)',
-  },
-  whatsapp: {
-    background: 'var(--whatsapp-soft)',
-    color: 'var(--whatsapp)',
-    border: '1px solid color-mix(in srgb, var(--whatsapp) 24%, transparent)',
-  },
-};
+type ButtonVariant = 'primary' | 'ghost' | 'secondary' | 'danger' | 'destructive' | 'success' | 'whatsapp';
+type ButtonSize = 'sm' | 'md' | 'lg';
 
 export const Card: React.FC<
   React.PropsWithChildren<
@@ -111,38 +78,350 @@ export const Badge: React.FC<{ estado?: string; children?: React.ReactNode; size
 export const Button: React.FC<
   React.ButtonHTMLAttributes<HTMLButtonElement> & {
     variant?: ButtonVariant;
-    size?: 'sm' | 'md' | 'lg';
+    size?: ButtonSize;
     fullWidth?: boolean;
+    loading?: boolean;
+    loadingLabel?: string;
+    iconOnly?: boolean;
   }
-> = ({ variant = 'primary', size = 'md', fullWidth, style, children, className = '', ...rest }) => {
-  const sizeStyle: React.CSSProperties =
-    size === 'sm'
-      ? { padding: '6px 12px', fontSize: 12 }
-      : size === 'lg'
-        ? { padding: '12px 22px', fontSize: 15 }
-        : { padding: '9px 16px', fontSize: 14 };
+> = ({
+  variant = 'primary',
+  size = 'md',
+  fullWidth,
+  loading = false,
+  loadingLabel,
+  iconOnly = false,
+  style,
+  children,
+  className = '',
+  disabled,
+  ...rest
+}) => {
+  if (iconOnly && !rest['aria-label']) {
+    throw new Error('Button iconOnly requires aria-label.');
+  }
 
+  const resolvedVariant = variant === 'destructive' ? 'danger' : variant;
+  const resolvedSize = iconOnly ? 'icon' : size;
+  const isDisabled = disabled || loading;
   return (
     <button
       {...rest}
-      className={`${className} transition-all duration-200 hover:brightness-[0.97] active:scale-[0.98] disabled:pointer-events-none`}
-      style={{
-        ...BUTTON_STYLES[variant],
-        borderRadius: 'var(--radius-sm)',
-        fontWeight: 700,
-        cursor: rest.disabled ? 'not-allowed' : 'pointer',
-        opacity: rest.disabled ? 0.55 : 1,
-        width: fullWidth ? '100%' : undefined,
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-        ...sizeStyle,
-        ...style,
-      }}
+      disabled={isDisabled}
+      aria-busy={loading ? true : rest['aria-busy']}
+      data-variant={resolvedVariant}
+      data-size={resolvedSize}
+      data-full-width={fullWidth ? 'true' : undefined}
+      className={`ui-button ${className}`}
+      style={style}
     >
-      {children}
+      {loading ? <span className="ui-button-spinner" aria-hidden="true" /> : null}
+      {iconOnly ? <span className="ui-button-icon">{children}</span> : (loadingLabel && loading ? loadingLabel : children)}
     </button>
+  );
+};
+
+type UiTone = 'accent' | BadgeVariant;
+
+const TONE_TO_VARIANT: Record<UiTone, string> = {
+  accent: 'accent',
+  info: 'info',
+  success: 'success',
+  warn: 'warn',
+  danger: 'danger',
+  neutral: 'neutral',
+};
+
+type SharedFieldProps = {
+  label: string;
+  helpText?: React.ReactNode;
+  errorText?: React.ReactNode;
+  requiredIndicator?: React.ReactNode;
+  containerClassName?: string;
+  labelClassName?: string;
+  controlClassName?: string;
+};
+
+function describedBy(...values: Array<string | undefined>): string | undefined {
+  const clean = values.filter(Boolean);
+  return clean.length > 0 ? clean.join(' ') : undefined;
+}
+
+function fieldIds(id: string | undefined, generatedId: string, helpText?: React.ReactNode, errorText?: React.ReactNode) {
+  const controlId = id ?? generatedId;
+  return {
+    controlId,
+    helpId: helpText ? `${controlId}-help` : undefined,
+    errorId: errorText ? `${controlId}-error` : undefined,
+  };
+}
+
+function FieldShell({
+  controlId,
+  label,
+  required,
+  requiredIndicator,
+  helpText,
+  errorText,
+  helpId,
+  errorId,
+  containerClassName = '',
+  labelClassName = '',
+  children,
+}: React.PropsWithChildren<
+  SharedFieldProps & {
+    controlId: string;
+    required?: boolean;
+    helpId?: string;
+    errorId?: string;
+  }
+>) {
+  return (
+    <div className={`ui-field ${containerClassName}`}>
+      <div className="ui-field-label-row">
+        <label htmlFor={controlId} className={`ui-field-label ${labelClassName}`}>
+          {label}
+        </label>
+        {required ? (
+          <span className="ui-required" aria-hidden="true">
+            {requiredIndicator ?? '*'}
+          </span>
+        ) : null}
+      </div>
+      {children}
+      {helpText ? (
+        <p id={helpId} className="ui-help">
+          {helpText}
+        </p>
+      ) : null}
+      {errorText ? (
+        <p id={errorId} className="ui-error">
+          {errorText}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export type FieldProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'children'> & SharedFieldProps;
+
+export const Field: React.FC<FieldProps> = ({
+  id,
+  label,
+  helpText,
+  errorText,
+  requiredIndicator,
+  containerClassName,
+  labelClassName,
+  controlClassName = '',
+  className = '',
+  required,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
+  ...inputProps
+}) => {
+  const generatedId = React.useId();
+  const { controlId, helpId, errorId } = fieldIds(id, generatedId, helpText, errorText);
+  const invalid = Boolean(errorText) || ariaInvalid === true || ariaInvalid === 'true';
+  return (
+    <FieldShell
+      controlId={controlId}
+      label={label}
+      required={required}
+      requiredIndicator={requiredIndicator}
+      helpText={helpText}
+      errorText={errorText}
+      helpId={helpId}
+      errorId={errorId}
+      containerClassName={containerClassName}
+      labelClassName={labelClassName}
+    >
+      <input
+        {...inputProps}
+        id={controlId}
+        required={required}
+        aria-invalid={invalid ? true : ariaInvalid}
+        aria-describedby={describedBy(ariaDescribedBy, helpId, errorId)}
+        className={`ui-control ${controlClassName} ${className}`}
+      />
+    </FieldShell>
+  );
+};
+
+export type SelectFieldProps = React.SelectHTMLAttributes<HTMLSelectElement> & SharedFieldProps;
+
+export const SelectField: React.FC<SelectFieldProps> = ({
+  id,
+  label,
+  helpText,
+  errorText,
+  requiredIndicator,
+  containerClassName,
+  labelClassName,
+  controlClassName = '',
+  className = '',
+  required,
+  children,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
+  ...selectProps
+}) => {
+  const generatedId = React.useId();
+  const { controlId, helpId, errorId } = fieldIds(id, generatedId, helpText, errorText);
+  const invalid = Boolean(errorText) || ariaInvalid === true || ariaInvalid === 'true';
+  return (
+    <FieldShell
+      controlId={controlId}
+      label={label}
+      required={required}
+      requiredIndicator={requiredIndicator}
+      helpText={helpText}
+      errorText={errorText}
+      helpId={helpId}
+      errorId={errorId}
+      containerClassName={containerClassName}
+      labelClassName={labelClassName}
+    >
+      <select
+        {...selectProps}
+        id={controlId}
+        required={required}
+        aria-invalid={invalid ? true : ariaInvalid}
+        aria-describedby={describedBy(ariaDescribedBy, helpId, errorId)}
+        className={`ui-control ${controlClassName} ${className}`}
+      >
+        {children}
+      </select>
+    </FieldShell>
+  );
+};
+
+export type TextAreaFieldProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & SharedFieldProps;
+
+export const TextAreaField: React.FC<TextAreaFieldProps> = ({
+  id,
+  label,
+  helpText,
+  errorText,
+  requiredIndicator,
+  containerClassName,
+  labelClassName,
+  controlClassName = '',
+  className = '',
+  required,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
+  ...textareaProps
+}) => {
+  const generatedId = React.useId();
+  const { controlId, helpId, errorId } = fieldIds(id, generatedId, helpText, errorText);
+  const invalid = Boolean(errorText) || ariaInvalid === true || ariaInvalid === 'true';
+  return (
+    <FieldShell
+      controlId={controlId}
+      label={label}
+      required={required}
+      requiredIndicator={requiredIndicator}
+      helpText={helpText}
+      errorText={errorText}
+      helpId={helpId}
+      errorId={errorId}
+      containerClassName={containerClassName}
+      labelClassName={labelClassName}
+    >
+      <textarea
+        {...textareaProps}
+        id={controlId}
+        required={required}
+        aria-invalid={invalid ? true : ariaInvalid}
+        aria-describedby={describedBy(ariaDescribedBy, helpId, errorId)}
+        className={`ui-control ${controlClassName} ${className}`}
+      />
+    </FieldShell>
+  );
+};
+
+export const MetricTile: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  helper?: React.ReactNode;
+  icon?: React.ReactNode;
+  tone?: UiTone;
+  status?: string;
+  loading?: boolean;
+  className?: string;
+}> = ({ label, value, helper, icon, tone = 'accent', status, loading = false, className = '' }) => (
+  <article className={`metric-tile ui-metric-tile ${className}`} data-tone={TONE_TO_VARIANT[tone]}>
+    <div className="flex items-start justify-between gap-3">
+      {icon ? <span className="ui-metric-tile-icon">{icon}</span> : null}
+      {status ? <Badge estado={status} size="sm" /> : null}
+    </div>
+    <div>
+      <p className="ui-metric-label">{label}</p>
+      {loading ? <Skeleton className="mt-2" height={28} width="42%" /> : <div className="ui-metric-value">{value}</div>}
+      {helper ? <p className="ui-metric-helper">{helper}</p> : null}
+    </div>
+  </article>
+);
+
+export interface DataListItem {
+  id?: React.Key;
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  metadata?: React.ReactNode;
+  actions?: React.ReactNode;
+  leading?: React.ReactNode;
+}
+
+export const DataList: React.FC<{
+  items: DataListItem[];
+  ariaLabel?: string;
+  loading?: boolean;
+  loadingText?: string;
+  emptyTitle?: string;
+  emptyMessage?: string;
+  className?: string;
+}> = ({
+  items,
+  ariaLabel,
+  loading = false,
+  loadingText = 'Cargando...',
+  emptyTitle = 'Sin datos',
+  emptyMessage,
+  className = '',
+}) => {
+  if (loading) {
+    return (
+      <div role="status" className={`ui-data-list-loading ${className}`}>
+        <Skeleton height={16} width="32%" />
+        <Skeleton className="mt-3" height={14} width="64%" />
+        <span className="sr-only">{loadingText}</span>
+      </div>
+    );
+  }
+
+  if (items.length === 0) {
+    return <EmptyState titulo={emptyTitle} mensaje={emptyMessage} variant="compact" />;
+  }
+
+  return (
+    <ul className={`ui-data-list ${className}`} aria-label={ariaLabel}>
+      {items.map((item, index) => (
+        <li key={item.id ?? index} className="ui-data-list-item">
+          <div className="ui-data-list-row">
+            <div className="flex min-w-0 gap-3">
+              {item.leading ? <div className="shrink-0">{item.leading}</div> : null}
+              <div className="ui-data-list-main">
+                <div className="ui-data-list-title">{item.title}</div>
+                {item.subtitle ? <div className="ui-data-list-subtitle">{item.subtitle}</div> : null}
+                {item.metadata ? <div className="ui-data-list-meta">{item.metadata}</div> : null}
+              </div>
+            </div>
+            {item.actions ? <div className="ui-data-list-actions">{item.actions}</div> : null}
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 };
 
