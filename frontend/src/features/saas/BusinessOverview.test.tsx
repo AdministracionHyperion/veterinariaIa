@@ -59,10 +59,44 @@ describe('BusinessOverview', () => {
     expect(await screen.findByText('Plan, consumo y estado')).toBeInTheDocument();
     expect(screen.getByText('Consumo agregado entidad')).toBeInTheDocument();
     expect(await screen.findByText('plan-pro')).toBeInTheDocument();
+    expect(screen.getByText('mensual')).toBeInTheDocument();
+    expect(screen.getByText('Vigencia').closest('article')).toHaveTextContent(/2026/);
+    expect(screen.getByText('2/5')).toBeInTheDocument();
     expect(screen.getByText('Al día')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: /uso del plan/i })).toHaveAttribute('aria-valuenow', '80');
+    expect(screen.getByText(/8 usados de 10/i)).toBeInTheDocument();
     expect(screen.getByText(/Alerta: consumo alto del plan/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /gestionar suscripci[o\u00f3]n/i })).toBeInTheDocument();
+  });
+
+  it('mantiene visible el estado bloqueado de consumo', async () => {
+    mockMiSuscripcion.mockResolvedValueOnce({
+      suscripcion: {
+        id: 'sub-bloqueada',
+        planId: 'plan-demo',
+        estado: 'bloqueada_mora',
+        ciclo: 'mensual',
+        vigenteHasta: '2026-07-01T00:00:00.000Z',
+      },
+      asientos: { usados: 5, max: 5 },
+    });
+    mockObtenerConsumo.mockResolvedValueOnce({
+      periodo: '2026-06',
+      usados: 10,
+      limite: 10,
+      restante: 0,
+      porcentaje: 100,
+      alcanzo80: true,
+      bloqueado: true,
+    });
+
+    renderOverview('admin_entidad');
+
+    expect(await screen.findByText('plan-demo')).toBeInTheDocument();
+    expect(screen.getByText('Bloqueado')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: /uso del plan/i })).toHaveAttribute('aria-valuenow', '100');
+    expect(screen.getByText(/10 usados de 10/i)).toBeInTheDocument();
+    expect(screen.getByText(/Consumo bloqueado por l[ií]mite alcanzado/i)).toBeInTheDocument();
   });
 
   it('separa consumo de veterinaria y no muestra CTA de plan al veterinario', async () => {
