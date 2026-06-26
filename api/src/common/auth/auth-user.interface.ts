@@ -31,6 +31,7 @@ export const JERARQUIA_ROL: Record<Rol, number> = {
 export interface AuthUser {
   uid: string;
   email?: string;
+  emailVerified?: boolean;
   // vienen de los custom claims seteados por el backend al crear/asignar miembro.
   // pueden faltar en usuarios legacy que todavia no migraron a una org.
   orgId?: string;

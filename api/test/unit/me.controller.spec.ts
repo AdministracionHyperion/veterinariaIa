@@ -14,6 +14,8 @@ const perfilBase = {
   sede: 'Norte',
   veterinaria: 'Clínica Amigos',
   matriculaProfesional: '12345',
+  firmaProfesional: 'Dr Vet MVZ',
+  firmaTexto: 'Dr Vet MVZ',
 };
 
 describe('MeController', () => {
@@ -117,10 +119,17 @@ describe('MeController', () => {
     const acceso = accesoOk();
     const ctrl = new MeController(tenant, acceso);
     const user: AuthUser = { uid: 'u1', email: 'a@b.com', orgId: 'orgA', rol: 'vet' };
-    const res = await ctrl.actualizarPerfil(user, { telefono: '999', veterinaria: 'Nueva' });
+    const res = await ctrl.actualizarPerfil(user, {
+      telefono: '999',
+      veterinaria: 'Nueva',
+      foto: 'https://example.test/foto.png',
+      firmaProfesional: 'Dr Vet',
+    });
     expect(tenant.actualizarPerfilVeterinario).toHaveBeenCalledWith('u1', {
       telefono: '999',
       veterinaria: 'Nueva',
+      foto: 'https://example.test/foto.png',
+      firmaProfesional: 'Dr Vet',
     });
     expect(res.telefono).toBe('999');
     expect(res.veterinaria).toBe('Nueva');

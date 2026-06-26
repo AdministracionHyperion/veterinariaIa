@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
 import { TenantService } from './tenant.service';
 import { AccesoService } from '../plataforma/acceso.service';
 import { CurrentUser } from '../../common/auth/current-user.decorator';
@@ -11,6 +11,7 @@ import {
   VinculoTipoV2,
 } from '../../common/auth/auth-user.interface';
 import { ActualizarPerfilDto } from './dto/actualizar-perfil.dto';
+import { CompletarOnboardingDto } from './dto/onboarding.dto';
 
 export interface MeResponse {
   uid: string;
@@ -34,8 +35,15 @@ export interface MeResponse {
   sede: string | null;
   veterinaria: string | null;
   matriculaProfesional: string | null;
+  firmaProfesional: string | null;
+  firmaTexto: string | null;
   organizacionNombre: string | null;
   veterinariaNombre: string | null;
+}
+
+export interface OnboardingResponse extends MeResponse {
+  refreshTokenRequired: true;
+  subscriptionId: string;
 }
 
 // GET/PATCH /v1/me -> identidad, claims, membresia y perfil veterinario del usuario actual.
@@ -64,6 +72,36 @@ export class MeController {
     });
     await this.tenant.actualizarPerfilVeterinario(user.uid, { ...dto });
     return this.buildMeResponse(user, false);
+  }
+
+  @Post('onboarding')
+  async completarOnboarding(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CompletarOnboardingDto,
+  ): Promise<OnboardingResponse> {
+    await this.acceso.validarEmailPermitido(user.email);
+    const result = await this.tenant.completarOnboarding(user, dto);
+    const membership = result.membership;
+    const refreshedUser: AuthUser = {
+      ...user,
+      orgId: membership.orgId,
+      rol: membership.rol,
+      v: 2,
+      role: membership.role,
+      accountType: membership.accountType,
+      accountId: membership.accountId,
+      entidadId: membership.entidadId,
+      veterinariaId: membership.veterinariaId,
+      membershipId: membership.membershipId,
+      planOwnerType: membership.planOwnerType,
+      planOwnerId: membership.planOwnerId,
+      vinculoTipo: membership.vinculoTipo,
+    };
+    return {
+      ...(await this.buildMeResponse(refreshedUser, false)),
+      refreshTokenRequired: true,
+      subscriptionId: result.subscriptionId,
+    };
   }
 
   private async buildMeResponse(user: AuthUser, asegurarPerfil: boolean): Promise<MeResponse> {
@@ -121,6 +159,8 @@ export class MeController {
       sede: perfil.sede ?? null,
       veterinaria: perfil.veterinaria ?? null,
       matriculaProfesional: perfil.matriculaProfesional ?? null,
+      firmaProfesional: perfil.firmaProfesional ?? null,
+      firmaTexto: perfil.firmaTexto ?? null,
       organizacionNombre,
       veterinariaNombre,
     };

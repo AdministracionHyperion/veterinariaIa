@@ -248,11 +248,31 @@ Evidencia: `docs/qa/PDF_SCOPE_PHASE_6_SUPERADMIN_20260626.md`.
 
 ### Fase 7 - P1/P2: onboarding, perfil, notificaciones, metricas, dashboards y enmiendas
 
-Estado: PENDIENTE.
+Estado: PASS.
 
 Objetivo: cerrar experiencia transversal, email verification, inactividad, firma/foto, notificaciones con email transaccional, dashboards y enmiendas.
 
 Commit esperado: `feat(core): complete onboarding notifications dashboards and amendments`.
+
+Cierre:
+
+- Auth API rechaza tokens con `email_verified=false`; el frontend reenvia verificacion y bloquea operacion hasta verificar.
+- `/v1/me/onboarding` crea cuenta v2 para veterinario individual, veterinaria/hospital o entidad, asigna membership/claims v2, plan owner y suscripcion `trial_activa` local sin Wompi real.
+- El dashboard envia usuarios autenticados sin membresia a `/onboarding` y preserva fallback para roles legacy sin modulo.
+- Perfil permite foto URL, firma profesional/firma texto y cambio de contrasena por Firebase; email permanece no editable.
+- Notificaciones criticas disparan email transaccional server-side cuando hay provider/mock y conservan in-app con estado controlado si el provider no esta configurado.
+- UI de enmiendas aparece solo para historias aprobadas y crea enmienda por `/v1/consultas/:id/enmienda` sin editar la historia original.
+- Validaciones: API typecheck/lint/unit/build PASS; frontend typecheck/lint/tests/guard PASS; `git diff --check` PASS.
+- `frontend npm run build` no se ejecuto completo porque el script exige verificacion live production/Firebase/API; no se inyectaron secrets ni se modifico `.env`.
+- Rules/emulator/E2E no se ejecutaron en Fase 7 porque no se modificaron reglas; smoke multirol queda para Fase 8.
+
+Riesgos restantes:
+
+- Email real depende de provider server-side habilitado fuera del loop.
+- Auditoria server-side de login/logout por inactividad requiere integracion adicional o smoke en Fase 8/9.
+- Checkout/pago real de onboarding queda fuera por regla de no usar Wompi real.
+
+Evidencia: `docs/qa/PDF_SCOPE_PHASE_7_CORE_EXPERIENCE_20260626.md`.
 
 ### Fase 8 - E2E, emuladores, smoke multirol y regresion
 
@@ -308,6 +328,6 @@ Rules/emuladores/E2E:
 | Fase 4 | PASS | `fix(security): close client rules and harden system jobs` | `PDF_SCOPE_PHASE_4_SECURITY_JOBS_20260626.md` |
 | Fase 5 | PASS | `feat(admin): complete veterinary and entity administration scope` | `PDF_SCOPE_PHASE_5_ADMIN_SCOPE_20260626.md` |
 | Fase 6 | PASS | `feat(superadmin): complete operational backoffice scope` | `PDF_SCOPE_PHASE_6_SUPERADMIN_20260626.md` |
-| Fase 7 | PENDIENTE | Pendiente | - |
+| Fase 7 | PASS | `feat(core): complete onboarding notifications dashboards and amendments` | `PDF_SCOPE_PHASE_7_CORE_EXPERIENCE_20260626.md` |
 | Fase 8 | PENDIENTE | Pendiente | - |
 | Fase 9 | PENDIENTE | Pendiente | - |

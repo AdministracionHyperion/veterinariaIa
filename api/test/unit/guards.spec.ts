@@ -50,6 +50,17 @@ describe('AuthGuard (fail-closed)', () => {
     expect(req.user).toEqual({ uid: 'u1', email: 'a@b.com', orgId: 'orgA', rol: 'admin' });
   });
 
+  it('email no verificado bloquea acceso operativo con 403', async () => {
+    const reflector = { getAllAndOverride: jest.fn().mockReturnValue(false) } as unknown as Reflector;
+    const verify = jest
+      .fn()
+      .mockResolvedValue({ uid: 'u1', email: 'a@b.com', email_verified: false });
+    const guard = new AuthGuard(fakeFirebase(verify), reflector);
+    const ctx = makeContext({ headers: { authorization: 'Bearer ok' } });
+
+    await expect(guard.canActivate(ctx)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
   it('claim de rol desconocido se descarta (rol undefined)', async () => {
     const reflector = { getAllAndOverride: jest.fn().mockReturnValue(false) } as unknown as Reflector;
     const verify = jest.fn().mockResolvedValue({ uid: 'u1', rol: 'hacker' });

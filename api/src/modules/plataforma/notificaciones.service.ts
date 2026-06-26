@@ -1,8 +1,12 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
 import { AuthUser } from '../../common/auth/auth-user.interface';
+import {
+  EMAIL_PROVIDER_NOT_CONFIGURED,
+  EmailService,
+} from '../email/email.service';
 
 export type TipoNotificacion =
   | 'bienvenida'
@@ -30,6 +34,7 @@ export type TipoNotificacion =
 
 export interface NotificacionInput {
   destinatarioUid: string;
+  destinatarioEmail?: string | null;
   orgId?: string | null;
   entidadId?: string | null;
   veterinariaId?: string | null;
@@ -60,7 +65,10 @@ export interface NotificarAdminsOptions {
 // solo lee las suyas y las marca como leidas. (WhatsApp/SMS automaticos = Fase 2, NO aqui).
 @Injectable()
 export class NotificacionesService {
-  constructor(private readonly firebase: FirebaseService) {}
+  constructor(
+    private readonly firebase: FirebaseService,
+    @Optional() private readonly email?: EmailService,
+  ) {}
 
   private get col(): admin.firestore.CollectionReference {
     return this.firebase.firestore.collection(COLLECTIONS.notificaciones);
@@ -78,6 +86,7 @@ export class NotificacionesService {
     const ref = this.col.doc();
     await ref.set({
       destinatarioUid: input.destinatarioUid,
+      destinatarioEmail: input.destinatarioEmail ?? null,
       orgId: input.orgId ?? null,
       entidadId: input.entidadId ?? null,
       veterinariaId: input.veterinariaId ?? null,
@@ -94,6 +103,7 @@ export class NotificacionesService {
       leida: false,
       creadoEn: admin.firestore.FieldValue.serverTimestamp(),
     });
+    await this.entregarEmailTransaccional(ref, input);
     return { id: ref.id };
   }
 
@@ -229,6 +239,55 @@ export class NotificacionesService {
     );
     return { ok: true, actualizadas };
   }
+
+  private async entregarEmailTransaccional(
+    ref: admin.firestore.DocumentReference,
+    input: NotificacionInput,
+  ): Promise<void> {
+    if (!this.email || !requiereEmail(input.tipo)) return;
+
+    const emailDestinatario = input.destinatarioEmail ?? (await this.buscarEmailDestinatario(input.destinatarioUid));
+    if (!emailDestinatario) {
+      await ref.set({ emailEstado: 'sin_destinatario' }, { merge: true });
+      return;
+    }
+
+    try {
+      const result = await this.email.enviarNotificacion({
+        emailDestinatario,
+        titulo: input.titulo,
+        cuerpo: input.cuerpo,
+        resourcePath: input.resourcePath,
+        orgId: input.orgId,
+      });
+      await ref.set(
+        {
+          emailEstado: result.mock ? 'mock' : 'enviado',
+          emailMessageId: result.messageId ?? null,
+          emailEnviadoEn: admin.firestore.FieldValue.serverTimestamp(),
+        },
+        { merge: true },
+      );
+    } catch (err) {
+      const code = codeFromError(err);
+      await ref.set(
+        {
+          emailEstado: code === EMAIL_PROVIDER_NOT_CONFIGURED ? 'provider_not_configured' : 'error',
+          emailErrorCode: code,
+        },
+        { merge: true },
+      );
+    }
+  }
+
+  private async buscarEmailDestinatario(uid: string): Promise<string | null> {
+    try {
+      const user = await this.firebase.auth.getUser(uid);
+      return typeof user.email === 'string' && user.email.includes('@') ? user.email : null;
+    } catch {
+      return null;
+    }
+  }
 }
 
 function rolMiembro(data: Record<string, unknown>): string | null {
@@ -238,3 +297,38 @@ function rolMiembro(data: Record<string, unknown>): string | null {
 function texto(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }
+
+function requiereEmail(tipo: TipoNotificacion): boolean {
+  return CRITICAL_EMAIL_TYPES.has(tipo);
+}
+
+function codeFromError(err: unknown): string {
+  if (err && typeof err === 'object') {
+    const response = (err as { response?: unknown }).response;
+    if (response && typeof response === 'object') {
+      const code = (response as { code?: unknown }).code;
+      if (typeof code === 'string') return code;
+    }
+    const message = (err as { message?: unknown }).message;
+    if (typeof message === 'string') return message;
+  }
+  return 'EMAIL_SEND_ERROR';
+}
+
+const CRITICAL_EMAIL_TYPES = new Set<TipoNotificacion>([
+  'cita_recordatorio',
+  'vacunas_pendientes',
+  'consumo_80',
+  'consumo_100',
+  'suscripcion_por_vencer',
+  'suscripcion_vencida',
+  'suscripcion_bloqueada',
+  'pago_confirmado',
+  'cuenta_bloqueada',
+  'cuenta_suspendida',
+  'invitacion_expirada',
+  'invitacion_aceptada',
+  'miembro_invitado',
+  'consulta_aprobada',
+  'pdf_generado',
+]);

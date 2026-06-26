@@ -7,7 +7,12 @@ const { api } = vi.hoisted(() => ({
 
 vi.mock('../../lib/apiClient', () => ({ apiClient: api }));
 
-import { enviarHistorialEmail, obtenerUrlPDF, obtenerUrlWhatsAppHistorial } from './api';
+import {
+  crearEnmiendaConsulta,
+  enviarHistorialEmail,
+  obtenerUrlPDF,
+  obtenerUrlWhatsAppHistorial,
+} from './api';
 
 describe('features/consultas/api documentos', () => {
   beforeEach(() => {
@@ -76,6 +81,22 @@ describe('features/consultas/api documentos', () => {
     await expect(obtenerUrlPDF('c1')).resolves.toBe('https://storage/pdf.pdf');
 
     expect(api.post).toHaveBeenCalledWith('/v1/consultas/c1/pdf');
+  });
+
+  it('crea enmienda enlazada por /v1 sin editar la historia aprobada', async () => {
+    api.post.mockResolvedValue({ data: { enmiendaId: 'enm1' } });
+
+    await expect(
+      crearEnmiendaConsulta('c1', {
+        motivoEnmienda: 'Correccion posterior',
+        plan: 'Plan corregido',
+      }),
+    ).resolves.toEqual({ enmiendaId: 'enm1' });
+
+    expect(api.post).toHaveBeenCalledWith('/v1/consultas/c1/enmienda', {
+      motivoEnmienda: 'Correccion posterior',
+      plan: 'Plan corregido',
+    });
   });
 
   it('preserva error contractual al generar PDF oficial', async () => {

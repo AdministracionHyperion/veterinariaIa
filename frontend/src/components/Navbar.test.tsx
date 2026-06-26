@@ -40,6 +40,8 @@ const meAdmin = {
   sede: null,
   veterinaria: null,
   matriculaProfesional: null,
+  firmaProfesional: null,
+  firmaTexto: null,
 };
 
 describe('Navbar (roles y entidad)', () => {

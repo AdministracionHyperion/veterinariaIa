@@ -19,6 +19,8 @@ const h = vi.hoisted(() => ({
       sede: null,
       veterinaria: null,
       matriculaProfesional: null,
+      firmaProfesional: null,
+      firmaTexto: null,
       organizacionNombre: null,
     },
     vet: {
@@ -34,6 +36,8 @@ const h = vi.hoisted(() => ({
       sede: null,
       veterinaria: null,
       matriculaProfesional: null,
+      firmaProfesional: null,
+      firmaTexto: null,
       organizacionNombre: null,
     },
   },

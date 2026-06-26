@@ -37,6 +37,7 @@ import AdminVeterinaria from './pages/AdminVeterinaria';
 import Notificaciones from './pages/Notificaciones';
 import DocumentosClinicos from './pages/DocumentosClinicos';
 import Metricas from './pages/Metricas';
+import Onboarding from './pages/Onboarding';
 import { NotFound } from './pages/RouteFallback';
 
 function App() {
@@ -67,6 +68,7 @@ function App() {
                 <Route path="/brigadas" element={<Brigadas />} />
               </Route>
               <Route path="/perfil" element={<Perfil />} />
+              <Route path="/onboarding" element={<Onboarding />} />
               <Route path="/notificaciones" element={<Notificaciones />} />
               <Route path="/como-funciona" element={<ComoFunciona />} />
               <Route path="/invitacion" element={<Invitacion />} />

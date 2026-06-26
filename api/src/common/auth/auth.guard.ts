@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -44,6 +45,9 @@ export class AuthGuard implements CanActivate {
 
     try {
       const decoded = await this.firebase.auth.verifyIdToken(token);
+      if (decoded.email && decoded.email_verified === false) {
+        throw new ForbiddenException('Debes verificar tu correo electronico antes de operar en Vethos.');
+      }
       const user: AuthUser = {
         uid: decoded.uid,
         email: decoded.email,
@@ -61,9 +65,13 @@ export class AuthGuard implements CanActivate {
         planOwnerId: typeof decoded.planOwnerId === 'string' ? decoded.planOwnerId : undefined,
         vinculoTipo: this.parseVinculoTipo(decoded.vinculoTipo),
       };
+      if (typeof decoded.email_verified === 'boolean') {
+        user.emailVerified = decoded.email_verified;
+      }
       req.user = user;
       return true;
-    } catch {
+    } catch (error) {
+      if (error instanceof ForbiddenException) throw error;
       // no logueamos el token, obvio. Solo que fallo la verificacion.
       throw new UnauthorizedException('Token invalido o expirado.');
     }

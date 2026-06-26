@@ -149,6 +149,77 @@ describe('NotificacionesService', () => {
     expect([...fs.store.keys()].filter((k) => k.startsWith('notificaciones/'))).toHaveLength(1);
   });
 
+  it('envia email transaccional para notificaciones criticas y guarda estado', async () => {
+    const { fb, fs } = fakeFirebase();
+    const email = {
+      enviarNotificacion: jest.fn().mockResolvedValue({ success: true, mock: true, messageId: 'mock-email-1' }),
+    };
+    const svc = new NotificacionesService(fb, email as never);
+
+    const { id } = await svc.crear({
+      destinatarioUid: 'v1',
+      destinatarioEmail: 'vet@x.com',
+      orgId: 'orgA',
+      tipo: 'consumo_80',
+      titulo: 'Consumo al 80%',
+      cuerpo: 'Tu plan esta cerca del limite.',
+      resourcePath: '/suscripcion',
+      dedupeKey: 'consumo_80:v1:2026-06',
+    });
+
+    expect(email.enviarNotificacion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        emailDestinatario: 'vet@x.com',
+        titulo: 'Consumo al 80%',
+        resourcePath: '/suscripcion',
+      }),
+    );
+    expect(fs.store.get(`notificaciones/${id}`)).toMatchObject({
+      emailEstado: 'mock',
+      emailMessageId: 'mock-email-1',
+    });
+  });
+
+  it('no intenta email para notificaciones no criticas', async () => {
+    const { fb, fs } = fakeFirebase();
+    const email = { enviarNotificacion: jest.fn() };
+    const svc = new NotificacionesService(fb, email as never);
+
+    const { id } = await svc.crear({
+      destinatarioUid: 'v1',
+      destinatarioEmail: 'vet@x.com',
+      tipo: 'bienvenida',
+      titulo: 'Bienvenido',
+      cuerpo: 'Tu cuenta quedo activa.',
+    });
+
+    expect(email.enviarNotificacion).not.toHaveBeenCalled();
+    expect(fs.store.get(`notificaciones/${id}`)).not.toHaveProperty('emailEstado');
+  });
+
+  it('mantiene in-app si el proveedor email no esta configurado', async () => {
+    const { fb, fs } = fakeFirebase();
+    const email = {
+      enviarNotificacion: jest.fn().mockRejectedValue({
+        response: { code: 'EMAIL_PROVIDER_NOT_CONFIGURED' },
+      }),
+    };
+    const svc = new NotificacionesService(fb, email as never);
+
+    const { id } = await svc.crear({
+      destinatarioUid: 'v1',
+      destinatarioEmail: 'vet@x.com',
+      tipo: 'suscripcion_vencida',
+      titulo: 'Suscripcion vencida',
+      cuerpo: 'Tu cuenta queda en solo lectura.',
+    });
+
+    expect(fs.store.get(`notificaciones/${id}`)).toMatchObject({
+      destinatarioUid: 'v1',
+      emailEstado: 'provider_not_configured',
+    });
+  });
+
   it('notifica admins legacy y V2 con recurso y dedupe por destinatario', async () => {
     const { fb, fs } = fakeFirebase();
     fs.store.set('miembros/admin-legacy', { orgId: 'orgA', rol: 'admin' });

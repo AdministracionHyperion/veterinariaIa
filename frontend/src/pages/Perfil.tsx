@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import { Phone, User, Mail, Save, CheckCircle, AlertCircle, MapPin, Building2, IdCard, MessageCircle, type LucideIcon } from 'lucide-react';
+import { Phone, User, Mail, Save, CheckCircle, AlertCircle, MapPin, Building2, IdCard, MessageCircle, Image, PenLine, KeyRound, type LucideIcon } from 'lucide-react';
 import { getErrorMessage } from '../lib/errors';
 import { actualizarMe, obtenerMe } from '../features/tenant/api';
 
@@ -11,6 +11,8 @@ interface VetFields {
   sede: string;
   veterinaria: string;
   matriculaProfesional: string;
+  firmaProfesional: string;
+  foto: string;
 }
 
 interface VetFieldConfig {
@@ -31,10 +33,12 @@ const CLINICAL_FIELDS: VetFieldConfig[] = [
   { field: 'sede', label: 'Sede / Sucursal', Icon: Building2, placeholder: 'Ej. Sede Norte', type: 'text' },
   { field: 'ciudad', label: 'Ciudad', Icon: MapPin, placeholder: 'Ej. Bogotá', type: 'text' },
   { field: 'matriculaProfesional', label: 'Matrícula Profesional', Icon: IdCard, placeholder: 'Ej. 12345-COL', type: 'text' },
+  { field: 'firmaProfesional', label: 'Firma profesional', Icon: PenLine, placeholder: 'Ej. Dr(a). Nombre - MVZ', type: 'text' },
+  { field: 'foto', label: 'Foto de perfil URL', Icon: Image, placeholder: 'https://...', type: 'url' },
 ];
 
 const Perfil: React.FC = () => {
-  const { user } = useAuth();
+  const { user, resetPassword } = useAuth();
   const [fields, setFields] = useState<VetFields>({
     telefono: '',
     whatsapp: '',
@@ -42,9 +46,12 @@ const Perfil: React.FC = () => {
     sede: '',
     veterinaria: '',
     matriculaProfesional: '',
+    firmaProfesional: '',
+    foto: '',
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [sendingPasswordReset, setSendingPasswordReset] = useState(false);
   const [status, setStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
@@ -59,6 +66,8 @@ const Perfil: React.FC = () => {
           sede: me.sede || '',
           veterinaria: me.veterinaria || '',
           matriculaProfesional: me.matriculaProfesional || '',
+          firmaProfesional: me.firmaProfesional || me.firmaTexto || '',
+          foto: me.foto || '',
         });
       } catch (error) {
         console.error('Error fetching veterinarian data:', error);
@@ -79,13 +88,30 @@ const Perfil: React.FC = () => {
     setSaving(true);
     setStatus(null);
     try {
-      await actualizarMe(fields);
+      await actualizarMe({
+        ...fields,
+        firmaTexto: fields.firmaProfesional,
+      });
       setStatus({ type: 'success', message: '¡Perfil actualizado con éxito!' });
     } catch (error: unknown) {
       console.error('Error saving veterinarian changes:', error);
       setStatus({ type: 'error', message: getErrorMessage(error, 'Error al guardar los cambios.') });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    if (!user?.email) return;
+    setSendingPasswordReset(true);
+    setStatus(null);
+    try {
+      await resetPassword(user.email);
+      setStatus({ type: 'success', message: 'Enviamos un enlace seguro para cambiar tu contrasena.' });
+    } catch (error: unknown) {
+      setStatus({ type: 'error', message: getErrorMessage(error, 'No se pudo enviar el enlace de contrasena.') });
+    } finally {
+      setSendingPasswordReset(false);
     }
   };
 
@@ -119,9 +145,9 @@ const Perfil: React.FC = () => {
         <div className="p-8 pt-0 relative">
           {/* Avatar positioning */}
           <div className="flex flex-col sm:flex-row items-center sm:items-end gap-5 -mt-16 mb-8">
-            {user.foto ? (
+            {(fields.foto || user.foto) ? (
               <img
-                src={user.foto}
+                src={fields.foto || user.foto}
                 alt={user.nombre}
                 className="h-28 w-28 rounded-full object-cover ring-4 ring-white shadow-md bg-white"
                 referrerPolicy="no-referrer"
@@ -136,6 +162,9 @@ const Perfil: React.FC = () => {
               <p className="text-sm font-semibold text-[#0F6E56]">Médico Veterinario</p>
               {fields.matriculaProfesional && (
                 <p className="text-xs text-slate-400 mt-0.5">Mat. Prof. {fields.matriculaProfesional}</p>
+              )}
+              {fields.firmaProfesional && (
+                <p className="text-xs text-slate-400 mt-0.5">{fields.firmaProfesional}</p>
               )}
             </div>
           </div>
@@ -171,6 +200,15 @@ const Perfil: React.FC = () => {
                   <input type="email" value={user.email} disabled
                     className="block w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-500 cursor-not-allowed outline-none" />
                 </div>
+                <button
+                  type="button"
+                  onClick={handlePasswordReset}
+                  disabled={sendingPasswordReset}
+                  className="mt-2 inline-flex items-center gap-2 text-xs font-bold text-[#0F6E56] disabled:opacity-50"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  {sendingPasswordReset ? 'Enviando...' : 'Cambiar contrasena'}
+                </button>
               </div>
             </div>
 

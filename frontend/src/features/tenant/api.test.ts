@@ -13,6 +13,7 @@ import {
   aceptarInvitacion,
   actualizarMe,
   aprobarSolicitudTecnica,
+  completarOnboarding,
   crearInvitacionEntidadFreelance,
   crearInvitacionEntidadSede,
   listarSolicitudesTecnicas,
@@ -40,6 +41,8 @@ describe('tenant/api me', () => {
         sede: null,
         veterinaria: null,
         matriculaProfesional: null,
+        firmaProfesional: null,
+        firmaTexto: null,
         organizacionNombre: null,
       },
     });
@@ -52,8 +55,36 @@ describe('tenant/api me', () => {
     vi.mocked(apiClient.patch).mockResolvedValue({
       data: { uid: 'u1', telefono: '999' },
     });
-    await actualizarMe({ telefono: '999' });
-    expect(apiClient.patch).toHaveBeenCalledWith('/v1/me', { telefono: '999' });
+    await actualizarMe({ telefono: '999', firmaProfesional: 'Dr Vet' });
+    expect(apiClient.patch).toHaveBeenCalledWith('/v1/me', { telefono: '999', firmaProfesional: 'Dr Vet' });
+  });
+
+  it('completarOnboarding crea cuenta por tipo en /v1/me/onboarding', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({
+      data: {
+        uid: 'u1',
+        accountType: 'entidad',
+        accountId: 'ent_1',
+        planOwnerType: 'entidad',
+        planOwnerId: 'ent_1',
+        refreshTokenRequired: true,
+        subscriptionId: 'trial_ent_1',
+      },
+    });
+
+    await completarOnboarding({
+      accountType: 'entidad',
+      nombreCuenta: 'Entidad Norte',
+      ciudad: 'Bogota',
+      pais: 'Colombia',
+    });
+
+    expect(apiClient.post).toHaveBeenCalledWith('/v1/me/onboarding', {
+      accountType: 'entidad',
+      nombreCuenta: 'Entidad Norte',
+      ciudad: 'Bogota',
+      pais: 'Colombia',
+    });
   });
 
   it('aceptarInvitacion soporta estado pendiente de revision tecnica', async () => {

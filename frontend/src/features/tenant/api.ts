@@ -75,16 +75,33 @@ export interface MeProfile {
   sede: string | null;
   veterinaria: string | null;
   matriculaProfesional: string | null;
+  firmaProfesional: string | null;
+  firmaTexto: string | null;
   organizacionNombre: string | null;
 }
 
 export interface ActualizarPerfilInput {
+  foto?: string;
   telefono?: string;
   whatsapp?: string;
   ciudad?: string;
   sede?: string;
   veterinaria?: string;
   matriculaProfesional?: string;
+  firmaProfesional?: string;
+  firmaTexto?: string;
+}
+
+export interface CompletarOnboardingInput {
+  accountType: 'vet_individual' | 'veterinaria' | 'entidad';
+  nombreCuenta: string;
+  ciudad?: string;
+  pais?: string;
+}
+
+export interface OnboardingResponse extends MeProfile {
+  refreshTokenRequired: true;
+  subscriptionId: string;
 }
 
 export const crearInvitacion = async (
@@ -242,5 +259,12 @@ export const obtenerMe = async (): Promise<MeProfile> => {
 
 export const actualizarMe = async (input: ActualizarPerfilInput): Promise<MeProfile> => {
   const res = await apiClient.patch<MeProfile>('/v1/me', input);
+  return res.data;
+};
+
+export const completarOnboarding = async (
+  input: CompletarOnboardingInput,
+): Promise<OnboardingResponse> => {
+  const res = await apiClient.post<OnboardingResponse>('/v1/me/onboarding', input);
   return res.data;
 };

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { User as FirebaseUser } from 'firebase/auth';
 import {
@@ -35,6 +35,14 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const MSG_DENEGADO = 'Tu cuenta no tiene acceso a Vethos AI. Contacta al administrador.';
 const MSG_NO_VERIFICABLE =
   'No pudimos verificar tu acceso en este momento. Intenta de nuevo mas tarde o contacta al administrador.';
+const MSG_EMAIL_NO_VERIFICADO =
+  'Debes verificar tu correo electronico antes de operar en Vethos. Te enviamos un nuevo enlace de verificacion.';
+const MSG_INACTIVIDAD = 'Sesion cerrada por inactividad.';
+const SESSION_INACTIVITY_MS = (() => {
+  const hours = Number(import.meta.env.VITE_SESSION_INACTIVITY_HOURS ?? 8);
+  const safeHours = Number.isFinite(hours) && hours > 0 ? hours : 8;
+  return safeHours * 60 * 60 * 1000;
+})();
 
 const mapMeToVeterinario = (me: Awaited<ReturnType<typeof obtenerMe>>): Veterinario => ({
   uid: me.uid,
@@ -47,6 +55,8 @@ const mapMeToVeterinario = (me: Awaited<ReturnType<typeof obtenerMe>>): Veterina
   sede: me.sede ?? undefined,
   veterinaria: me.veterinaria ?? undefined,
   matriculaProfesional: me.matriculaProfesional ?? undefined,
+  firmaProfesional: me.firmaProfesional ?? undefined,
+  firmaTexto: me.firmaTexto ?? undefined,
   creadoEn: new Date(),
 });
 
@@ -82,6 +92,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const uidChanged = previousUidRef.current !== fUser.uid;
       previousUidRef.current = fUser.uid;
+
+      if (fUser.email && fUser.emailVerified === false) {
+        try {
+          await sendEmailVerification(fUser);
+        } catch {
+          /* Firebase puede limitar reenvios; el bloqueo operativo se mantiene. */
+        }
+        setAccessDeniedMessage(MSG_EMAIL_NO_VERIFICADO);
+        await signOut(auth);
+        setFirebaseUser(null);
+        setUser(null);
+        setLoading(false);
+        return;
+      }
 
       if (uidChanged) {
         setUser(null);
@@ -173,7 +197,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await sendPasswordResetEmail(auth, email);
   };
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     setLoading(true);
     try {
       queryClient.removeQueries({ queryKey: meQueryKeyRoot });
@@ -185,7 +209,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoading(false);
       throw error;
     }
-  };
+  }, [queryClient]);
+
+  useEffect(() => {
+    if (!firebaseUser || !user) return undefined;
+    let timer: ReturnType<typeof window.setTimeout>;
+    const resetTimer = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        setAccessDeniedMessage(MSG_INACTIVIDAD);
+        void logout();
+      }, SESSION_INACTIVITY_MS);
+    };
+    const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'] as const;
+    events.forEach((event) => window.addEventListener(event, resetTimer, { passive: true }));
+    resetTimer();
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((event) => window.removeEventListener(event, resetTimer));
+    };
+  }, [firebaseUser, logout, user]);
 
   return (
     <AuthContext.Provider

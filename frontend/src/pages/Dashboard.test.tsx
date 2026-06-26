@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const { mockAuthUser, mockUseMe } = vi.hoisted(() => ({
@@ -95,6 +95,20 @@ function renderDashboard() {
   );
 }
 
+function renderDashboardWithRoutes() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/onboarding" element={<div>Onboarding requerido</div>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
 describe('Dashboard role command center router', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -175,5 +189,17 @@ describe('Dashboard role command center router', () => {
 
     expect(await screen.findByTestId('dashboard-fallback')).toBeInTheDocument();
     expect(screen.getByText(/Rol sin centro operativo habilitado/i)).toBeInTheDocument();
+  });
+
+  it('redirige a onboarding cuando el usuario autenticado aun no tiene membresia', async () => {
+    mockUseMe.mockReturnValue({
+      data: { uid: 'u1', rol: null, role: null },
+      isLoading: false,
+      isFetching: false,
+    });
+
+    renderDashboardWithRoutes();
+
+    expect(await screen.findByText(/Onboarding requerido/i)).toBeInTheDocument();
   });
 });

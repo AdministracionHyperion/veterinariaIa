@@ -11,6 +11,7 @@ import {
   VinculoTipoV2,
 } from '../../common/auth/auth-user.interface';
 import { NotificacionesService } from '../plataforma/notificaciones.service';
+import { LIMITE_TRIAL_DEFECTO } from '../saas/plan.types';
 
 export interface OrganizacionInput {
   nombre: string;
@@ -129,6 +130,24 @@ export interface PerfilVeterinarioDoc {
   sede?: string | null;
   veterinaria?: string | null;
   matriculaProfesional?: string | null;
+  firmaProfesional?: string | null;
+  firmaTexto?: string | null;
+}
+
+export interface CompletarOnboardingInput {
+  accountType: AccountTypeV2;
+  nombreCuenta: string;
+  ciudad?: string | null;
+  pais?: string | null;
+}
+
+export interface CompletarOnboardingResult {
+  membership: MiembroDoc;
+  subscriptionId: string;
+  accountType: AccountTypeV2;
+  accountId: string;
+  planOwnerType: PlanOwnerTypeV2;
+  planOwnerId: string;
 }
 
 // Maneja el modelo multi-tenant: crear org, dar de alta miembros y -lo importante- setear
@@ -263,6 +282,131 @@ export class TenantService {
       throw new BadRequestException('Membership V2 invalido.');
     }
     return mapped;
+  }
+
+  async completarOnboarding(
+    user: Pick<AuthUser, 'uid' | 'email' | 'membershipId'>,
+    input: CompletarOnboardingInput,
+  ): Promise<CompletarOnboardingResult> {
+    const existenteLegacy = await this.obtenerMiembro(user.uid);
+    const existenteV2 = await this.obtenerMembershipV2(user.uid, user.membershipId);
+    if (existenteLegacy || existenteV2) {
+      throw new ConflictException('La cuenta ya tiene una membresia activa.');
+    }
+
+    await this.asegurarPerfilVeterinario(user.uid, {
+      email: user.email ?? null,
+      nombre: input.nombreCuenta,
+    });
+
+    const db = this.firebase.firestore;
+    const now = admin.firestore.FieldValue.serverTimestamp();
+    const accountType = input.accountType;
+    let accountId = '';
+    let orgId: string | undefined;
+    let entidadId: string | undefined;
+    let veterinariaId: string | undefined;
+    let role: RolV2 = 'veterinario';
+    let rol: Extract<Rol, 'admin' | 'vet'> = 'vet';
+    let planOwnerType: PlanOwnerTypeV2 = 'vet';
+    let planOwnerId = '';
+
+    if (accountType === 'vet_individual') {
+      accountId = `vet_${user.uid}`;
+      planOwnerType = 'vet';
+      planOwnerId = accountId;
+    } else if (accountType === 'veterinaria') {
+      const ref = db.collection(COLLECTIONS.veterinarias).doc();
+      veterinariaId = ref.id;
+      orgId = veterinariaId;
+      accountId = veterinariaId;
+      planOwnerType = 'veterinaria';
+      planOwnerId = veterinariaId;
+      role = 'admin_veterinaria';
+      rol = 'admin';
+      await db.collection(COLLECTIONS.organizaciones).doc(orgId).set({
+        nombre: input.nombreCuenta,
+        plan: 'free',
+        ciudad: input.ciudad ?? null,
+        accountType,
+        creadoEn: now,
+      });
+      await ref.set({
+        nombre: input.nombreCuenta,
+        ciudad: input.ciudad ?? null,
+        pais: input.pais ?? null,
+        orgId,
+        legacyOrgId: orgId,
+        planOwnerType,
+        planOwnerId,
+        accountType: 'veterinaria',
+        accountId,
+        estado: 'activa',
+        createdAt: now,
+        updatedAt: now,
+      });
+    } else {
+      const ref = db.collection(COLLECTIONS.entidades).doc();
+      entidadId = ref.id;
+      orgId = entidadId;
+      accountId = entidadId;
+      planOwnerType = 'entidad';
+      planOwnerId = entidadId;
+      role = 'admin_entidad';
+      rol = 'admin';
+      await db.collection(COLLECTIONS.organizaciones).doc(orgId).set({
+        nombre: input.nombreCuenta,
+        plan: 'free',
+        ciudad: input.ciudad ?? null,
+        accountType,
+        creadoEn: now,
+      });
+      await ref.set({
+        nombre: input.nombreCuenta,
+        tipo: 'entidad',
+        ciudad: input.ciudad ?? null,
+        pais: input.pais ?? null,
+        estado: 'activa',
+        legacyOrgId: orgId,
+        planOwnerType,
+        planOwnerId,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    const membership = await this.asignarMiembroV2({
+      uid: user.uid,
+      email: user.email ?? null,
+      orgId,
+      rol,
+      role,
+      accountType,
+      accountId,
+      entidadId,
+      veterinariaId,
+      membershipId: `m_${user.uid}_${role}`,
+      planOwnerType,
+      planOwnerId,
+      vinculoTipo: 'owner',
+    });
+    const subscriptionId = await this.crearTrialOnboarding({
+      orgId,
+      accountType,
+      planOwnerType,
+      planOwnerId,
+      entidadId,
+      veterinariaId,
+      veterinarioId: accountType === 'vet_individual' ? user.uid : undefined,
+    });
+
+    await this.actualizarPerfilVeterinario(user.uid, {
+      veterinaria: accountType === 'veterinaria' ? input.nombreCuenta : undefined,
+      sede: accountType === 'veterinaria' ? input.nombreCuenta : undefined,
+      ciudad: input.ciudad ?? undefined,
+    });
+
+    return { membership, subscriptionId, accountType, accountId, planOwnerType, planOwnerId };
   }
 
   // Lista los miembros de una organizacion (para el panel del Admin Entidad).
@@ -433,6 +577,39 @@ export class TenantService {
     return typeof nombre === 'string' ? nombre : null;
   }
 
+  private async crearTrialOnboarding(input: {
+    orgId?: string;
+    accountType: AccountTypeV2;
+    planOwnerType: PlanOwnerTypeV2;
+    planOwnerId: string;
+    entidadId?: string;
+    veterinariaId?: string;
+    veterinarioId?: string;
+  }): Promise<string> {
+    const id = `trial_${input.planOwnerId}`;
+    const trialHasta = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+    const asientosMax =
+      input.accountType === 'entidad' ? 25 : input.accountType === 'veterinaria' ? 5 : 1;
+    await this.firebase.firestore.collection(COLLECTIONS.suscripciones).doc(id).set(
+      stripUndefinedFields({
+        orgId: input.orgId,
+        veterinarioId: input.veterinarioId,
+        entidadId: input.entidadId,
+        veterinariaId: input.veterinariaId,
+        planOwnerType: input.planOwnerType,
+        planOwnerId: input.planOwnerId,
+        planId: 'trial',
+        estado: 'trial_activa',
+        limiteHistoriasMes: LIMITE_TRIAL_DEFECTO,
+        asientosMax,
+        trialHasta,
+        creadoEn: admin.firestore.FieldValue.serverTimestamp(),
+      }),
+      { merge: true },
+    );
+    return id;
+  }
+
   private mapPerfilVeterinario(uid: string, data: Record<string, unknown>): PerfilVeterinarioDoc {
     return {
       uid,
@@ -446,6 +623,8 @@ export class TenantService {
       veterinaria: typeof data.veterinaria === 'string' ? data.veterinaria : null,
       matriculaProfesional:
         typeof data.matriculaProfesional === 'string' ? data.matriculaProfesional : null,
+      firmaProfesional: typeof data.firmaProfesional === 'string' ? data.firmaProfesional : null,
+      firmaTexto: typeof data.firmaTexto === 'string' ? data.firmaTexto : null,
     };
   }
 

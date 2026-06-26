@@ -15,7 +15,12 @@ import { ArrowLeft, AlertCircle, AlertTriangle } from 'lucide-react';
 import { getErrorMessage } from '../lib/errors';
 import { getFeatureFlags } from '../lib/featureFlags';
 import { apiClient } from '../lib/apiClient';
-import { obtenerUrlPDF, enviarHistorialEmail, obtenerUrlWhatsAppHistorial } from '../features/consultas/api';
+import {
+  crearEnmiendaConsulta,
+  obtenerUrlPDF,
+  enviarHistorialEmail,
+  obtenerUrlWhatsAppHistorial,
+} from '../features/consultas/api';
 import {
   PRIORIDAD_COLORS,
   PRIORIDAD_LABELS,
@@ -67,6 +72,9 @@ const DetalleConsulta: React.FC = () => {
   const [isSavingDatos, setIsSavingDatos] = useState(false);
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [isCreatingAmendment, setIsCreatingAmendment] = useState(false);
+  const [amendmentReason, setAmendmentReason] = useState('');
+  const [amendmentPlan, setAmendmentPlan] = useState('');
 
   useEffect(() => {
     if (loading || !consulta || consulta.estado !== 'aprobada' || !documentIntent) return;
@@ -263,6 +271,25 @@ const DetalleConsulta: React.FC = () => {
     }
   };
 
+  const handleCreateAmendment = async () => {
+    if (!consultaId) return;
+    setIsCreatingAmendment(true);
+    setError(null);
+    try {
+      const result = await crearEnmiendaConsulta(consultaId, {
+        motivoEnmienda: amendmentReason.trim(),
+        plan: amendmentPlan.trim(),
+      });
+      setAmendmentReason('');
+      setAmendmentPlan('');
+      toast(`Enmienda ${result.enmiendaId} registrada sin modificar la historia aprobada.`, 'success');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Error al crear la enmienda.'));
+    } finally {
+      setIsCreatingAmendment(false);
+    }
+  };
+
   const handleDownloadPDF = async () => {
     if (!consultaId) return;
     const filename = `HC_${consulta?.numeroHC || 'SF'}_${paciente?.nombre.replace(/\s/g, '_')}.pdf`;
@@ -424,6 +451,46 @@ const DetalleConsulta: React.FC = () => {
                 onChange={consulta.estado === 'borrador' ? handleSaveDiagnosticos : undefined}
               />
               <PanelMedicamentos consulta={consulta} onAddMedToPlan={handleAddMedToPlan} />
+              {consulta.estado === 'aprobada' && (
+                <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_14px_35px_-30px_rgba(15,23,42,0.45)]">
+                  <div className="flex flex-col gap-1">
+                    <h2 className="text-base font-black text-slate-800">Enmienda de historia aprobada</h2>
+                    <p className="text-xs text-slate-500">
+                      La historia aprobada no se edita. La enmienda queda enlazada y auditada como correccion posterior.
+                    </p>
+                  </div>
+                  <div className="mt-4 grid gap-3">
+                    <label className="grid gap-1 text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Motivo de enmienda
+                      <input
+                        value={amendmentReason}
+                        onChange={(event) => setAmendmentReason(event.target.value)}
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm normal-case tracking-normal text-slate-800 outline-none focus:border-[#0F6E56]"
+                        placeholder="Ej. Correccion de plan terapeutico posterior a validacion"
+                      />
+                    </label>
+                    <label className="grid gap-1 text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Plan corregido
+                      <textarea
+                        value={amendmentPlan}
+                        onChange={(event) => setAmendmentPlan(event.target.value)}
+                        className="min-h-28 rounded-xl border border-slate-200 px-3 py-2 text-sm normal-case tracking-normal text-slate-800 outline-none focus:border-[#0F6E56]"
+                        placeholder="Registra la correccion clinica aprobada por el veterinario."
+                      />
+                    </label>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={!amendmentReason.trim() || !amendmentPlan.trim() || isCreatingAmendment}
+                        onClick={handleCreateAmendment}
+                        className="rounded-xl bg-[#0F6E56] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+                      >
+                        {isCreatingAmendment ? 'Registrando...' : 'Registrar enmienda'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>

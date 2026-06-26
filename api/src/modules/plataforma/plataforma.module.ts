@@ -13,8 +13,10 @@ import { AccesoService } from './acceso.service';
 import { SystemJobsService } from './system-jobs.service';
 import { SystemConfigService } from './system-config.service';
 import { WorkerGuard } from '../ia/worker.guard';
+import { EmailModule } from '../email/email.module';
 
 @Module({
+  imports: [EmailModule],
   controllers: [
     NotificacionesController,
     MetricasController,

@@ -10,6 +10,8 @@ export interface Veterinario {
   sede?: string;
   veterinaria?: string;
   matriculaProfesional?: string;
+  firmaProfesional?: string;
+  firmaTexto?: string;
   creadoEn: Date;
 }
 

@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   authCallback: null as null | ((u: unknown) => Promise<void> | void),
   signOutMock: vi.fn().mockResolvedValue(undefined),
   signInMock: vi.fn().mockResolvedValue(undefined),
+  sendEmailVerificationMock: vi.fn().mockResolvedValue(undefined),
   meProfile: {
     uid: 'u1',
     email: 'a@b.com',
@@ -21,6 +22,8 @@ const h = vi.hoisted(() => ({
     sede: null,
     veterinaria: null,
     matriculaProfesional: null,
+    firmaProfesional: null,
+    firmaTexto: null,
     organizacionNombre: null,
   },
 }));
@@ -41,7 +44,7 @@ vi.mock('firebase/auth', () => ({
   signOut: (...args: unknown[]) => h.signOutMock(...args),
   createUserWithEmailAndPassword: vi.fn(),
   sendPasswordResetEmail: vi.fn(),
-  sendEmailVerification: vi.fn(),
+  sendEmailVerification: (...args: unknown[]) => h.sendEmailVerificationMock(...args),
 }));
 
 import { AuthProvider, useAuth } from './hooks';
@@ -50,6 +53,7 @@ import { obtenerMe } from '../tenant/api';
 const fakeUser = {
   uid: 'u1',
   email: 'a@b.com',
+  emailVerified: true,
   displayName: 'Vet',
   photoURL: null,
   getIdToken: vi.fn().mockResolvedValue('fresh-token'),
@@ -82,7 +86,9 @@ const axiosError = (status: number, message: string): AxiosError =>
 describe('useAuth', () => {
   beforeEach(() => {
     h.signOutMock.mockClear();
+    h.sendEmailVerificationMock.mockClear();
     vi.mocked(obtenerMe).mockClear();
+    vi.useRealTimers();
   });
 
   it('carga perfil via /v1/me despues de Firebase Auth', async () => {
@@ -110,6 +116,21 @@ describe('useAuth', () => {
     expect(result.current.user).toBeNull();
     expect(result.current.accessDeniedMessage).toMatch(/no tiene acceso/i);
     expect(h.signOutMock).toHaveBeenCalled();
+  });
+
+  it('bloquea operacion y reenvia verificacion si Firebase reporta email no verificado', async () => {
+    const unverifiedUser = { ...fakeUser, emailVerified: false };
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(new QueryClient()) });
+
+    await act(async () => {
+      await h.authCallback?.(unverifiedUser);
+    });
+
+    expect(obtenerMe).not.toHaveBeenCalled();
+    expect(h.sendEmailVerificationMock).toHaveBeenCalledWith(unverifiedUser);
+    expect(h.signOutMock).toHaveBeenCalled();
+    expect(result.current.user).toBeNull();
+    expect(result.current.accessDeniedMessage).toMatch(/verificar tu correo/i);
   });
 
   it('fail-closed si /v1/me responde 503', async () => {
@@ -155,5 +176,21 @@ describe('useAuth', () => {
 
     expect(h.signOutMock).toHaveBeenCalled();
     expect(qc.getQueryCache().findAll({ queryKey: ['me'] })).toHaveLength(0);
+  });
+
+  it('cierra sesion por inactividad configurable', async () => {
+    vi.useFakeTimers();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useAuth(), { wrapper: makeWrapper(qc) });
+    await act(async () => {
+      await h.authCallback?.(fakeUser);
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(8 * 60 * 60 * 1000);
+    });
+
+    expect(h.signOutMock).toHaveBeenCalled();
+    expect(result.current.accessDeniedMessage).toMatch(/inactividad/i);
   });
 });

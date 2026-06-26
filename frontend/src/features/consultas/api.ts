@@ -84,3 +84,26 @@ export const enviarHistorialEmail = async (
     throw toAppError(err, 'docs/email', 'Error al enviar el correo.');
   }
 };
+
+export interface CrearEnmiendaInput {
+  motivoEnmienda: string;
+  subjetivo?: string;
+  objetivo?: string;
+  analisis?: string;
+  plan?: string;
+}
+
+export const crearEnmiendaConsulta = async (
+  consultaId: string,
+  input: CrearEnmiendaInput,
+): Promise<{ enmiendaId: string }> => {
+  try {
+    const res = await apiClient.post<{ enmiendaId: string }>(
+      `/v1/consultas/${consultaId}/enmienda`,
+      input,
+    );
+    return { enmiendaId: res.data.enmiendaId };
+  } catch (err) {
+    throw toAppError(err, 'consultas/enmienda', 'Error al crear la enmienda.');
+  }
+};

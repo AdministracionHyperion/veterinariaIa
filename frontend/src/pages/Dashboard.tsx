@@ -1,4 +1,5 @@
 import React from 'react';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useMe } from '../features/tenant/hooks';
 import { normalizarRol, rolLabel } from '../lib/rbac';
@@ -31,7 +32,11 @@ const Dashboard: React.FC = () => {
     return <RouteLoadingSpinner message="Cargando panel..." />;
   }
 
-  const rolCanonico = normalizarRol(me?.role ?? me?.rol ?? null);
+  const rawRole = me?.role ?? me?.rol ?? null;
+  const rolCanonico = normalizarRol(rawRole);
+  if (!rawRole) {
+    return <Navigate to="/onboarding" replace />;
+  }
 
   switch (rolCanonico) {
     case 'veterinario':

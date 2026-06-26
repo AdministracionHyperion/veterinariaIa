@@ -19,6 +19,15 @@ export interface EmailHistorialResult {
   messageId?: string;
 }
 
+export interface EmailNotificacionInput {
+  emailDestinatario: string;
+  titulo: string;
+  cuerpo: string;
+  resourcePath?: string | null;
+  actorUid?: string;
+  orgId?: string | null;
+}
+
 export const EMAIL_PROVIDER_NOT_CONFIGURED = 'EMAIL_PROVIDER_NOT_CONFIGURED';
 export const EMAIL_PROVIDER_NOT_CONFIGURED_MESSAGE =
   'El envio por correo no esta configurado para esta cuenta. Usa Descargar PDF o WhatsApp mientras se habilita el proveedor.';
@@ -58,6 +67,37 @@ export class EmailService {
 
     const subject = `Historia Clínica - ${input.nombrePaciente ?? ''}`;
     const html = this.plantilla(input);
+
+    if (this.cfg.provider === 'sendgrid' && this.cfg.sendgridApiKey) {
+      await this.enviarSendgrid(input.emailDestinatario, subject, html);
+    } else {
+      await this.enviarSmtp(input.emailDestinatario, subject, html);
+    }
+    return { success: true };
+  }
+
+  async enviarNotificacion(input: EmailNotificacionInput): Promise<EmailHistorialResult> {
+    this.assertDestinatarioValido(input.emailDestinatario);
+    this.assertProviderConfigurado();
+    await this.assertRateLimit(input.emailDestinatario);
+    if (input.actorUid) {
+      await this.assertRateLimitClave(`actor_${input.actorUid}`);
+    }
+    if (input.orgId) {
+      await this.assertRateLimitClave(`org_${input.orgId}`);
+    }
+
+    if (this.cfg.mock) {
+      const messageId = `mock-${Date.now()}`;
+      this.logger.log(
+        `[EMAIL_MOCK] notificacion simulada messageId=${messageId} ` +
+          `destinatario=${input.emailDestinatario} titulo=${input.titulo}`,
+      );
+      return { success: true, mock: true, messageId };
+    }
+
+    const subject = `Vethos AI - ${input.titulo}`;
+    const html = this.plantillaNotificacion(input);
 
     if (this.cfg.provider === 'sendgrid' && this.cfg.sendgridApiKey) {
       await this.enviarSendgrid(input.emailDestinatario, subject, html);
@@ -167,4 +207,34 @@ export class EmailService {
       </div>
     `;
   }
+
+  private plantillaNotificacion(input: EmailNotificacionInput): string {
+    const titulo = escapeHtml(input.titulo);
+    const cuerpo = escapeHtml(input.cuerpo);
+    const recurso = input.resourcePath
+      ? `<p><a href="${escapeHtml(input.resourcePath)}" style="color:#0F6E56;font-weight:bold;">Ver en Vethos AI</a></p>`
+      : '';
+    return `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <div style="background: #0F6E56; padding: 20px; text-align: center;">
+          <h1 style="color: white; margin: 0;">Vethos AI</h1>
+        </div>
+        <div style="padding: 30px;">
+          <h2 style="color:#111827;margin-top:0;">${titulo}</h2>
+          <p style="color:#374151;line-height:1.6;">${cuerpo}</p>
+          ${recurso}
+          <p style="color: #666; font-size: 12px;">Notificacion automatica de Vethos AI</p>
+        </div>
+      </div>
+    `;
+  }
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }

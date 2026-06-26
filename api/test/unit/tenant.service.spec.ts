@@ -7,19 +7,37 @@ function build(miembroExistente: Record<string, unknown> | null) {
   const claims: Record<string, unknown> = {};
   const store = new Map<string, Record<string, unknown>>();
   if (miembroExistente) store.set('miembros/u1', miembroExistente);
+  let seq = 0;
 
   const docApi = (col: string, id: string) => ({
     get: async () => ({ exists: store.has(`${col}/${id}`), data: () => store.get(`${col}/${id}`) }),
-    set: async (data: Record<string, unknown>) => {
-      store.set(`${col}/${id}`, { ...(store.get(`${col}/${id}`) ?? {}), ...data });
+    set: async (data: Record<string, unknown>, opts?: { merge?: boolean }) => {
+      store.set(`${col}/${id}`, opts?.merge === false ? data : { ...(store.get(`${col}/${id}`) ?? {}), ...data });
     },
     id,
   });
 
   const firestore = {
-    collection: (col: string) => ({
-      doc: (id?: string) => docApi(col, id ?? 'org_generada'),
-    }),
+    collection: (col: string) => {
+      const filtros: Array<[string, unknown]> = [];
+      const query = {
+        doc: (id?: string) => docApi(col, id ?? `${col}_${++seq}`),
+        where: (campo: string, _op: string, value: unknown) => {
+          filtros.push([campo, value]);
+          return query;
+        },
+        limit: () => query,
+        get: async () => {
+          const prefix = `${col}/`;
+          const docs = [...store.entries()]
+            .filter(([key]) => key.startsWith(prefix))
+            .map(([key, value]) => ({ id: key.slice(prefix.length), data: () => value }))
+            .filter((doc) => filtros.every(([campo, value]) => doc.data()[campo] === value));
+          return { empty: docs.length === 0, size: docs.length, docs };
+        },
+      };
+      return query;
+    },
   };
   const auth = {
     getUser: jest.fn(async () => ({ customClaims: claims })),
@@ -119,5 +137,68 @@ describe('TenantService.crearOrganizacion (anti-pisado de claims)', () => {
       }),
     );
     expect(claims).toMatchObject({ role: 'admin_veterinaria', rol: 'admin' });
+  });
+
+  it('completarOnboarding crea entidad con owner, claims V2 y trial activo', async () => {
+    const { svc, auth, store } = build(null);
+
+    const res = await svc.completarOnboarding(
+      { uid: 'u1', email: 'admin@entidad.test' },
+      { accountType: 'entidad', nombreCuenta: 'Entidad Norte', ciudad: 'Bogota', pais: 'Colombia' },
+    );
+
+    expect(res).toMatchObject({
+      accountType: 'entidad',
+      planOwnerType: 'entidad',
+      subscriptionId: `trial_${res.planOwnerId}`,
+    });
+    expect(store.get(`entidades/${res.accountId}`)).toMatchObject({
+      nombre: 'Entidad Norte',
+      planOwnerType: 'entidad',
+      planOwnerId: res.planOwnerId,
+    });
+    expect(store.get(`suscripciones/${res.subscriptionId}`)).toMatchObject({
+      estado: 'trial_activa',
+      planId: 'trial',
+      planOwnerType: 'entidad',
+      planOwnerId: res.planOwnerId,
+    });
+    expect(auth.setCustomUserClaims).toHaveBeenCalledWith(
+      'u1',
+      expect.objectContaining({
+        role: 'admin_entidad',
+        accountType: 'entidad',
+        planOwnerType: 'entidad',
+        planOwnerId: res.planOwnerId,
+      }),
+    );
+  });
+
+  it('completarOnboarding crea vet individual con planOwner vet y no pisa membresia previa', async () => {
+    const { svc, store } = build(null);
+
+    const res = await svc.completarOnboarding(
+      { uid: 'u1', email: 'vet@solo.test' },
+      { accountType: 'vet_individual', nombreCuenta: 'Dr Solo' },
+    );
+
+    expect(res).toMatchObject({
+      accountType: 'vet_individual',
+      accountId: 'vet_u1',
+      planOwnerType: 'vet',
+      planOwnerId: 'vet_u1',
+    });
+    expect(store.get('suscripciones/trial_vet_u1')).toMatchObject({
+      veterinarioId: 'u1',
+      estado: 'trial_activa',
+      asientosMax: 1,
+    });
+
+    await expect(
+      svc.completarOnboarding(
+        { uid: 'u1', email: 'vet@solo.test', membershipId: res.membership.membershipId },
+        { accountType: 'veterinaria', nombreCuenta: 'Otra' },
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 });
