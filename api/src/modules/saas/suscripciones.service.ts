@@ -3,8 +3,8 @@ import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
 import { AuthUser } from '../../common/auth/auth-user.interface';
-import { SuscripcionDoc, LIMITE_TRIAL_DEFECTO } from './plan.types';
-import { EstadoSuscripcion, puedeTransicionarSuscripcion } from './suscripcion.state';
+import { SuscripcionDoc } from './plan.types';
+import { EstadoSuscripcion, puedeTransicionarSuscripcion, suscripcionPermiteIa } from './suscripcion.state';
 import { AuditoriaService } from '../plataforma/auditoria.service';
 import { esSuperadmin } from '../../common/auth/access';
 import { canOperatePlanV2, isAuthUserV2 } from '../../common/auth/access-v2';
@@ -64,6 +64,54 @@ export class SuscripcionesService {
 
   async obtenerDeUsuario(user: AuthUser): Promise<SuscripcionDoc | null> {
     return obtenerSuscripcionDeUsuario(this.firebase, user);
+  }
+
+  async assertOperacionPermitida(user: AuthUser, accion = 'operar'): Promise<void> {
+    const sub = await this.obtenerDeUsuario(user);
+    this.assertEstadoOperativo(sub, accion);
+  }
+
+  async assertRecursoOperativo(
+    scope: {
+      planOwnerType?: string;
+      planOwnerId?: string;
+      orgId?: string;
+      veterinarioId?: string;
+    },
+    accion = 'operar',
+  ): Promise<void> {
+    const sub = await this.obtenerPorScope(scope);
+    this.assertEstadoOperativo(sub, accion);
+  }
+
+  private assertEstadoOperativo(sub: SuscripcionDoc | null, accion: string): void {
+    if (!sub) return;
+    if (!suscripcionPermiteIa(sub.estado)) {
+      throw new ForbiddenException(
+        `La cuenta esta en estado ${sub.estado}; solo lectura activa y no puede ${accion}.`,
+      );
+    }
+  }
+
+  private async obtenerPorScope(scope: {
+    planOwnerType?: string;
+    planOwnerId?: string;
+    orgId?: string;
+    veterinarioId?: string;
+  }): Promise<SuscripcionDoc | null> {
+    let query: admin.firestore.Query | null = null;
+    if (scope.planOwnerType && scope.planOwnerId) {
+      query = this.col.where('planOwnerId', '==', scope.planOwnerId);
+    } else if (scope.orgId) {
+      query = this.col.where('orgId', '==', scope.orgId);
+    } else if (scope.veterinarioId) {
+      query = this.col.where('veterinarioId', '==', scope.veterinarioId);
+    }
+    if (!query) return null;
+    const snap = await query.limit(1).get();
+    if (snap.empty) return null;
+    const d = snap.docs[0];
+    return { id: d.id, ...(d.data() as Omit<SuscripcionDoc, 'id'>) };
   }
 
   // Limite de historias IA/mes del usuario. Entidad y vet independiente resuelven igual:

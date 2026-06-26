@@ -6,13 +6,13 @@ export class CrearConsultaDto {
   @MaxLength(128)
   pacienteId!: string;
 
-  /** Opcional: legacy pedía HC antes del doc; la API puede recibirlo y persistirlo. */
+  /** @deprecated El HC oficial se asigna exclusivamente al aprobar la consulta. */
   @IsOptional()
   @IsString()
   @MaxLength(32)
   numeroHC?: string;
 
-  /** Cita de agenda desde la cual se inicia la atención. */
+  /** Cita de agenda desde la cual se inicia la atencion. */
   @IsOptional()
   @IsString()
   @MaxLength(128)

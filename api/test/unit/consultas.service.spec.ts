@@ -33,7 +33,10 @@ function build(consulta: ConsultaDoc, overrides: { hc?: HcService } = {}) {
     }),
   } as unknown as ConsultasRepository;
   const consumo = new ConsumoService(fb);
-  const subs = { limiteHistoriasMes: jest.fn(async () => 10) } as unknown as SuscripcionesService;
+  const subs = {
+    limiteHistoriasMes: jest.fn(async () => 10),
+    assertOperacionPermitida: jest.fn(async () => undefined),
+  } as unknown as SuscripcionesService;
   const auditoria = { registrar: jest.fn().mockResolvedValue({ id: 'log' }) };
   const notificaciones = {
     crear: jest.fn().mockResolvedValue({ id: 'n' }),
@@ -90,7 +93,10 @@ function buildCrud(pacienteData: Record<string, unknown> = {}, overrides: { hc?:
     registrarUso: jest.fn(),
     puedeGenerar: jest.fn(async () => true),
   } as unknown as ConsumoService;
-  const subs = { limiteHistoriasMes: jest.fn(async () => 10) } as unknown as SuscripcionesService;
+  const subs = {
+    limiteHistoriasMes: jest.fn(async () => 10),
+    assertOperacionPermitida: jest.fn(async () => undefined),
+  } as unknown as SuscripcionesService;
   const auditoria = { registrar: jest.fn().mockResolvedValue({ id: 'log' }) };
   const notificaciones = {
     crear: jest.fn(),
@@ -157,6 +163,24 @@ describe('ConsultasService.crear', () => {
     );
     expect(res.id).toBe('c-new');
     expect(res.orgId).toBe('orgA');
+  });
+
+  it('rechaza numeroHC en creacion: solo se asigna al aprobar', async () => {
+    const { svc, repo } = buildCrud();
+    await expect(svc.crear({ pacienteId: 'p1', numeroHC: 'HC999999' }, user)).rejects.toThrow(
+      'El numero HC se asigna exclusivamente al aprobar la consulta.',
+    );
+    expect(repo.crear).not.toHaveBeenCalled();
+  });
+
+  it('bloquea crear consulta cuando la suscripcion esta en solo lectura', async () => {
+    const { svc, subs } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    (subs.assertOperacionPermitida as jest.Mock).mockRejectedValueOnce(
+      new ForbiddenException('solo lectura'),
+    );
+    await expect(svc.crear({ pacienteId: 'p1' }, user)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 
   it('persiste scope V2 desde el paciente al crear consulta', async () => {
@@ -360,6 +384,15 @@ describe('ConsultasService.actualizar', () => {
     expect(repo.mergeRaw).not.toHaveBeenCalled();
   });
 
+  it('rechaza numeroHC en PATCH: solo se asigna al aprobar', async () => {
+    const { svc, repo, repoState } = buildCrud();
+    repoState.id = 'c-new';
+    await expect(svc.actualizar('c-new', { numeroHC: 'HC000999' }, user)).rejects.toThrow(
+      'El numero HC se asigna exclusivamente al aprobar la consulta.',
+    );
+    expect(repo.mergeRaw).not.toHaveBeenCalled();
+  });
+
   it('rechaza PATCH sobre consulta ya aprobada', async () => {
     const { svc, repoState } = buildCrud();
     repoState.id = 'c-new';
@@ -486,7 +519,7 @@ describe('ConsultasService.aprobar', () => {
     );
   });
 
-  it('aprobar conserva un HC existente y no incrementa contador', async () => {
+  it('aprobar ignora un HC sembrado en borrador y asigna uno oficial en la transaccion', async () => {
     const { svc, fs } = build({
       id: 'c1',
       estado: 'borrador',
@@ -495,9 +528,9 @@ describe('ConsultasService.aprobar', () => {
       numeroHC: 'HC000777',
     });
     const res = await svc.aprobar('c1', user);
-    expect(res.numeroHC).toBe('HC000777');
-    expect(fs.store.get('consultas/c1')).toMatchObject({ estado: 'aprobada', numeroHC: 'HC000777' });
-    expect(fs.store.has('configuracion/contadorHC_orgA')).toBe(false);
+    expect(res.numeroHC).toBe('HC000001');
+    expect(fs.store.get('consultas/c1')).toMatchObject({ estado: 'aprobada', numeroHC: 'HC000001' });
+    expect(fs.store.get('configuracion/contadorHC_orgA')).toMatchObject({ ultimo: 1, orgId: 'orgA' });
   });
 
   it('aprobar conserva el snapshot de diagnostico estructurado', async () => {
@@ -530,6 +563,16 @@ describe('ConsultasService.aprobar', () => {
     expect(res.consumo).toBeNull();
     expect(res.numeroHC).toBe('HC000123');
     expect(fs.store.get('consumos/orgA_2026-06')?.usados).toBe(5);
+  });
+
+  it('bloquea aprobar cuando la suscripcion esta en solo lectura', async () => {
+    const { svc, subs, consumo } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    (subs.assertOperacionPermitida as jest.Mock).mockRejectedValueOnce(
+      new ForbiddenException('solo lectura'),
+    );
+    const reservar = jest.spyOn(consumo, 'reservarUsoEnTransaccion');
+    await expect(svc.aprobar('c1', user)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(reservar).not.toHaveBeenCalled();
   });
 
   it('reintento despues de aprobar no descuenta doble y devuelve el mismo HC', async () => {
@@ -588,6 +631,17 @@ describe('ConsultasService.prepararProcesamiento (gate consumo 100%)', () => {
     const periodo = `${new Date().getUTCFullYear()}-${String(new Date().getUTCMonth() + 1).padStart(2, '0')}`;
     fs.store.set(`consumos/orgA_${periodo}`, { usados: 10, scopeId: 'orgA', periodo });
     await expect(svc.prepararProcesamiento('c1', user)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('bloquea IA cuando la suscripcion esta en solo lectura', async () => {
+    const { svc, subs, auditoria } = build({ id: 'c1', estado: 'borrador', pacienteId: 'p1', orgId: 'orgA' });
+    (subs.assertOperacionPermitida as jest.Mock).mockRejectedValueOnce(
+      new ForbiddenException('solo lectura'),
+    );
+    await expect(svc.prepararProcesamiento('c1', user)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(auditoria.registrar).not.toHaveBeenCalled();
   });
 
   it('permite y audita soap.inicio cuando hay cupo', async () => {

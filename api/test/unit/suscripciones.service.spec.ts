@@ -17,6 +17,41 @@ describe('SuscripcionesService', () => {
     expect(await svc.limiteHistoriasMes(admin)).toBeGreaterThan(0);
   });
 
+  it('permite operar sin suscripcion explicita como trial inicial', async () => {
+    const { svc } = build();
+    await expect(svc.assertOperacionPermitida(admin, 'crear consultas')).resolves.toBeUndefined();
+  });
+
+  it('permite operar con suscripcion activa o por vencer', async () => {
+    const { svc, fs } = build();
+    fs.store.set('suscripciones/sub-activa', { orgId: 'orgA', estado: 'por_vencer' });
+    await expect(svc.assertOperacionPermitida(admin, 'usar IA')).resolves.toBeUndefined();
+  });
+
+  it.each(['vencida', 'bloqueada_mora', 'bloqueado_fin_trial', 'desactivado', 'cancelada'] as const)(
+    'bloquea operacion clinica con suscripcion %s',
+    async (estado) => {
+      const { svc, fs } = build();
+      fs.store.set('suscripciones/sub-bloqueada', { orgId: 'orgA', estado });
+      await expect(svc.assertOperacionPermitida(admin, 'usar IA')).rejects.toThrow(
+        /solo lectura/i,
+      );
+    },
+  );
+
+  it('bloquea operacion por scope de recurso usando planOwnerId', async () => {
+    const { svc, fs } = build();
+    fs.store.set('suscripciones/sub-ent', {
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+      estado: 'bloqueada_mora',
+    });
+
+    await expect(
+      svc.assertRecursoOperativo({ planOwnerType: 'entidad', planOwnerId: 'ent_1' }, 'exportar PDF'),
+    ).rejects.toThrow(/solo lectura/i);
+  });
+
   it('extenderTrial mueve trialHasta al futuro y deja estado trial_activa', async () => {
     const { svc, fs } = build();
     fs.store.set('suscripciones/sub1', { orgId: 'orgA', estado: 'bloqueado_fin_trial' });

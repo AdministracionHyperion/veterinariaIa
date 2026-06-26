@@ -13,9 +13,9 @@ const EMAIL_PASS = defineSecret('EMAIL_PASS');
 const SENDGRID_API_KEY = defineSecret('SENDGRID_API_KEY');
 
 // ── generarNumeroHC ─────────────────────────────────────────
-// OJO: este contador global es el cuello de botella que estamos matando en la API nueva
-// (POST /v1/consultas/:id/hc, contador por clinica). Lo dejamos vivo tal cual para no
-// romper la app actual mientras hacemos el strangler-fig. No tocar el formato HC000001.
+// DEPRECATED: el flujo productivo ya no debe llamar esta Function ni asignar HC antes de
+// aprobar. El HC oficial se asigna en POST /v1/consultas/:id/aprobar con contador por
+// tenant. Queda solo por compatibilidad externa no auditada. No tocar formato HC000001.
 exports.generarNumeroHC = functions.https.onCall(async (data, context) => {
   if (!context.auth) {
     throw new functions.https.HttpsError('unauthenticated', 'Debe estar autenticado.');

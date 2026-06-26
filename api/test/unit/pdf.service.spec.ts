@@ -1,4 +1,4 @@
-import { BadRequestException, UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, UnprocessableEntityException } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 
 // pdfkit arrastra fontkit (datos de fuentes) que jest no resuelve; lo mockeamos con un
@@ -68,6 +68,7 @@ import { AuditoriaService } from '../../src/modules/plataforma/auditoria.service
 import { FirebaseService } from '../../src/common/firebase/firebase.service';
 import { ConsultaDoc } from '../../src/modules/consultas/consulta.types';
 import { AuthUser, AuthUserV2 } from '../../src/common/auth/auth-user.interface';
+import { SuscripcionesService } from '../../src/modules/saas/suscripciones.service';
 
 const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
 const otro: AuthUser = { uid: 'u2', orgId: 'orgB', rol: 'vet' };
@@ -181,7 +182,17 @@ function build(consulta: ConsultaDoc, extraDocs: Record<string, Record<string, u
   } as unknown as StorageService;
   const auditoria = { registrar: jest.fn(async () => ({ id: 'log1' })) } as unknown as AuditoriaService;
   const notificaciones = { crear: jest.fn(async () => ({ id: 'n1' })) };
-  return { svc: new PdfService(fb, storage, repo, auditoria, notificaciones as never), storage, auditoria, notificaciones };
+  const subs = {
+    assertOperacionPermitida: jest.fn(async () => undefined),
+    assertRecursoOperativo: jest.fn(async () => undefined),
+  } as unknown as SuscripcionesService;
+  return {
+    svc: new PdfService(fb, storage, repo, auditoria, notificaciones as never, subs),
+    storage,
+    auditoria,
+    notificaciones,
+    subs,
+  };
 }
 
 describe('PdfService', () => {
@@ -316,6 +327,26 @@ describe('PdfService', () => {
         dedupeKey: 'pdf_generado:c1:u1',
       }),
     );
+  });
+
+  it('bloquea PDF si la cuenta esta en solo lectura', async () => {
+    const { svc, storage, subs } = build({
+      id: 'c1',
+      estado: 'aprobada',
+      pacienteId: 'p1',
+      orgId: 'orgA',
+      veterinarioId: 'u1',
+    });
+    (subs.assertRecursoOperativo as jest.Mock).mockRejectedValueOnce(
+      new ForbiddenException('solo lectura'),
+    );
+
+    await expect(svc.generar('c1', user)).rejects.toThrow('solo lectura');
+    expect(subs.assertRecursoOperativo).toHaveBeenCalledWith(
+      expect.objectContaining({ orgId: 'orgA', veterinarioId: 'u1' }),
+      'exportar PDF',
+    );
+    expect(storage.subirBuffer).not.toHaveBeenCalled();
   });
 
   it('exporta aprobada sin emulador: sube PDF y devuelve signed URL de Storage', async () => {

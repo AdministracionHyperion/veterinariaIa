@@ -12,6 +12,7 @@ describe('frontend production data paths', () => {
       { pattern: /from\s+['"]firebase\/functions['"]/, label: 'firebase/functions import' },
       { pattern: /\bhttpsCallable\b/, label: 'httpsCallable' },
       { pattern: /\bgenerarNumeroHC\b/, label: 'generarNumeroHC legacy HC flow' },
+      { pattern: /\/v1\/consultas\/[^`'"]+\/hc\b|\/consultas\/[^`'"]+\/hc\b/, label: 'pre-approve HC endpoint' },
       { pattern: /\b(addDoc|updateDoc|deleteDoc|setDoc)\b/, label: 'client Firestore write' },
     ];
 

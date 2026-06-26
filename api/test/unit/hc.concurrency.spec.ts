@@ -1,7 +1,6 @@
 import { HcService } from '../../src/modules/consultas/hc.service';
 import { ConsultasRepository } from '../../src/modules/consultas/consultas.repository';
 import { FirebaseService } from '../../src/common/firebase/firebase.service';
-import { AuthUser } from '../../src/common/auth/auth-user.interface';
 
 // Modela la garantia de Firestore: las transacciones sobre el MISMO documento se
 // serializan (no se pisan). Si la numeracion HC fuera no atomica, N requests
@@ -44,10 +43,8 @@ class FakeFirestore {
 
 interface Tx {
   get: (ref: Ref) => Promise<{ exists: boolean; data: () => Record<string, unknown> | undefined }>;
-  set: (ref: Ref, data: Record<string, unknown>) => void;
+  set: (ref: Ref, data: Record<string, unknown>, opts?: unknown) => void;
 }
-
-const user: AuthUser = { uid: 'u1', orgId: 'orgA', rol: 'vet' };
 
 describe('HcService concurrencia', () => {
   it('N requests paralelos producen numeros unicos y consecutivos (sin colision)', async () => {
@@ -62,7 +59,21 @@ describe('HcService concurrencia', () => {
 
     const N = 50;
     const ids = Array.from({ length: N }, (_, i) => `c${i}`);
-    const resultados = await Promise.all(ids.map((id) => svc.generarParaConsulta(id, user)));
+    const resultados = await Promise.all(
+      ids.map((id) =>
+        fake.runTransaction(async (tx) => {
+          const ref = { path: `consultas/${id}` };
+          const asignacion = await svc.prepararAsignacionEnTransaccion(
+            tx as never,
+            ref as never,
+            'orgA',
+            undefined,
+          );
+          asignacion.aplicar();
+          return asignacion;
+        }),
+      ),
+    );
 
     const numeros = resultados.map((r) => r.numeroHC);
     const unicos = new Set(numeros);

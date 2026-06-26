@@ -141,7 +141,7 @@ Evidencia: `docs/qa/PDF_SCOPE_PHASE_2_CONSUMPTION_CHAIN_20260626.md`.
 
 ### Fase 3 - P0: SOAP, Nro HC, PDF oficial y bloqueo read-only
 
-Estado: PENDIENTE.
+Estado: PASS.
 
 P0 que cierra:
 
@@ -163,6 +163,19 @@ Archivos objetivo iniciales:
 - `storage.rules`
 
 Commit esperado: `fix(clinical): enforce approve-only hc and server pdf flow`.
+
+Cierre:
+
+- `numeroHC` ya no puede ser sembrado por create/PATCH ni por frontend.
+- `POST /v1/consultas/:id/hc` queda read-only: no genera ni escribe HC.
+- Aprobar borrador asigna HC transaccional, descuenta exactamente 1 y es idempotente ante reintentos/concurrencia.
+- PDF oficial se mantiene server-side, solo para historias aprobadas, con contrato de HC/matricula/firma/logo y auditoria por canal.
+- Consultas, IA sync y PDF quedan bloqueados por suscripcion en solo lectura; IA tambien bloquea al 100% de consumo.
+- Function `generarNumeroHC` queda marcada deprecated y no hay uso productivo desde frontend.
+- Validaciones: API typecheck/lint/unit/build PASS; frontend typecheck/lint/tests PASS; `git diff --check` PASS.
+- `frontend npm run build` no se ejecuto en Fase 3 porque exige verificacion production/Firebase real, ya documentada como no segura sin autorizacion en Fase 1.
+
+Evidencia: `docs/qa/PDF_SCOPE_PHASE_3_CLINICAL_CORE_20260626.md`.
 
 ### Fase 4 - P0/P1: rules, auditoria y sistema automatico
 
@@ -246,7 +259,7 @@ Rules/emuladores/E2E:
 | Fase 0 | PASS | `docs(qa): initialize pdf scope remediation loop` | `PDF_SCOPE_PHASE_0_PREPARATION_20260626.md` |
 | Fase 1 | PASS | `fix(frontend): enforce v1 functional API paths` | `PDF_SCOPE_PHASE_1_FRONTEND_V1_20260626.md` |
 | Fase 2 | PASS | `fix(saas): connect v2 plan owner consumption chain` | `PDF_SCOPE_PHASE_2_CONSUMPTION_CHAIN_20260626.md` |
-| Fase 3 | PENDIENTE | Pendiente | - |
+| Fase 3 | PASS | `fix(clinical): enforce approve-only hc and server pdf flow` | `PDF_SCOPE_PHASE_3_CLINICAL_CORE_20260626.md` |
 | Fase 4 | PENDIENTE | Pendiente | - |
 | Fase 5 | PENDIENTE | Pendiente | - |
 | Fase 6 | PENDIENTE | Pendiente | - |

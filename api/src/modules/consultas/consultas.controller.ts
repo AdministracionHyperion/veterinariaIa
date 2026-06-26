@@ -69,8 +69,8 @@ export class ConsultasController {
     return this.consultasSvc.eliminar(id, user);
   }
 
-  // POST /v1/consultas/:id/hc -> { numeroHC }. Reemplaza la Cloud Function generarNumeroHC
-  // pero con numeracion por clinica (sin el contador global que se congestiona).
+  // POST /v1/consultas/:id/hc -> { numeroHC }. Compatibilidad read-only:
+  // no asigna HC; el numero oficial se crea en POST /v1/consultas/:id/aprobar.
   @Post(':id/hc')
   @HttpCode(200)
   async generarHc(@Param('id') id: string, @CurrentUser() user: AuthUser): Promise<NumeroHcResult> {

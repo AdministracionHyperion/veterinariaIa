@@ -42,7 +42,10 @@ describe('ConsultasService.aprobar concurrencia', () => {
 
     const consumo = new ConsumoService(fb);
     const hc = new HcService(fb, repo);
-    const subs = { limiteHistoriasMes: async () => 10 } as unknown as SuscripcionesService;
+    const subs = {
+      limiteHistoriasMes: async () => 10,
+      assertOperacionPermitida: async () => undefined,
+    } as unknown as SuscripcionesService;
     const citas = {
       cerrarDesdeConsulta: jest.fn(),
       vincularConsulta: jest.fn(),

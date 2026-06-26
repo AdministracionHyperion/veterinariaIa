@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { HcService } from '../../src/modules/consultas/hc.service';
 import { ConsultasRepository } from '../../src/modules/consultas/consultas.repository';
 import { FirebaseService } from '../../src/common/firebase/firebase.service';
@@ -49,21 +49,28 @@ describe('HcService', () => {
     expect(svc.formato(123456)).toBe('HC123456');
   });
 
-  it('incrementa el contador del tenant y devuelve el numero formateado', async () => {
+  it('devuelve el numero solo si la consulta aprobada ya tiene HC oficial', async () => {
     const { fb } = fakeFirebase(5);
-    const repo = fakeRepo({ id: 'c1', orgId: 'orgA', veterinarioId: 'u1' });
+    const repo = fakeRepo({ id: 'c1', orgId: 'orgA', veterinarioId: 'u1', estado: 'aprobada', numeroHC: 'HC000006' });
     const svc = new HcService(fb, repo);
     const res = await svc.generarParaConsulta('c1', userConOrg);
-    // venia en 5 -> siguiente es 6.
     expect(res.numeroHC).toBe('HC000006');
   });
 
-  it('es idempotente: si la consulta ya tiene numeroHC lo devuelve sin re-numerar', async () => {
+  it('no asigna HC a borradores desde el endpoint legacy', async () => {
     const { fb } = fakeFirebase(99);
-    const repo = fakeRepo({ id: 'c1', orgId: 'orgA', veterinarioId: 'u1', numeroHC: 'HC000007' });
+    const repo = fakeRepo({ id: 'c1', orgId: 'orgA', veterinarioId: 'u1', estado: 'borrador' });
     const svc = new HcService(fb, repo);
-    const res = await svc.generarParaConsulta('c1', userConOrg);
-    expect(res.numeroHC).toBe('HC000007');
+    await expect(svc.generarParaConsulta('c1', userConOrg)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rechaza aprobada sin HC oficial en vez de generar fuera de aprobar', async () => {
+    const { fb } = fakeFirebase(99);
+    const repo = fakeRepo({ id: 'c1', orgId: 'orgA', veterinarioId: 'u1', estado: 'aprobada' });
+    const svc = new HcService(fb, repo);
+    await expect(svc.generarParaConsulta('c1', userConOrg)).rejects.toThrow(
+      'La historia aprobada no tiene numero HC oficial',
+    );
   });
 
   it('rechaza si la consulta es de otro tenant', async () => {

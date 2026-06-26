@@ -52,6 +52,10 @@ export class ConsultasService {
   ) {}
 
   async crear(dto: CrearConsultaDto, user: AuthUser): Promise<ConsultaDoc> {
+    await this.subs.assertOperacionPermitida(user, 'crear consultas');
+    if (dto.numeroHC) {
+      throw new BadRequestException('El numero HC se asigna exclusivamente al aprobar la consulta.');
+    }
     const pacSnap = await this.firebase.firestore
       .collection(COLLECTIONS.pacientes)
       .doc(dto.pacienteId)
@@ -70,7 +74,6 @@ export class ConsultasService {
       orgId: user.orgId,
       ...scopeClinicoParaCrearV2(user, pacienteScope),
       estado: 'borrador',
-      ...(dto.numeroHC ? { numeroHC: dto.numeroHC } : {}),
       ...(dto.citaId ? { citaId: dto.citaId } : {}),
     };
     const creada = await this.consultas.crear(doc);
@@ -94,6 +97,7 @@ export class ConsultasService {
   // Hard delete (legacy deleteDoc). Soft delete seria preferible para auditoria/HC,
   // pero mantenemos paridad con el cliente Firestore hasta una migracion dedicada.
   async eliminar(id: string, user: AuthUser): Promise<{ eliminado: true }> {
+    await this.subs.assertOperacionPermitida(user, 'eliminar consultas');
     const consulta = await this.consultas.getById(id);
     assertAcceso(user, consulta);
     assertOperacionClinica(user, consulta);
@@ -109,6 +113,7 @@ export class ConsultasService {
   }
 
   async actualizar(id: string, dto: ActualizarConsultaDto, user: AuthUser): Promise<ConsultaDoc> {
+    await this.subs.assertOperacionPermitida(user, 'editar consultas');
     const consulta = await this.consultas.getById(id);
     assertAcceso(user, consulta);
     assertOperacionClinica(user, consulta);
@@ -117,6 +122,10 @@ export class ConsultasService {
       throw new BadRequestException(
         'Use POST /v1/consultas/:id/aprobar para aprobar la consulta.',
       );
+    }
+
+    if (dto.numeroHC !== undefined) {
+      throw new BadRequestException('El numero HC se asigna exclusivamente al aprobar la consulta.');
     }
 
     if (consulta.estado === 'aprobada') {
@@ -150,6 +159,7 @@ export class ConsultasService {
   // Gate previo a encolar IA: si el plan llego al 100%, no se permite generar (PDF 06.D).
   // Tambien deja el evento 'soap.inicio' en auditoria (PDF 07.C).
   async prepararProcesamiento(consultaId: string, user: AuthUser): Promise<void> {
+    await this.subs.assertOperacionPermitida(user, 'procesar IA');
     const consulta = await this.consultas.getById(consultaId);
     assertAcceso(user, consulta);
     assertOperacionClinica(user, consulta);
@@ -169,6 +179,7 @@ export class ConsultasService {
   }
 
   async aprobar(consultaId: string, user: AuthUser): Promise<AprobarResult> {
+    await this.subs.assertOperacionPermitida(user, 'aprobar consultas');
     const consultaPrev = await this.consultas.getById(consultaId);
     assertAcceso(user, consultaPrev);
     assertOperacionClinica(user, consultaPrev);
@@ -213,7 +224,7 @@ export class ConsultasService {
         tx,
         consultaRef,
         tenant,
-        data.numeroHC,
+        undefined,
       );
       const consumo = await this.consumo.reservarUsoEnTransaccion(tx, user, limite);
       asignacionHc.aplicar();
@@ -262,6 +273,7 @@ export class ConsultasService {
     user: AuthUser,
     contenido: Record<string, unknown>,
   ): Promise<{ enmiendaId: string }> {
+    await this.subs.assertOperacionPermitida(user, 'crear enmiendas');
     const consulta = await this.consultas.getById(consultaId);
     assertAcceso(user, consulta);
     assertOperacionClinica(user, consulta);

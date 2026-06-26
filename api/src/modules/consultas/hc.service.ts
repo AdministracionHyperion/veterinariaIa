@@ -1,10 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS, contadorHcDocId } from '../../common/firebase/collections';
 import { ConsultasRepository } from './consultas.repository';
 import { AuthUser } from '../../common/auth/auth-user.interface';
-import { assertAcceso, particionTenant } from '../../common/auth/access';
+import { assertAcceso } from '../../common/auth/access';
 
 export interface NumeroHcResult {
   numeroHC: string;
@@ -47,15 +47,20 @@ export class HcService {
     const consulta = await this.consultas.getById(consultaId);
     assertAcceso(user, consulta);
 
-    // si la consulta ya tiene numero, lo devolvemos (idempotente: reintentos no duplican).
+    if (consulta.estado !== 'aprobada') {
+      throw new BadRequestException(
+        'El numero HC se asigna exclusivamente al aprobar la consulta.',
+      );
+    }
+
     const existente = numeroHcValido(consulta.numeroHC);
     if (existente) {
       return { numeroHC: existente };
     }
 
-    const tenant = particionTenant(user, consulta);
-    const numeroHC = await this.siguienteNumero(tenant, consultaId);
-    return { numeroHC };
+    throw new BadRequestException(
+      'La historia aprobada no tiene numero HC oficial; reintente la aprobacion para reparar el registro.',
+    );
   }
 
   async prepararAsignacionEnTransaccion(
@@ -84,25 +89,6 @@ export class HcService {
         tx.set(consultaRef, { numeroHC }, { merge: true });
       },
     };
-  }
-
-  // Transaccion: lee el contador de la clinica, lo incrementa y de paso escribe el
-  // numeroHC en la consulta. Todo atomico para que dos requests no se pisen el numero.
-  private async siguienteNumero(tenant: string, consultaId: string): Promise<string> {
-    const db = this.firebase.firestore;
-    const consultaRef = this.consultas.ref(consultaId);
-
-    const numeroHC = await db.runTransaction(async (tx) => {
-      const asignacion = await this.prepararAsignacionEnTransaccion(
-        tx,
-        consultaRef,
-        tenant,
-      );
-      asignacion.aplicar();
-      return asignacion.numeroHC;
-    });
-
-    return numeroHC;
   }
 
   private leerUltimo(snap: admin.firestore.DocumentSnapshot): number {

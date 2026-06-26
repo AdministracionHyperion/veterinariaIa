@@ -21,6 +21,7 @@ import {
 } from './providers/provider.interface';
 import { validateEnv } from '../../common/config/env.schema';
 import { StorageModule } from '../storage/storage.module';
+import { SaasModule } from '../saas/saas.module';
 import { ConsultasRepository } from '../consultas/consultas.repository';
 import { IA_QUEUE } from './queue/queue.interface';
 import { InMemoryQueueService } from './queue/in-memory-queue.service';
@@ -57,7 +58,7 @@ const llmProviders: Provider = {
 };
 
 @Module({
-  imports: [StorageModule],
+  imports: [StorageModule, SaasModule],
   controllers: [IaController],
   providers: [
     IaService,

@@ -17,6 +17,7 @@ import {
 } from './diagnostico-estructurado';
 import { numeroHcValido } from './hc.service';
 import { ConsultaDoc } from './consulta.types';
+import { SuscripcionesService } from '../saas/suscripciones.service';
 
 const ND = 'No documentado';
 const EMPTY_FIELD = 'No registrado';
@@ -195,11 +196,13 @@ export class PdfService {
     private readonly consultas: ConsultasRepository,
     private readonly auditoria: AuditoriaService,
     private readonly notificaciones: NotificacionesService,
+    private readonly subs: SuscripcionesService,
   ) {}
 
   async generar(consultaId: string, user: AuthUser): Promise<{ url: string }> {
     const consulta = await this.consultas.getById(consultaId);
     assertAcceso(user, consulta);
+    await this.assertPdfPermitido(consulta, 'exportar PDF');
     if (consulta.estado !== 'aprobada') {
       throw new BadRequestException('Solo se pueden exportar historias aprobadas.');
     }
@@ -252,6 +255,7 @@ export class PdfService {
   ): Promise<{ buffer: Buffer; filename: string }> {
     const consulta = await this.consultas.getById(consultaId);
     assertAcceso(user, consulta);
+    await this.assertPdfPermitido(consulta, 'descargar PDF');
     if (consulta.estado !== 'aprobada') {
       throw new BadRequestException('Solo se pueden exportar historias aprobadas.');
     }
@@ -281,6 +285,7 @@ export class PdfService {
   async compartirWhatsApp(consultaId: string, user: AuthUser): Promise<{ url: string }> {
     const consulta = await this.consultas.getById(consultaId);
     assertAcceso(user, consulta);
+    await this.assertPdfPermitido(consulta, 'compartir PDF');
     if (consulta.estado !== 'aprobada') {
       throw new BadRequestException('Solo se pueden compartir historias aprobadas.');
     }
@@ -655,6 +660,10 @@ export class PdfService {
   async generarHistorialCompleto(pacienteId: string, user: AuthUser): Promise<{ url: string }> {
     const paciente = await this.leerDoc(COLLECTIONS.pacientes, pacienteId);
     assertAcceso(user, paciente as { orgId?: string; veterinarioId?: string });
+    await this.assertPdfPermitido(
+      paciente as { planOwnerType?: string; planOwnerId?: string; orgId?: string; veterinarioId?: string },
+      'exportar PDF',
+    );
 
     const snap = await this.firebase.firestore
       .collection(COLLECTIONS.consultas)
@@ -702,6 +711,26 @@ export class PdfService {
       meta: { historialCompleto: true, consultas: aprobadasScope.length },
     });
     return { url };
+  }
+
+  private async assertPdfPermitido(
+    scope: {
+      planOwnerType?: string;
+      planOwnerId?: string;
+      orgId?: string;
+      veterinarioId?: string;
+    },
+    accion: string,
+  ): Promise<void> {
+    await this.subs.assertRecursoOperativo(
+      {
+        planOwnerType: scope.planOwnerType,
+        planOwnerId: scope.planOwnerId,
+        orgId: scope.orgId,
+        veterinarioId: scope.veterinarioId,
+      },
+      accion,
+    );
   }
 
   private renderHistorial(modelos: ModeloPdf[]): Promise<Buffer> {

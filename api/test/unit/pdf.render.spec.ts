@@ -19,7 +19,7 @@ type PdfServiceTest = PdfService & {
   construirModelo: PdfService['construirModelo'];
 };
 
-const svc = new PdfService({} as never, {} as never, {} as never, {} as never, {} as never) as PdfServiceTest;
+const svc = new PdfService({} as never, {} as never, {} as never, {} as never, {} as never, {} as never) as PdfServiceTest;
 
 function renderPdf(modelo: ModeloPdf, opts?: { compress?: boolean }): Promise<Buffer> {
   return (
