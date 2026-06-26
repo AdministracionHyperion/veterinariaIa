@@ -16,11 +16,12 @@ interface ImportMetaEnv {
   // Strangler Fig: API que se monta por encima de Firebase
   readonly VITE_API_BASE_URL?: string;
 
-  // Feature flags (apagados por defecto -> comportamiento legacy identico)
+  // Feature flags funcionales. En produccion /v1 es obligatorio; legacy solo en dev explicito.
   readonly VITE_USE_API_HC?: string;
   readonly VITE_USE_API_IA?: string;
   readonly VITE_USE_API_DOCS?: string;
   readonly VITE_USE_API_CRUD?: string;
+  readonly VITE_ALLOW_LEGACY_FIREBASE?: string;
 
   // Codigo de pais por defecto para los links de WhatsApp (antes '57' hardcodeado)
   readonly VITE_WHATSAPP_COUNTRY_CODE?: string;

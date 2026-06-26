@@ -50,7 +50,7 @@ Gate:
 
 ### Fase 1 - P0: frontend solo /v1 y cierre legacy
 
-Estado: PENDIENTE.
+Estado: PASS.
 
 P0 que cierra:
 
@@ -83,6 +83,18 @@ Validaciones gate:
 - `rg` para confirmar que no hay writes funcionales legacy productivos
 
 Commit esperado: `fix(frontend): enforce v1 functional API paths`.
+
+Cierre:
+
+- Pacientes, consultas, aprobacion SOAP, PDF/email/WhatsApp, brigadas, auth/perfil y `orgContext` quedaron API-only por `/v1`.
+- `VITE_USE_API_CRUD`, `VITE_USE_API_HC` y `VITE_USE_API_DOCS` no pueden desactivar `/v1` en produccion; el fallback legacy requiere `VITE_ALLOW_LEGACY_FIREBASE=true` fuera de produccion.
+- Se agrego guard test contra `firebase/functions`, `httpsCallable`, `generarNumeroHC` y writes Firestore cliente.
+- Barrido `rg` sin coincidencias productivas para Firestore writes, Functions legacy ni PDF cliente.
+- Storage directo restante documentado: audio/logo permitido temporalmente; foto de paciente queda como riesgo pendiente para Fase 4/7.
+- Validaciones: frontend typecheck/lint/tests PASS; API typecheck/lint/unit/build PASS; `git diff --check` PASS.
+- `frontend npm run build`: TypeScript, guard y Vite build PASS; `verify-prod-build` FAIL por ausencia de env real production/Firebase. No se inyectaron secrets ni valores falsos.
+
+Evidencia: `docs/qa/PDF_SCOPE_PHASE_1_FRONTEND_V1_20260626.md`.
 
 ### Fase 2 - P0: consumo/cobro v2 por cadena y plan owner
 
@@ -220,7 +232,7 @@ Rules/emuladores/E2E:
 | Fase | Estado | Commit | Evidencia |
 |---|---|---|---|
 | Fase 0 | PASS | `docs(qa): initialize pdf scope remediation loop` | `PDF_SCOPE_PHASE_0_PREPARATION_20260626.md` |
-| Fase 1 | PENDIENTE | Pendiente | - |
+| Fase 1 | PASS | `fix(frontend): enforce v1 functional API paths` | `PDF_SCOPE_PHASE_1_FRONTEND_V1_20260626.md` |
 | Fase 2 | PENDIENTE | Pendiente | - |
 | Fase 3 | PENDIENTE | Pendiente | - |
 | Fase 4 | PENDIENTE | Pendiente | - |

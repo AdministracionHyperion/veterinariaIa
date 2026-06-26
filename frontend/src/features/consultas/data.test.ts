@@ -1,107 +1,76 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { flagState, api, firestoreCalls } = vi.hoisted(() => ({
-  flagState: { useApiCRUD: false },
+const { api } = vi.hoisted(() => ({
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
-  firestoreCalls: { updateDoc: vi.fn(), deleteDoc: vi.fn() },
 }));
-vi.mock('../../lib/featureFlags', () => ({
-  getFeatureFlags: () => ({
-    useApiHC: false,
-    useApiIA: false,
-    useApiDocs: false,
-    useApiCRUD: flagState.useApiCRUD,
-  }),
-}));
+
 vi.mock('../../lib/apiClient', () => ({ apiClient: api }));
-vi.mock('firebase/firestore', () => ({
-  collection: vi.fn(),
-  query: vi.fn(),
-  where: vi.fn(),
-  orderBy: vi.fn(),
-  doc: vi.fn(),
-  getDoc: vi.fn(),
-  getDocs: vi.fn(),
-  addDoc: vi.fn(),
-  updateDoc: (...a: unknown[]) => firestoreCalls.updateDoc(...a),
-  deleteDoc: (...a: unknown[]) => firestoreCalls.deleteDoc(...a),
-}));
-vi.mock('../../lib/firebase', () => ({ db: {} }));
 
-import { actualizarConsultaDoc, aprobarConsultaDoc, eliminarConsultaDoc } from './data';
+import {
+  actualizarConsultaDoc,
+  aprobarConsultaDoc,
+  crearConsultaDoc,
+  eliminarConsultaDoc,
+  listarConsultasPorPaciente,
+  listarTodasConsultas,
+  obtenerConsulta,
+} from './data';
 
-describe('features/consultas/data actualizarConsultaDoc', () => {
+describe('features/consultas/data', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    flagState.useApiCRUD = true;
   });
 
-  it('usa PATCH /v1/consultas/:id cuando useApiCRUD esta on', async () => {
+  it('lista consultas por paciente con GET /v1/consultas?pacienteId', async () => {
+    api.get.mockResolvedValue({ data: [{ id: 'c1', pacienteId: 'p1' }] });
+    const res = await listarConsultasPorPaciente('u1', 'p1');
+    expect(api.get).toHaveBeenCalledWith('/v1/consultas?pacienteId=p1');
+    expect(res[0]?.id).toBe('c1');
+  });
+
+  it('lista todas las consultas con GET /v1/consultas', async () => {
+    api.get.mockResolvedValue({ data: [] });
+    await listarTodasConsultas('u1');
+    expect(api.get).toHaveBeenCalledWith('/v1/consultas');
+  });
+
+  it('obtiene consulta con GET /v1/consultas/:id', async () => {
+    api.get.mockResolvedValue({ data: { id: 'c1', pacienteId: 'p1' } });
+    const res = await obtenerConsulta('c1', 'u1');
+    expect(api.get).toHaveBeenCalledWith('/v1/consultas/c1');
+    expect(res?.id).toBe('c1');
+  });
+
+  it('crearConsultaDoc crea borrador sin numeroHC desde cliente', async () => {
+    api.post.mockResolvedValue({ data: { id: 'c1' } });
+    const id = await crearConsultaDoc('u1', 'p1', 'HC-CLIENTE-NO-PERMITIDO', 'cita1');
+    expect(api.post).toHaveBeenCalledWith('/v1/consultas', {
+      pacienteId: 'p1',
+      citaId: 'cita1',
+    });
+    expect(api.post.mock.calls[0]?.[1]).not.toHaveProperty('numeroHC');
+    expect(id).toBe('c1');
+  });
+
+  it('actualizarConsultaDoc usa PATCH /v1/consultas/:id', async () => {
     api.patch.mockResolvedValue({ data: {} });
     await actualizarConsultaDoc('c1', { estado: 'procesando', motivo: 'tos' });
     expect(api.patch).toHaveBeenCalledWith('/v1/consultas/c1', {
       estado: 'procesando',
       motivo: 'tos',
     });
-    expect(firestoreCalls.updateDoc).not.toHaveBeenCalled();
   });
 
-  it('con flag off usa Firestore legacy', async () => {
-    flagState.useApiCRUD = false;
-    firestoreCalls.updateDoc.mockResolvedValue(undefined);
-    await actualizarConsultaDoc('c1', { transcripcion: 'texto' });
-    expect(api.patch).not.toHaveBeenCalled();
-    expect(firestoreCalls.updateDoc).toHaveBeenCalled();
-  });
-});
-
-describe('features/consultas/data aprobarConsultaDoc', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    flagState.useApiCRUD = true;
-  });
-
-  it('usa POST /v1/consultas/:id/aprobar y devuelve numeroHC cuando useApiCRUD esta on', async () => {
+  it('aprobarConsultaDoc usa POST /v1/consultas/:id/aprobar y devuelve numeroHC', async () => {
     api.post.mockResolvedValue({ data: { estado: 'aprobada', numeroHC: 'HC000123' } });
     const res = await aprobarConsultaDoc('c1');
     expect(api.post).toHaveBeenCalledWith('/v1/consultas/c1/aprobar');
-    expect(api.patch).not.toHaveBeenCalled();
-    expect(res.estado).toBe('aprobada');
-    expect(res.numeroHC).toBe('HC000123');
+    expect(res).toEqual({ estado: 'aprobada', numeroHC: 'HC000123' });
   });
 
-  it('legacy usa Firestore updateDoc sin POST /aprobar', async () => {
-    flagState.useApiCRUD = false;
-    const { getDoc } = await import('firebase/firestore');
-    vi.mocked(getDoc).mockResolvedValue({
-      exists: () => true,
-      data: () => ({ pacienteId: 'p1', signosVitales: {} }),
-    } as never);
-    firestoreCalls.updateDoc.mockResolvedValue(undefined);
-    await aprobarConsultaDoc('c1');
-    expect(api.post).not.toHaveBeenCalled();
-    expect(firestoreCalls.updateDoc).toHaveBeenCalled();
-  });
-});
-
-describe('features/consultas/data eliminarConsultaDoc', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    flagState.useApiCRUD = true;
-  });
-
-  it('usa DELETE /v1/consultas/:id cuando useApiCRUD esta on', async () => {
+  it('eliminarConsultaDoc usa DELETE /v1/consultas/:id', async () => {
     api.delete.mockResolvedValue({ data: { eliminado: true } });
     await eliminarConsultaDoc('c1');
     expect(api.delete).toHaveBeenCalledWith('/v1/consultas/c1');
-    expect(firestoreCalls.deleteDoc).not.toHaveBeenCalled();
-  });
-
-  it('con flag off usa Firestore deleteDoc legacy', async () => {
-    flagState.useApiCRUD = false;
-    firestoreCalls.deleteDoc.mockResolvedValue(undefined);
-    await eliminarConsultaDoc('c1');
-    expect(api.delete).not.toHaveBeenCalled();
-    expect(firestoreCalls.deleteDoc).toHaveBeenCalled();
   });
 });

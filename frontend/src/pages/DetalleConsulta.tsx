@@ -8,23 +8,13 @@ import type {
   DiagnosticoEstructurado,
   Paciente,
   SOAP,
-  Veterinario,
   MedicamentoSugerido,
 } from '../types';
 import SoapViewer from '../components/SoapViewer';
 import { ArrowLeft, AlertCircle, AlertTriangle } from 'lucide-react';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import { getErrorMessage } from '../lib/errors';
 import { getFeatureFlags } from '../lib/featureFlags';
-import { obtenerMe } from '../features/tenant/api';
 import { apiClient } from '../lib/apiClient';
-import {
-  renderHistoriaClinicaPDF,
-  type DatosVetPDF,
-  type HistoriaClinicaPDFInput,
-} from '../features/consultas/pdf';
-import { construirUrlWhatsApp } from '../features/consultas/sharing';
 import { obtenerUrlPDF, enviarHistorialEmail, obtenerUrlWhatsAppHistorial } from '../features/consultas/api';
 import {
   PRIORIDAD_COLORS,
@@ -69,9 +59,6 @@ const DetalleConsulta: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isApproving, setIsApproving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  // perfilVet ahora tipado (antes era any): es el doc de veterinarios/{uid}
-  const [perfilVet, setPerfilVet] = useState<Partial<Veterinario> | null>(null);
-
   const [editData, setEditData] = useState<EditDataConsulta>({
     motivo: '',
     prioridad: 'rutina',
@@ -89,32 +76,6 @@ const DetalleConsulta: React.FC = () => {
     actionsRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     toast(DOCUMENT_INTENT_COPY[documentIntent], 'info');
   }, [consulta, documentIntent, loading, toast]);
-
-  useEffect(() => {
-    const fetchVet = async () => {
-      if (!user?.uid) return;
-      try {
-        if (getFeatureFlags().useApiCRUD) {
-          const me = await obtenerMe();
-          setPerfilVet({
-            veterinaria: me.veterinaria ?? undefined,
-            sede: me.sede ?? undefined,
-            ciudad: me.ciudad ?? undefined,
-            telefono: me.telefono ?? undefined,
-            whatsapp: me.whatsapp ?? undefined,
-            nombre: me.nombre ?? undefined,
-            matriculaProfesional: me.matriculaProfesional ?? undefined,
-          });
-        } else {
-          const vDoc = await getDoc(doc(db, 'veterinarios', user.uid));
-          if (vDoc.exists()) setPerfilVet(vDoc.data() as Partial<Veterinario>);
-        }
-      } catch (e) {
-        console.error(e);
-      }
-    };
-    fetchVet();
-  }, [user]);
 
   useEffect(() => {
     const loadData = async () => {
@@ -252,22 +213,6 @@ const DetalleConsulta: React.FC = () => {
     await handleSaveSoap({ ...consulta.soap, plan: newPlan });
   };
 
-  // Datos del vet para el PDF: perfil de la clinica con fallback al user logueado.
-  const datosVet = (): DatosVetPDF => ({
-    veterinaria: perfilVet?.veterinaria,
-    sede: perfilVet?.sede,
-    ciudad: perfilVet?.ciudad,
-    telefono: perfilVet?.telefono,
-    whatsapp: perfilVet?.whatsapp,
-    nombre: perfilVet?.nombre || user?.nombre,
-    matriculaProfesional: perfilVet?.matriculaProfesional || user?.matriculaProfesional,
-  });
-
-  const buildPdfInput = (): HistoriaClinicaPDFInput | null => {
-    if (!consulta || !paciente || !user) return null;
-    return { consulta, paciente, vet: datosVet() };
-  };
-
   const handleSendWhatsApp = async () => {
     if (!paciente?.propietario?.whatsapp && !paciente?.propietario?.telefono) {
       toast('El propietario no tiene número de teléfono registrado. Actualiza sus datos.', 'warn');
@@ -275,18 +220,8 @@ const DetalleConsulta: React.FC = () => {
     }
     setIsSendingWhatsApp(true);
     try {
-      if (getFeatureFlags().useApiDocs) {
-        const url = await obtenerUrlWhatsAppHistorial(consultaId!);
-        window.open(url, '_blank');
-        toast('WhatsApp abierto con enlace al PDF.', 'success');
-        return;
-      }
-      const input = buildPdfInput();
-      if (!input) throw new Error('No se pudo generar el PDF');
-      const urlPdf = await obtenerUrlPDF(consultaId!, () =>
-        renderHistoriaClinicaPDF(input).output('blob')
-      );
-      window.open(construirUrlWhatsApp({ paciente, consulta: consulta!, urlPdf }), '_blank');
+      const url = await obtenerUrlWhatsAppHistorial(consultaId!);
+      window.open(url, '_blank');
       toast('WhatsApp abierto con enlace al PDF.', 'success');
     } catch (err) {
       console.error(err);
@@ -312,23 +247,13 @@ const DetalleConsulta: React.FC = () => {
 
     setIsSendingEmail(true);
     try {
-      const { useApiDocs } = getFeatureFlags();
       const emailPayload = {
         emailDestinatario: paciente.propietario.email,
         nombrePropietario: paciente.propietario.nombre,
         nombrePaciente: paciente.nombre,
         nombreVet: user?.nombre || 'Veterinario',
       };
-      if (!useApiDocs) {
-        const input = buildPdfInput();
-        if (!input) throw new Error('No se pudo generar el PDF');
-        const urlPdf = await obtenerUrlPDF(consultaId!, () =>
-          renderHistoriaClinicaPDF(input).output('blob')
-        );
-        await enviarHistorialEmail(consultaId!, { ...emailPayload, pdfUrl: urlPdf });
-      } else {
-        await enviarHistorialEmail(consultaId!, emailPayload);
-      }
+      await enviarHistorialEmail(consultaId!, emailPayload);
       toast('Correo enviado exitosamente.', 'success');
     } catch (err) {
       console.error(err);
@@ -339,28 +264,21 @@ const DetalleConsulta: React.FC = () => {
   };
 
   const handleDownloadPDF = async () => {
-    const input = buildPdfInput();
-    if (!input || !consultaId) return;
+    if (!consultaId) return;
     const filename = `HC_${consulta?.numeroHC || 'SF'}_${paciente?.nombre.replace(/\s/g, '_')}.pdf`;
 
     try {
-      if (getFeatureFlags().useApiDocs) {
-        // POST genera/sube el PDF; GET /pdf/download evita fetch cross-origin a GCS (CORS).
-        await obtenerUrlPDF(consultaId, () => renderHistoriaClinicaPDF(input).output('blob'));
-        const res = await apiClient.get(`/v1/consultas/${consultaId}/pdf/download`, {
-          responseType: 'blob',
-        });
-        const blob = res.data as Blob;
-        const blobUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = blobUrl;
-        a.download = filename;
-        a.click();
-        URL.revokeObjectURL(blobUrl);
-        return;
-      }
-      const pdf = renderHistoriaClinicaPDF(input);
-      pdf.save(filename);
+      await obtenerUrlPDF(consultaId);
+      const res = await apiClient.get(`/v1/consultas/${consultaId}/pdf/download`, {
+        responseType: 'blob',
+      });
+      const blob = res.data as Blob;
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(blobUrl);
     } catch (err) {
       console.error(err);
       toast(getErrorMessage(err, 'Error al generar el PDF.'), 'error');

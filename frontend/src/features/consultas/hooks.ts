@@ -1,7 +1,6 @@
 import { useState, useCallback } from 'react';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../lib/firebase';
-import { getFeatureFlags } from '../../lib/featureFlags';
 import { getErrorMessage } from '../../lib/errors';
 import { useAuth } from '../auth/hooks';
 import {
@@ -13,7 +12,7 @@ import {
   aprobarConsultaDoc,
   eliminarConsultaDoc,
 } from './data';
-import { generarNumeroHC, transcribirAudio, generarSOAP } from './api';
+import { transcribirAudio, generarSOAP } from './api';
 import type { Consulta } from '../../types';
 
 export const useConsultas = () => {
@@ -77,20 +76,7 @@ export const useConsultas = () => {
     }
     setError(null);
     try {
-      const flags = getFeatureFlags();
-      // Legacy: la callable de HC no necesita id de consulta, asi que pedimos el
-      // numero ANTES y lo metemos en el addDoc (identico al comportamiento viejo).
-      // API: necesitamos el id primero -> creamos y luego pedimos/parcheamos el HC.
-      let numeroHC = '';
-      if (!flags.useApiHC) {
-        numeroHC = await generarNumeroHC('');
-      }
-      const id = await crearConsultaDoc(user.uid, pacienteId, numeroHC || undefined, citaId);
-      if (flags.useApiHC) {
-        const hc = await generarNumeroHC(id);
-        if (hc) await actualizarConsultaDoc(id, { numeroHC: hc });
-      }
-      return id;
+      return await crearConsultaDoc(user.uid, pacienteId, undefined, citaId);
     } catch (err) {
       console.error('Error creating consultation:', err);
       setError('Error al iniciar la consulta.');
@@ -154,8 +140,8 @@ export const useConsultas = () => {
   /**
    * Pipeline de audio: sube a Storage, transcribe y estructura SOAP.
    * Secuencia de estados: procesando -> (transcripcion) -> borrador (o error).
-   * La transcripcion y el SOAP pasan por la capa api.ts, asi que respetan el flag
-   * VITE_USE_API_IA (off = Gemini directo, identico a antes).
+   * La transcripcion y el SOAP pasan por /v1; no hay llamadas directas a IA desde
+   * el navegador.
    */
   const procesarAudioConsulta = async (
     consultaId: string,
@@ -184,7 +170,7 @@ export const useConsultas = () => {
       onProgress?.('Transcribiendo consulta...', 50);
       let transcriptionText = '';
       try {
-        transcriptionText = await transcribirAudio(audioBlob);
+        transcriptionText = await transcribirAudio(audioBlob, audioPath);
         await actualizarConsultaDoc(consultaId, { transcripcion: transcriptionText });
       } catch (txErr) {
         console.error('[VetIA] Error transcribiendo:', txErr);

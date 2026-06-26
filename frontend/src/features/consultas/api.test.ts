@@ -1,41 +1,20 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '../../lib/errors';
 
-const { flagState, api } = vi.hoisted(() => ({
-  flagState: { useApiDocs: true },
+const { api } = vi.hoisted(() => ({
   api: { post: vi.fn() },
 }));
 
-vi.mock('../../lib/featureFlags', () => ({
-  getFeatureFlags: () => ({
-    useApiHC: true,
-    useApiIA: true,
-    useApiDocs: flagState.useApiDocs,
-    useApiCRUD: true,
-  }),
-}));
-
 vi.mock('../../lib/apiClient', () => ({ apiClient: api }));
-vi.mock('../../lib/firebase', () => ({ storage: {} }));
-vi.mock('firebase/storage', () => ({
-  ref: vi.fn(),
-  uploadBytes: vi.fn(),
-  getDownloadURL: vi.fn(),
-}));
-vi.mock('firebase/functions', () => ({
-  getFunctions: vi.fn(),
-  httpsCallable: vi.fn(),
-}));
 
 import { enviarHistorialEmail, obtenerUrlPDF, obtenerUrlWhatsAppHistorial } from './api';
 
-describe('features/consultas/api email', () => {
+describe('features/consultas/api documentos', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    flagState.useApiDocs = true;
   });
 
-  it('envia historial por /v1/consultas/:id/email cuando docs API esta activo', async () => {
+  it('envia historial por /v1/consultas/:id/email y omite pdfUrl legacy', async () => {
     api.post.mockResolvedValue({ data: { success: true } });
 
     await expect(
@@ -44,6 +23,7 @@ describe('features/consultas/api email', () => {
         nombrePropietario: 'QA',
         nombrePaciente: 'Mascota QA',
         nombreVet: 'Vet QA',
+        pdfUrl: 'https://legacy-storage/pdf.pdf',
       }),
     ).resolves.toBe(true);
 
@@ -90,6 +70,14 @@ describe('features/consultas/api email', () => {
     expect(api.post).toHaveBeenCalledWith('/v1/consultas/c1/whatsapp');
   });
 
+  it('genera PDF oficial por /v1 y no requiere blob local', async () => {
+    api.post.mockResolvedValue({ data: { url: 'https://storage/pdf.pdf' } });
+
+    await expect(obtenerUrlPDF('c1')).resolves.toBe('https://storage/pdf.pdf');
+
+    expect(api.post).toHaveBeenCalledWith('/v1/consultas/c1/pdf');
+  });
+
   it('preserva error contractual al generar PDF oficial', async () => {
     api.post.mockRejectedValue({
       response: {
@@ -101,7 +89,7 @@ describe('features/consultas/api email', () => {
       },
     });
 
-    await expect(obtenerUrlPDF('c1', () => new Blob())).rejects.toMatchObject({
+    await expect(obtenerUrlPDF('c1')).rejects.toMatchObject({
       name: 'AppError',
       code: 'PDF_CONTRACT_INCOMPLETE',
       message: 'PDF clinico oficial incompleto: faltan numeroHC, matriculaProfesional.',

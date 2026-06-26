@@ -20,7 +20,6 @@ vi.mock('./data', () => ({
 }));
 
 vi.mock('./api', () => ({
-  generarNumeroHC: vi.fn().mockResolvedValue('HC1'),
   transcribirAudio: vi.fn().mockResolvedValue('el perro tiene fiebre'),
   generarSOAP: vi.fn().mockResolvedValue({
     motivo: 'fiebre',
@@ -46,7 +45,7 @@ vi.mock('./api', () => ({
 }));
 
 import { useConsultas } from './hooks';
-import { actualizarConsultaDoc, aprobarConsultaDoc } from './data';
+import { actualizarConsultaDoc, aprobarConsultaDoc, crearConsultaDoc } from './data';
 import { transcribirAudio, generarSOAP } from './api';
 
 const estadosEnviados = () =>
@@ -70,7 +69,10 @@ describe('useConsultas.procesarAudioConsulta', () => {
     });
 
     expect(ok).toBe(true);
-    expect(transcribirAudio).toHaveBeenCalledTimes(1);
+    expect(transcribirAudio).toHaveBeenCalledWith(
+      blob,
+      expect.stringMatching(/^audios\/u1\/c1\.webm$/),
+    );
     expect(generarSOAP).toHaveBeenCalledWith('el perro tiene fiebre');
 
     const estados = estadosEnviados();
@@ -141,6 +143,26 @@ describe('useConsultas.aprobarConsulta', () => {
     });
     expect(aprobada).toEqual({ estado: 'aprobada', numeroHC: 'HC000123' });
     expect(aprobarConsultaDoc).toHaveBeenCalledWith('c1');
+    expect(actualizarConsultaDoc).not.toHaveBeenCalled();
+  });
+});
+
+describe('useConsultas.crearConsulta', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('crea borrador sin generar numero HC desde el cliente', async () => {
+    (crearConsultaDoc as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce('c1');
+    const { result } = renderHook(() => useConsultas());
+
+    let id: string | null = null;
+    await act(async () => {
+      id = await result.current.crearConsulta('p1', 'cita1');
+    });
+
+    expect(id).toBe('c1');
+    expect(crearConsultaDoc).toHaveBeenCalledWith('u1', 'p1', undefined, 'cita1');
     expect(actualizarConsultaDoc).not.toHaveBeenCalled();
   });
 });

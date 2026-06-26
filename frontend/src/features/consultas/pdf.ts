@@ -2,8 +2,8 @@ import { jsPDF } from 'jspdf';
 import type { Consulta, Paciente } from '../../types';
 
 // PDF de la historia clinica extraido del god component DetalleConsulta.
-// En produccion (VITE_USE_API_DOCS=true) el PDF oficial lo genera la API server-side
-// (pdf.service.ts); este jsPDF es fallback legacy/local y no debe contradecir el branding.
+// El PDF oficial lo genera la API server-side (pdf.service.ts). Este renderer queda
+// solo para pruebas visuales/unitarias y no debe usarse como flujo productivo.
 
 const PRIORIDAD_LABELS: Record<string, string> = {
   urgente: 'Urgente',
