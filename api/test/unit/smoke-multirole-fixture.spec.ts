@@ -7,12 +7,14 @@ import {
 } from '../../scripts/smoke-multirole-fixture';
 
 describe('smoke multirole fixture', () => {
-  it('usa usuarios locales no productivos y cubre los cuatro roles humanos', () => {
+  it('usa usuarios locales no productivos y cubre seis contextos humanos', () => {
     expect(smokeUsers().map((u) => u.key).sort()).toEqual([
       'admin_entidad',
       'admin_veterinaria',
+      'admin_veterinaria_independiente',
       'superadmin',
       'veterinario',
+      'veterinario_individual',
     ]);
     for (const user of smokeUsers()) {
       expect(user.email).toMatch(/@vetia\.local$/);
@@ -32,6 +34,21 @@ describe('smoke multirole fixture', () => {
         planOwnerId: SMOKE_IDS.entidadId,
       });
     }
+    expect(SMOKE_USERS.veterinario_individual.claims).toMatchObject({
+      v: 2,
+      role: 'veterinario',
+      accountType: 'vet_individual',
+      planOwnerType: 'vet',
+      planOwnerId: SMOKE_IDS.vetIndividualPlanOwnerId,
+    });
+    expect(SMOKE_USERS.admin_veterinaria_independiente.claims).toMatchObject({
+      v: 2,
+      role: 'admin_veterinaria',
+      accountType: 'veterinaria',
+      veterinariaId: SMOKE_IDS.veterinariaIndependienteId,
+      planOwnerType: 'veterinaria',
+      planOwnerId: SMOKE_IDS.veterinariaIndependienteId,
+    });
     expect(SMOKE_USERS.veterinario.claims.veterinariaId).toBe(SMOKE_IDS.veterinariaId);
     expect(SMOKE_USERS.admin_veterinaria.claims.veterinariaId).toBe(SMOKE_IDS.veterinariaId);
   });

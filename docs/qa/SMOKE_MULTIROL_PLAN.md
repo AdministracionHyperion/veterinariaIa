@@ -11,7 +11,7 @@ Alcance: cierre local/controlado de `DEMO-002` sin deploy, push, secretos, cuent
 |---|---|---|
 | Firebase emulators | Configurados para Auth, Firestore, Storage, Functions y UI. | `firebase.json`, `firestore.rules`, `storage.rules` |
 | Seed local existente | Existe seed minimo de un veterinario legacy/local y seed legacy de ejemplo; ambos fallan cerrado sin emulador. | `api/scripts/seed-e2e-local.ts`, `api/scripts/seed-emulator.ts` |
-| Usuarios demo existentes | El seed actual solo crea `vet@vetia.local`; no cubre admin veterinaria, admin entidad ni superadmin V2. | `api/scripts/seed-e2e-local.ts` |
+| Usuarios demo existentes | El seed multirole controlado cubre vet individual, vet vinculado, admin veterinaria independiente, admin veterinaria bajo entidad, admin entidad y superadmin V2. | `api/scripts/seed-smoke-multirole.ts`, `api/scripts/smoke-multirole-fixture.ts` |
 | API local | Nest arranca con `npm run start:dev --prefix api`; contrato publico bajo `/v1`; requiere emuladores para smoke sin prod. | `api/src/main.ts`, `api/package.json` |
 | Frontend local | Vite con proxy/e2e y flags `/v1`; Playwright ya existe. | `frontend/playwright.config.ts`, `frontend/package.json` |
 | Playwright | Hay e2e de login, roles, IA mock y flujo clinico, pero no hay smoke multirole con dataset V2 real del emulador. | `frontend/e2e/*` |
@@ -89,7 +89,7 @@ El seed multirole debe crear solo datos sinteticos en emulador:
 |---|---|
 | Entidad | `ent_smoke_vethos_20260621`, estado activa, plan owner entidad. |
 | Veterinaria | `vetclin_smoke_vethos_20260621`, asociada a la entidad, logo fallback documentado o logo local resoluble si existe. |
-| Usuarios Auth | `veterinario`, `admin_veterinaria`, `admin_entidad`, `superadmin`; passwords locales no productivas. |
+| Usuarios Auth | `veterinario_individual`, `veterinario`, `admin_veterinaria_independiente`, `admin_veterinaria`, `admin_entidad`, `superadmin`; passwords locales no productivas. |
 | Claims V2 | `role`, `accountId`, `entidadId`, `veterinariaId`, `planOwnerId`, `membershipId`, `v=2`; superadmin debe funcionar con `role="superadmin"` sin depender de `rol`. |
 | Perfil veterinario | Matricula profesional y firma textual/profesional validas. |
 | Paciente | Paciente sintetico con propietario, telefono y email de prueba. |
@@ -105,7 +105,9 @@ Los usuarios deben documentarse en `docs/qa/SMOKE_MULTIROL_USERS.md`. Cualquier 
 
 | Bloque | Cubre |
 |---|---|
+| Veterinario individual | Login/token emulator, `/v1/me`, plan owner propio `vet`, suscripcion trial y aislamiento frente a paciente de veterinaria vinculada. |
 | Veterinario | Login/token emulator, `/v1/me`, paciente demo, consulta demo, aprobacion, `numeroHC`, PDF oficial, download, WhatsApp auditado, email mock auditado. |
+| Admin Veterinaria independiente | `/v1/me`, backoffice de veterinaria propia, miembros, suscripcion con `planOwnerType=veterinaria`, aislamiento frente a entidad. |
 | Admin Veterinaria | `/v1/me`, backoffice de veterinaria, miembros, consumo, bloqueo de rutas superadmin. |
 | Admin Entidad | `/v1/me`, backoffice entidad, veterinarias, miembros, consumo agregado disponible, bloqueo de rutas superadmin. |
 | Superadmin | `/v1/me` con `role="superadmin"`, backoffice global, entidades, veterinarias, usuarios/miembros, auditoria; sin tenant normal obligatorio. |

@@ -265,6 +265,33 @@ async function smokeVeterinario(ctx: SmokeContext): Promise<void> {
   console.log(`[smoke:multirol] veterinario contrato clinico OK numeroHC=${numeroHC}`);
 }
 
+async function smokeVeterinarioIndividual(ctx: SmokeContext): Promise<void> {
+  const client = await loginRole(ctx, 'veterinario_individual');
+
+  const suscripcion = await client.get('/v1/suscripciones/me');
+  assertStatus(suscripcion, 200, 'veterinario_individual suscripcion');
+  assertCondition(
+    suscripcion.data?.suscripcion?.planOwnerType === 'vet',
+    'Vet individual debe tener planOwnerType=vet.',
+  );
+  assertCondition(
+    suscripcion.data?.suscripcion?.planOwnerId === SMOKE_IDS.vetIndividualPlanOwnerId,
+    'Vet individual debe consumir su propio plan owner.',
+  );
+  assertCondition(suscripcion.data?.asientos?.max === 1, 'Vet individual debe tener asiento unico.');
+
+  const consumo = await client.get('/v1/consumo');
+  assertStatus(consumo, 200, 'veterinario_individual consumo');
+  assertCondition(consumo.data?.limite === 10, 'Vet individual no leyo limite de trial propio.');
+
+  await expectStatus(
+    () => client.get(`/v1/pacientes/${SMOKE_IDS.pacienteId}`),
+    [403, 404],
+    'vet individual no accede a paciente de veterinaria vinculada',
+  );
+  console.log('[smoke:multirol] veterinario_individual plan propio OK');
+}
+
 async function smokeAdminVeterinaria(ctx: SmokeContext): Promise<void> {
   const client = await loginRole(ctx, 'admin_veterinaria');
 
@@ -293,6 +320,43 @@ async function smokeAdminVeterinaria(ctx: SmokeContext): Promise<void> {
 
   await expectStatus(() => client.get('/v1/backoffice/auditoria'), [403], 'admin_veterinaria sin auditoria global');
   console.log('[smoke:multirol] admin_veterinaria OK');
+}
+
+async function smokeAdminVeterinariaIndependiente(ctx: SmokeContext): Promise<void> {
+  const client = await loginRole(ctx, 'admin_veterinaria_independiente');
+
+  const permisos = await client.get('/v1/backoffice/permisos');
+  assertStatus(permisos, 200, 'admin_veterinaria_independiente permisos');
+  assertCondition(permisos.data?.rol === 'admin_veterinaria', 'Permisos no reconocen admin_veterinaria independiente.');
+  assertCondition(permisos.data?.alcance === 'veterinaria', 'Admin veterinaria independiente no queda en alcance veterinaria.');
+
+  const veterinaria = await client.get('/v1/backoffice/veterinaria');
+  assertStatus(veterinaria, 200, 'admin_veterinaria_independiente veterinaria actual');
+  assertCondition(
+    veterinaria.data?.id === SMOKE_IDS.veterinariaIndependienteId,
+    'Admin veterinaria independiente ve otra veterinaria.',
+  );
+  assertCondition(
+    veterinaria.data?.planOwnerType === 'veterinaria',
+    'Veterinaria independiente debe conservar planOwnerType=veterinaria.',
+  );
+
+  const miembros = await client.get('/v1/backoffice/miembros');
+  assertStatus(miembros, 200, 'admin_veterinaria_independiente miembros');
+  const miembrosList = asArray(miembros, 'admin_veterinaria_independiente miembros');
+  assertContainsId(miembrosList, 'm_smoke_admin_vet_ind_20260621', 'admin_veterinaria_independiente miembros');
+  assertCondition(
+    !miembrosList.some((m) => m.id === 'm_smoke_admin_entidad_20260621'),
+    'Admin veterinaria independiente no debe ver admin entidad.',
+  );
+
+  const suscripcion = await client.get('/v1/suscripciones/me');
+  assertStatus(suscripcion, 200, 'admin_veterinaria_independiente suscripcion');
+  assertCondition(
+    suscripcion.data?.suscripcion?.planOwnerType === 'veterinaria',
+    'Admin veterinaria independiente debe leer plan propio de veterinaria.',
+  );
+  console.log('[smoke:multirol] admin_veterinaria_independiente OK');
 }
 
 async function smokeAdminEntidad(ctx: SmokeContext): Promise<void> {
@@ -358,6 +422,7 @@ async function smokeSuperadmin(ctx: SmokeContext): Promise<void> {
 }
 
 async function smokeAdminRoles(ctx: SmokeContext): Promise<void> {
+  await smokeAdminVeterinariaIndependiente(ctx);
   await smokeAdminVeterinaria(ctx);
   await smokeAdminEntidad(ctx);
   await smokeSuperadmin(ctx);
@@ -424,6 +489,7 @@ async function main(): Promise<void> {
 
   const health = await apiClient(ctx).get('/v1/health');
   assertStatus(health, 200, 'health');
+  await smokeVeterinarioIndividual(ctx);
   await smokeVeterinario(ctx);
   await smokeAdminRoles(ctx);
   await smokeSystemJobs(ctx);

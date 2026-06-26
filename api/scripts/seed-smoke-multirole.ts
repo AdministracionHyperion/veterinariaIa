@@ -15,6 +15,10 @@ import { COLLECTIONS, consumoDocId, periodoActual } from '../src/common/firebase
 
 const FIELD_VALUE = admin.firestore.FieldValue;
 
+function stripUndefined<T extends Record<string, unknown>>(value: T): Partial<T> {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as Partial<T>;
+}
+
 function init(): admin.app.App {
   assertSmokeEmulatorEnv();
   if (admin.apps.length && admin.apps[0]) return admin.apps[0];
@@ -130,29 +134,67 @@ async function seedFirestore(db: admin.firestore.Firestore): Promise<void> {
     updatedAt: FIELD_VALUE.serverTimestamp(),
   });
 
+  await db.collection(COLLECTIONS.organizaciones).doc(SMOKE_IDS.orgVeterinariaIndependienteId).set({
+    nombre: 'Clinica Independiente Smoke Vethos',
+    plan: 'pro',
+    ciudad: 'Medellin',
+    estado: 'activa',
+    veterinariaId: SMOKE_IDS.veterinariaIndependienteId,
+    creadoEn: FIELD_VALUE.serverTimestamp(),
+    actualizadoEn: FIELD_VALUE.serverTimestamp(),
+  });
+
+  await db.collection(COLLECTIONS.veterinarias).doc(SMOKE_IDS.veterinariaIndependienteId).set({
+    nombre: 'Clinica Independiente Smoke Vethos',
+    direccion: 'Avenida Smoke 89',
+    ciudad: 'Medellin',
+    pais: 'CO',
+    telefono: '3002223344',
+    emailContacto: 'smoke.vet.ind@vetia.local',
+    orgId: SMOKE_IDS.orgVeterinariaIndependienteId,
+    legacyOrgId: SMOKE_IDS.orgVeterinariaIndependienteId,
+    planOwnerType: 'veterinaria',
+    planOwnerId: SMOKE_IDS.veterinariaIndependienteId,
+    accountType: 'veterinaria',
+    accountId: SMOKE_IDS.veterinariaIndependienteId,
+    estado: 'activa',
+    smoke: true,
+    createdAt: FIELD_VALUE.serverTimestamp(),
+    updatedAt: FIELD_VALUE.serverTimestamp(),
+  });
+
   for (const user of smokeUsers()) {
     if (user.key !== 'superadmin') {
-      await db.collection(COLLECTIONS.miembros).doc(String(user.claims.membershipId)).set({
-        uid: user.uid,
-        email: user.email,
-        orgId: user.claims.orgId,
-        rol: user.claims.rol,
-        role: user.claims.role,
-        accountType: user.claims.accountType,
-        accountId: user.claims.accountId,
-        entidadId: user.claims.entidadId,
-        veterinariaId: user.claims.veterinariaId ?? null,
-        membershipId: user.claims.membershipId,
-        planOwnerType: user.claims.planOwnerType,
-        planOwnerId: user.claims.planOwnerId,
-        vinculoTipo: user.claims.vinculoTipo,
-        estado: 'activo',
-        smoke: true,
-        creadoEn: FIELD_VALUE.serverTimestamp(),
-        actualizadoEn: FIELD_VALUE.serverTimestamp(),
-      });
+      await db.collection(COLLECTIONS.miembros).doc(String(user.claims.membershipId)).set(
+        stripUndefined({
+          uid: user.uid,
+          email: user.email,
+          orgId: user.claims.orgId,
+          rol: user.claims.rol,
+          role: user.claims.role,
+          accountType: user.claims.accountType,
+          accountId: user.claims.accountId,
+          entidadId: user.claims.entidadId,
+          veterinariaId: user.claims.veterinariaId ?? null,
+          membershipId: user.claims.membershipId,
+          planOwnerType: user.claims.planOwnerType,
+          planOwnerId: user.claims.planOwnerId,
+          vinculoTipo: user.claims.vinculoTipo,
+          estado: 'activo',
+          smoke: true,
+          creadoEn: FIELD_VALUE.serverTimestamp(),
+          actualizadoEn: FIELD_VALUE.serverTimestamp(),
+        }),
+      );
     }
 
+    const esVetConFirma = user.key === 'veterinario' || user.key === 'veterinario_individual';
+    const veterinariaNombre =
+      user.key === 'admin_veterinaria_independiente'
+        ? 'Clinica Independiente Smoke Vethos'
+        : user.key === 'superadmin' || user.key === 'veterinario_individual'
+          ? null
+          : 'Clinica Smoke Vethos';
     await db.collection(COLLECTIONS.veterinarios).doc(user.uid).set({
       uid: user.uid,
       nombre: user.displayName,
@@ -160,10 +202,10 @@ async function seedFirestore(db: admin.firestore.Firestore): Promise<void> {
       telefono: '3001234567',
       whatsapp: '3001234567',
       ciudad: 'Bogota',
-      sede: 'Clinica Smoke Vethos',
-      veterinaria: user.key === 'superadmin' ? null : 'Clinica Smoke Vethos',
-      matriculaProfesional: user.key === 'veterinario' ? 'TP-SMOKE-2026' : null,
-      firmaProfesional: user.key === 'veterinario' ? 'Dra. Valeria Smoke - TP-SMOKE-2026' : null,
+      sede: veterinariaNombre,
+      veterinaria: veterinariaNombre,
+      matriculaProfesional: esVetConFirma ? 'TP-SMOKE-2026' : null,
+      firmaProfesional: esVetConFirma ? `${user.displayName} - TP-SMOKE-2026` : null,
       smoke: true,
       creadoEn: FIELD_VALUE.serverTimestamp(),
       actualizadoEn: FIELD_VALUE.serverTimestamp(),
@@ -179,6 +221,33 @@ async function seedFirestore(db: admin.firestore.Firestore): Promise<void> {
     planOwnerId: SMOKE_IDS.entidadId,
     limiteHistoriasMes: 20,
     asientosMax: 10,
+    vigenteHasta: future,
+    smoke: true,
+    creadoEn: FIELD_VALUE.serverTimestamp(),
+    actualizadoEn: FIELD_VALUE.serverTimestamp(),
+  });
+
+  await db.collection(COLLECTIONS.suscripciones).doc(SMOKE_IDS.suscripcionVetIndividualId).set({
+    estado: 'trial_activa',
+    veterinarioId: 'uid_smoke_vet_individual_20260621',
+    planOwnerType: 'vet',
+    planOwnerId: SMOKE_IDS.vetIndividualPlanOwnerId,
+    limiteHistoriasMes: 10,
+    asientosMax: 1,
+    trialHasta: future,
+    smoke: true,
+    creadoEn: FIELD_VALUE.serverTimestamp(),
+    actualizadoEn: FIELD_VALUE.serverTimestamp(),
+  });
+
+  await db.collection(COLLECTIONS.suscripciones).doc(SMOKE_IDS.suscripcionVeterinariaIndependienteId).set({
+    estado: 'activa',
+    orgId: SMOKE_IDS.orgVeterinariaIndependienteId,
+    veterinariaId: SMOKE_IDS.veterinariaIndependienteId,
+    planOwnerType: 'veterinaria',
+    planOwnerId: SMOKE_IDS.veterinariaIndependienteId,
+    limiteHistoriasMes: 20,
+    asientosMax: 5,
     vigenteHasta: future,
     smoke: true,
     creadoEn: FIELD_VALUE.serverTimestamp(),

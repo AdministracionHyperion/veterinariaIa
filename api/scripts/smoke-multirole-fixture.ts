@@ -1,4 +1,10 @@
-export type SmokeUserKey = 'veterinario' | 'admin_veterinaria' | 'admin_entidad' | 'superadmin';
+export type SmokeUserKey =
+  | 'veterinario_individual'
+  | 'veterinario'
+  | 'admin_veterinaria_independiente'
+  | 'admin_veterinaria'
+  | 'admin_entidad'
+  | 'superadmin';
 
 export interface SmokeUserFixture {
   key: SmokeUserKey;
@@ -16,17 +22,40 @@ export const SMOKE_IDS = {
   orgId: 'org_smoke_vethos_20260621',
   entidadId: 'ent_smoke_vethos_20260621',
   veterinariaId: 'vetclin_smoke_vethos_20260621',
+  vetIndividualPlanOwnerId: 'vet_uid_smoke_vet_individual_20260621',
+  orgVeterinariaIndependienteId: 'org_vetclin_ind_smoke_vethos_20260621',
+  veterinariaIndependienteId: 'vetclin_ind_smoke_vethos_20260621',
   pacienteId: 'pac_smoke_vethos_20260621',
   consultaId: 'cons_smoke_vethos_20260621',
   vacunaId: 'vac_smoke_vethos_20260621',
   invitacionId: 'inv_smoke_vethos_20260621',
   suscripcionId: 'sub_smoke_vethos_20260621',
+  suscripcionVetIndividualId: 'sub_smoke_vet_individual_20260621',
+  suscripcionVeterinariaIndependienteId: 'sub_smoke_vetclin_ind_20260621',
   consumoJobScopeId: 'scope_smoke_job_vethos_20260621',
   consumoJobDocPrefix: 'scope_smoke_job_vethos_20260621',
   contadorHcId: 'contadorHC_vetclin_smoke_vethos_20260621',
 } as const;
 
 export const SMOKE_USERS: Record<SmokeUserKey, SmokeUserFixture> = {
+  veterinario_individual: {
+    key: 'veterinario_individual',
+    uid: 'uid_smoke_vet_individual_20260621',
+    email: 'smoke.vet.individual@vetia.local',
+    displayName: 'Dr. Ivan Individual Smoke',
+    password: SMOKE_LOCAL_PASSWORD,
+    claims: {
+      rol: 'vet',
+      v: 2,
+      role: 'veterinario',
+      accountType: 'vet_individual',
+      accountId: SMOKE_IDS.vetIndividualPlanOwnerId,
+      membershipId: 'm_smoke_vet_individual_20260621',
+      planOwnerType: 'vet',
+      planOwnerId: SMOKE_IDS.vetIndividualPlanOwnerId,
+      vinculoTipo: 'owner',
+    },
+  },
   veterinario: {
     key: 'veterinario',
     uid: 'uid_smoke_veterinario_20260621',
@@ -46,6 +75,26 @@ export const SMOKE_USERS: Record<SmokeUserKey, SmokeUserFixture> = {
       planOwnerType: 'entidad',
       planOwnerId: SMOKE_IDS.entidadId,
       vinculoTipo: 'staff',
+    },
+  },
+  admin_veterinaria_independiente: {
+    key: 'admin_veterinaria_independiente',
+    uid: 'uid_smoke_admin_vet_ind_20260621',
+    email: 'smoke.admin.vet.ind@vetia.local',
+    displayName: 'Admin Veterinaria Independiente Smoke',
+    password: SMOKE_LOCAL_PASSWORD,
+    claims: {
+      orgId: SMOKE_IDS.orgVeterinariaIndependienteId,
+      rol: 'admin',
+      v: 2,
+      role: 'admin_veterinaria',
+      accountType: 'veterinaria',
+      accountId: SMOKE_IDS.veterinariaIndependienteId,
+      veterinariaId: SMOKE_IDS.veterinariaIndependienteId,
+      membershipId: 'm_smoke_admin_vet_ind_20260621',
+      planOwnerType: 'veterinaria',
+      planOwnerId: SMOKE_IDS.veterinariaIndependienteId,
+      vinculoTipo: 'owner',
     },
   },
   admin_veterinaria: {

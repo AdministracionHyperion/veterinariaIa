@@ -14,7 +14,9 @@ Este valor es no productivo, versionado solo para facilitar smoke local y no deb
 
 | Rol smoke | Email local | UID | Claims V2 relevantes |
 |---|---|---|---|
+| Veterinario individual | `smoke.vet.individual@vetia.local` | `uid_smoke_vet_individual_20260621` | `role=veterinario`, `rol=vet`, `accountType=vet_individual`, `accountId=vet_uid_smoke_vet_individual_20260621`, `planOwnerType=vet`, `planOwnerId=vet_uid_smoke_vet_individual_20260621` |
 | Veterinario | `smoke.veterinario@vetia.local` | `uid_smoke_veterinario_20260621` | `role=veterinario`, `rol=vet`, `accountId=vetclin_smoke_vethos_20260621`, `entidadId=ent_smoke_vethos_20260621`, `veterinariaId=vetclin_smoke_vethos_20260621`, `planOwnerId=ent_smoke_vethos_20260621` |
+| Admin Veterinaria independiente | `smoke.admin.vet.ind@vetia.local` | `uid_smoke_admin_vet_ind_20260621` | `role=admin_veterinaria`, `rol=admin`, `accountId=vetclin_ind_smoke_vethos_20260621`, `veterinariaId=vetclin_ind_smoke_vethos_20260621`, `planOwnerType=veterinaria`, `planOwnerId=vetclin_ind_smoke_vethos_20260621` |
 | Admin Veterinaria | `smoke.admin.veterinaria@vetia.local` | `uid_smoke_admin_veterinaria_20260621` | `role=admin_veterinaria`, `rol=admin`, `accountId=vetclin_smoke_vethos_20260621`, `entidadId=ent_smoke_vethos_20260621`, `veterinariaId=vetclin_smoke_vethos_20260621`, `planOwnerId=ent_smoke_vethos_20260621` |
 | Admin Entidad | `smoke.admin.entidad@vetia.local` | `uid_smoke_admin_entidad_20260621` | `role=admin_entidad`, `rol=admin`, `accountId=ent_smoke_vethos_20260621`, `entidadId=ent_smoke_vethos_20260621`, `planOwnerId=ent_smoke_vethos_20260621` |
 | Superadmin | `smoke.superadmin@vetia.local` | `uid_smoke_superadmin_20260621` | `role=superadmin`, `v=2`; no depende de `rol` legacy |
@@ -26,9 +28,13 @@ Este valor es no productivo, versionado solo para facilitar smoke local y no deb
 | Organizacion legacy/local | `org_smoke_vethos_20260621` |
 | Entidad | `ent_smoke_vethos_20260621` |
 | Veterinaria | `vetclin_smoke_vethos_20260621` |
+| Veterinaria independiente | `vetclin_ind_smoke_vethos_20260621` |
+| Plan owner vet individual | `vet_uid_smoke_vet_individual_20260621` |
 | Paciente | `pac_smoke_vethos_20260621` |
 | Consulta borrador | `cons_smoke_vethos_20260621` |
 | Suscripcion | `sub_smoke_vethos_20260621` |
+| Suscripcion vet individual | `sub_smoke_vet_individual_20260621` |
+| Suscripcion veterinaria independiente | `sub_smoke_vetclin_ind_20260621` |
 | Vacuna controlada | `vac_smoke_vethos_20260621` |
 | Invitacion expirada | `inv_smoke_vethos_20260621` |
 

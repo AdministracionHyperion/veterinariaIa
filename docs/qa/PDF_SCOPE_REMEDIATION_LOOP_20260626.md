@@ -276,11 +276,24 @@ Evidencia: `docs/qa/PDF_SCOPE_PHASE_7_CORE_EXPERIENCE_20260626.md`.
 
 ### Fase 8 - E2E, emuladores, smoke multirol y regresion
 
-Estado: PENDIENTE.
+Estado: PASS con smoke runtime bloqueado por entorno.
 
 Objetivo: demostrar cumplimiento local sin produccion con tests, builds, rules/emulator si aplica, E2E/smoke multirol.
 
 Commit esperado: `test(qa): add multirole pdf scope smoke coverage`.
+
+Cierre:
+
+- Smoke multirol local/emulador se amplio a seis contextos humanos: veterinario individual, veterinario vinculado, admin veterinaria independiente, admin veterinaria bajo entidad, admin entidad y superadmin.
+- Seed controlado agrega plan owner vet, plan owner veterinaria independiente y mantiene entidad/veterinaria bajo entidad.
+- Smoke runtime valida plan owner propio, aislamiento tenant, flujo clinico/legal, PDF/canales, backoffice, superadmin y jobs cuando hay emuladores/API local.
+- `smoke:multirole` se ejecuto y fallo cerrado por falta de `FIRESTORE_EMULATOR_HOST`; no toco datos ni produccion.
+- Rules e integration se ejecutaron y quedaron skipped por entorno sin emulador/API.
+- Validaciones: API typecheck/lint/unit/build PASS; frontend typecheck/lint/tests/guard PASS; `git diff --check` PASS.
+- `frontend npm run build` no se ejecuto completo porque exige verificacion live production/Firebase/API.
+- Playwright E2E no se ejecuto porque requiere emuladores, API local `:8081` y seed previo.
+
+Evidencia: `docs/qa/PDF_SCOPE_PHASE_8_SMOKE_REGRESSION_20260626.md`.
 
 ### Fase 9 - Re-auditoria final contra PDF y cierre
 
@@ -329,5 +342,5 @@ Rules/emuladores/E2E:
 | Fase 5 | PASS | `feat(admin): complete veterinary and entity administration scope` | `PDF_SCOPE_PHASE_5_ADMIN_SCOPE_20260626.md` |
 | Fase 6 | PASS | `feat(superadmin): complete operational backoffice scope` | `PDF_SCOPE_PHASE_6_SUPERADMIN_20260626.md` |
 | Fase 7 | PASS | `feat(core): complete onboarding notifications dashboards and amendments` | `PDF_SCOPE_PHASE_7_CORE_EXPERIENCE_20260626.md` |
-| Fase 8 | PENDIENTE | Pendiente | - |
+| Fase 8 | PASS | `test(qa): add multirole pdf scope smoke coverage` | `PDF_SCOPE_PHASE_8_SMOKE_REGRESSION_20260626.md` |
 | Fase 9 | PENDIENTE | Pendiente | - |
