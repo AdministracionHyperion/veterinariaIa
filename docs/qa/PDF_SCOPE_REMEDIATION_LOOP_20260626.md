@@ -297,11 +297,22 @@ Evidencia: `docs/qa/PDF_SCOPE_PHASE_8_SMOKE_REGRESSION_20260626.md`.
 
 ### Fase 9 - Re-auditoria final contra PDF y cierre
 
-Estado: PENDIENTE.
+Estado: PASS.
 
 Objetivo: crear `docs/qa/PDF_SCOPE_COMPLIANCE_CLOSURE_20260626.md`, recalcular cumplimiento y cerrar loop.
 
 Commit esperado: `docs(qa): close pdf scope compliance remediation loop`.
+
+Cierre:
+
+- Re-auditoria final creada en `docs/qa/PDF_SCOPE_COMPLIANCE_CLOSURE_20260626.md`.
+- Porcentaje inicial: 58%.
+- Porcentaje final estimado: 86%.
+- Veredicto final: Cumple parcialmente.
+- El PDF local existe, pero la extraccion segura disponible no obtuvo texto: `pypdf`/`pdfplumber` reportaron 29 paginas y 0 caracteres; no hay OCR/PyMuPDF/Poppler CLI disponible en PATH. El cierre usa el checklist completo del loop, el reporte base y evidencia tecnica de fases 0-8.
+- P0 restantes: ninguno conocido en codigo local funcional.
+- P1 restantes: smoke multirol runtime con emuladores/API, Playwright E2E, Scheduler/IAM/HTTPS productivos autorizados, Wompi/email reales y build frontend con verificador production.
+- Validaciones consolidadas: API typecheck/lint/unit/build PASS; frontend typecheck/lint/tests/guard PASS; rules/integration skipped por emulador no activo; smoke multirol fallo cerrado por ausencia de `FIRESTORE_EMULATOR_HOST`; `git diff --check` PASS.
 
 ## Validaciones base por fase
 
@@ -343,4 +354,4 @@ Rules/emuladores/E2E:
 | Fase 6 | PASS | `feat(superadmin): complete operational backoffice scope` | `PDF_SCOPE_PHASE_6_SUPERADMIN_20260626.md` |
 | Fase 7 | PASS | `feat(core): complete onboarding notifications dashboards and amendments` | `PDF_SCOPE_PHASE_7_CORE_EXPERIENCE_20260626.md` |
 | Fase 8 | PASS | `test(qa): add multirole pdf scope smoke coverage` | `PDF_SCOPE_PHASE_8_SMOKE_REGRESSION_20260626.md` |
-| Fase 9 | PENDIENTE | Pendiente | - |
+| Fase 9 | PASS | `docs(qa): close pdf scope compliance remediation loop` | `PDF_SCOPE_COMPLIANCE_CLOSURE_20260626.md` |
