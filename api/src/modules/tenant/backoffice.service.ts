@@ -397,24 +397,7 @@ export class BackofficeService {
       rol === 'admin_veterinaria' ? await this.veterinarioIdsVisiblesPara(user) : new Set<string>();
     const snap = await this.firebase.firestore.collection(COLLECTIONS.consumos).get();
     return snap.docs
-      .map((doc) => {
-        const data = doc.data() as Record<string, unknown>;
-        const limite = num(data.limite);
-        const usados = num(data.usados) ?? 0;
-        return stripUndefined({
-          id: doc.id,
-          periodo: str(data.periodo) ?? periodoActual(),
-          scopeId: str(data.scopeId),
-          orgId: str(data.orgId) ?? null,
-          entidadId: str(data.entidadId) ?? null,
-          veterinariaId: str(data.veterinariaId) ?? null,
-          veterinarioId: str(data.veterinarioId) ?? null,
-          usados,
-          limite: limite ?? null,
-          porcentaje: limite && limite > 0 ? Math.round((usados / limite) * 100) : null,
-          bloqueado: data.bloqueado === true || Boolean(limite && usados >= limite),
-        }) as BackofficeConsumo;
-      })
+      .flatMap((doc) => this.mapConsumoDoc(doc))
       .filter((c) => this.consumoVisiblePara(user, c, veterinariosVisibles));
   }
 
@@ -647,6 +630,60 @@ export class BackofficeService {
       estado: parseEstadoMembership(data.estado),
       bloqueado: data.bloqueado === true || data.estado === 'bloqueado',
     }) as BackofficeMiembro;
+  }
+
+  private mapConsumoDoc(doc: admin.firestore.QueryDocumentSnapshot): BackofficeConsumo[] {
+    const data = doc.data() as Record<string, unknown>;
+    const periodo = str(data.periodo) ?? periodoActual();
+    const scopeId = str(data.scopeId);
+    const limite = num(data.limite);
+    const usados = num(data.usados) ?? 0;
+    const base = stripUndefined({
+      id: doc.id,
+      periodo,
+      scopeId,
+      orgId: str(data.orgId) ?? null,
+      entidadId: str(data.entidadId) ?? null,
+      veterinariaId: str(data.veterinariaId) ?? null,
+      veterinarioId: str(data.veterinarioId) ?? null,
+      usados,
+      limite: limite ?? null,
+      porcentaje: limite && limite > 0 ? Math.round((usados / limite) * 100) : null,
+      bloqueado: data.bloqueado === true || Boolean(limite && usados >= limite),
+    }) as BackofficeConsumo;
+
+    const veterinarios = this.veterinariosConsumo(data, doc.id, periodo, scopeId);
+    return veterinarios.length > 0 ? [base, ...veterinarios] : [base];
+  }
+
+  private veterinariosConsumo(
+    data: Record<string, unknown>,
+    docId: string,
+    periodo: string,
+    scopeId?: string,
+  ): BackofficeConsumo[] {
+    if (!data.veterinarios || typeof data.veterinarios !== 'object') return [];
+    return Object.entries(data.veterinarios as Record<string, Record<string, unknown>>)
+      .map(([key, item]) => {
+        const veterinarioId = str(item.veterinarioId);
+        if (!veterinarioId) return null;
+        const limite = num(item.limite);
+        const usados = num(item.usados) ?? 0;
+        return stripUndefined({
+          id: `${docId}:${key}`,
+          periodo,
+          scopeId,
+          orgId: str(data.orgId) ?? null,
+          entidadId: str(item.entidadId) ?? str(data.entidadId) ?? null,
+          veterinariaId: str(item.veterinariaId) ?? null,
+          veterinarioId,
+          usados,
+          limite: limite ?? null,
+          porcentaje: limite && limite > 0 ? Math.round((usados / limite) * 100) : null,
+          bloqueado: item.bloqueado === true || Boolean(limite && usados >= limite),
+        }) as BackofficeConsumo;
+      })
+      .filter((item): item is BackofficeConsumo => item !== null);
   }
 }
 

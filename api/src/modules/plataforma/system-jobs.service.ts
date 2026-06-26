@@ -85,11 +85,14 @@ interface ConsumoLike {
   veterinariaId?: string;
   veterinarioId?: string;
   scopeId?: string;
+  planOwnerType?: string;
+  planOwnerId?: string;
   periodo?: string;
   usados?: number;
   limite?: number;
   limiteHistoriasMes?: number;
   bloqueado?: boolean;
+  veterinarios?: Record<string, Record<string, unknown>>;
 }
 
 interface InvitacionLike {
@@ -300,6 +303,34 @@ export function planificarConsumoJobs(
     const limite = numero(consumo.limite ?? consumo.limiteHistoriasMes);
     const usados = numero(consumo.usados);
     const docPeriodo = consumo.periodo ?? extraerPeriodo(consumo.id);
+    const veterinarios = consumoVeterinarios(consumo);
+    if (docPeriodo === periodo && veterinarios.length > 0) {
+      for (const vet of veterinarios) {
+        const base = {
+          resourceId: `${consumo.id}:${vet.key}`,
+          orgId: consumo.orgId ?? null,
+          entidadId: vet.entidadId ?? consumo.entidadId ?? null,
+          veterinariaId: vet.veterinariaId ?? null,
+          destinatarioUid: vet.veterinarioId,
+          meta: {
+            scopeId,
+            periodo: docPeriodo,
+            usados: vet.usados,
+            limite: vet.limite,
+            consumoDocId: consumo.id,
+            vetKey: vet.key,
+            veterinarioId: vet.veterinarioId,
+            planOwnerType: consumo.planOwnerType,
+            planOwnerId: consumo.planOwnerId ?? scopeId,
+          },
+        };
+        if (vet.limite > 0 && vet.usados >= vet.limite) {
+          eventos.push(evento('consumo_100', base, periodo));
+        } else if (vet.limite > 0 && vet.usados >= Math.ceil((vet.limite * config.consumoAlertaPorcentaje) / 100)) {
+          eventos.push(evento('consumo_80', base, periodo));
+        }
+      }
+    }
     const destinatarioUid = consumo.veterinarioId ?? uidDesdeScope(scopeId);
     const base = {
       resourceId: consumo.id,
@@ -309,7 +340,7 @@ export function planificarConsumoJobs(
       destinatarioUid,
       meta: { scopeId, periodo: docPeriodo, usados, limite },
     };
-    if (docPeriodo === periodo && limite > 0) {
+    if (docPeriodo === periodo && limite > 0 && veterinarios.length === 0) {
       if (usados >= limite) {
         eventos.push(evento('consumo_100', base, periodo));
       } else if (usados >= Math.ceil((limite * config.consumoAlertaPorcentaje) / 100)) {
@@ -525,10 +556,24 @@ export class SystemJobsService {
       await this.marcarCitaNoAsistio(event);
     }
     if (event.kind === 'consumo_100') {
+      const consumoDocId = typeof event.meta?.consumoDocId === 'string'
+        ? event.meta.consumoDocId
+        : event.resourceId;
+      const vetKey = typeof event.meta?.vetKey === 'string' ? event.meta.vetKey : null;
+      const payload = vetKey
+        ? {
+            veterinarios: {
+              [vetKey]: {
+                bloqueado: true,
+                bloqueadoEn: admin.firestore.FieldValue.serverTimestamp(),
+              },
+            },
+          }
+        : { bloqueado: true, bloqueadoEn: admin.firestore.FieldValue.serverTimestamp() };
       await this.firebase.firestore
         .collection(COLLECTIONS.consumos)
-        .doc(event.resourceId)
-        .set({ bloqueado: true, bloqueadoEn: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        .doc(consumoDocId)
+        .set(payload, { merge: true });
     }
     if (event.kind === 'consumo_reinicio_mensual') {
       const nuevoDocId = typeof event.meta?.nuevoDocId === 'string' ? event.meta.nuevoDocId : null;
@@ -740,7 +785,11 @@ export class SystemJobsService {
               : type === 'invitacion'
                 ? COLLECTIONS.invitaciones
                 : COLLECTIONS.jobEventos;
-    return `${collection}/${event.resourceId}`;
+    const resourceId =
+      type === 'consumo' && typeof event.meta?.consumoDocId === 'string'
+        ? event.meta.consumoDocId
+        : event.resourceId;
+    return `${collection}/${resourceId}`;
   }
 
   private esEstadoSuscripcion(value: SystemJobEvent['targetEstado']): value is EstadoSuscripcion {
@@ -828,4 +877,42 @@ function extraerPeriodo(id: string): string | undefined {
 function uidDesdeScope(scopeId?: string): string | null {
   if (!scopeId?.startsWith('vet_')) return null;
   return scopeId.slice(4) || null;
+}
+
+function consumoVeterinarios(
+  consumo: ConsumoLike,
+): Array<{
+  key: string;
+  veterinarioId: string;
+  usados: number;
+  limite: number;
+  entidadId: string | null;
+  veterinariaId: string | null;
+}> {
+  if (!consumo.veterinarios || typeof consumo.veterinarios !== 'object') return [];
+  return Object.entries(consumo.veterinarios)
+    .map(([key, item]) => {
+      const veterinarioId = str(item.veterinarioId);
+      if (!veterinarioId) return null;
+      return {
+        key,
+        veterinarioId,
+        usados: numero(item.usados),
+        limite: numero(item.limite ?? consumo.limite ?? consumo.limiteHistoriasMes),
+        entidadId: str(item.entidadId) ?? null,
+        veterinariaId: str(item.veterinariaId) ?? null,
+      };
+    })
+    .filter((item): item is {
+      key: string;
+      veterinarioId: string;
+      usados: number;
+      limite: number;
+      entidadId: string | null;
+      veterinariaId: string | null;
+    } => item !== null);
+}
+
+function str(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim().length > 0 ? value : undefined;
 }

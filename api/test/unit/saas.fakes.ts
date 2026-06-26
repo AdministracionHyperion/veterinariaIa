@@ -54,7 +54,7 @@ export class FakeFirestore {
       get: async () => ({ id, exists: this.store.has(path), data: () => this.store.get(path) }),
       set: async (data, opts) => {
         const prev = opts?.merge ? (this.store.get(path) ?? {}) : {};
-        this.store.set(path, { ...prev, ...data });
+        this.store.set(path, opts?.merge ? deepMerge(prev, data) : { ...data });
       },
       delete: async () => {
         this.store.delete(path);
@@ -68,7 +68,7 @@ export class FakeFirestore {
         Promise.resolve({ id: ref.id, exists: this.store.has(ref.path), data: () => this.store.get(ref.path) }),
       set: (ref: Ref, data: Record<string, unknown>, opts?: { merge?: boolean }) => {
         const prev = opts?.merge ? (this.store.get(ref.path) ?? {}) : {};
-        this.store.set(ref.path, { ...prev, ...data });
+        this.store.set(ref.path, opts?.merge ? deepMerge(prev, data) : { ...data });
       },
     };
     return fn(tx);
@@ -93,4 +93,25 @@ interface TxLike {
 export function fakeFirebase(): { fb: FirebaseService; fs: FakeFirestore } {
   const fs = new FakeFirestore();
   return { fb: { firestore: fs } as unknown as FirebaseService, fs };
+}
+
+function deepMerge(
+  prev: Record<string, unknown>,
+  next: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...prev };
+  for (const [key, value] of Object.entries(next)) {
+    if (isPlainRecord(value) && isPlainRecord(out[key])) {
+      out[key] = deepMerge(out[key], value);
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }

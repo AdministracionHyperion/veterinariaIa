@@ -98,7 +98,7 @@ Evidencia: `docs/qa/PDF_SCOPE_PHASE_1_FRONTEND_V1_20260626.md`.
 
 ### Fase 2 - P0: consumo/cobro v2 por cadena y plan owner
 
-Estado: PENDIENTE.
+Estado: PASS.
 
 P0 que cierra:
 
@@ -126,6 +126,18 @@ Validaciones gate:
 - `npm run build` en `api` si no requiere produccion
 
 Commit esperado: `fix(saas): connect v2 plan owner consumption chain`.
+
+Cierre:
+
+- `ConsumoService` usa resolver V2 cuando existen claims suficientes y conserva fallback legacy solo para usuarios sin contexto V2.
+- El consumo se registra en el documento del dueno del plan: `vet_{uid}`, veterinaria independiente o entidad maestra segun cadena.
+- El total consolidado queda en el plan owner; el limite mensual SOAP se calcula sobre `veterinarios.{vetKey}`.
+- La aprobacion SOAP usa el mismo servicio transaccional activo y las alertas 80/100 se dedupean por veterinario.
+- Metricas, jobs de sistema y backoffice leen subcontadores V2 desde documentos consolidados.
+- Validaciones: API typecheck/lint/unit/build PASS; frontend typecheck/lint/tests PASS; `git diff --check` PASS.
+- `frontend npm run build` no se ejecuto en Fase 2 porque el script exige verificacion production/Firebase real, ya documentada como no segura sin autorizacion en Fase 1.
+
+Evidencia: `docs/qa/PDF_SCOPE_PHASE_2_CONSUMPTION_CHAIN_20260626.md`.
 
 ### Fase 3 - P0: SOAP, Nro HC, PDF oficial y bloqueo read-only
 
@@ -233,7 +245,7 @@ Rules/emuladores/E2E:
 |---|---|---|---|
 | Fase 0 | PASS | `docs(qa): initialize pdf scope remediation loop` | `PDF_SCOPE_PHASE_0_PREPARATION_20260626.md` |
 | Fase 1 | PASS | `fix(frontend): enforce v1 functional API paths` | `PDF_SCOPE_PHASE_1_FRONTEND_V1_20260626.md` |
-| Fase 2 | PENDIENTE | Pendiente | - |
+| Fase 2 | PASS | `fix(saas): connect v2 plan owner consumption chain` | `PDF_SCOPE_PHASE_2_CONSUMPTION_CHAIN_20260626.md` |
 | Fase 3 | PENDIENTE | Pendiente | - |
 | Fase 4 | PENDIENTE | Pendiente | - |
 | Fase 5 | PENDIENTE | Pendiente | - |

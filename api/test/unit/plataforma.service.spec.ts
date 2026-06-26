@@ -585,6 +585,50 @@ describe('MetricasService', () => {
       soapPorcentaje: 7,
     });
   });
+
+  it('metricas individuales leen subcontador V2 dentro del planOwner consolidado', async () => {
+    const { fb, fs } = fakeFirebase();
+    const vetV2: AuthUser = {
+      uid: 'vet1',
+      role: 'veterinario',
+      accountType: 'veterinaria',
+      accountId: 'vetclin_1',
+      entidadId: 'ent_1',
+      veterinariaId: 'vetclin_1',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+    };
+    fs.store.set('consultas/c1', {
+      estado: 'aprobada',
+      entidadId: 'ent_1',
+      veterinariaId: 'vetclin_1',
+      veterinarioId: 'vet1',
+      soap: { subjetivo: 's', objetivo: 'o', analisis: 'a', plan: 'p' },
+    });
+    fs.store.set('consumos/ent_1_2026-06', {
+      scopeId: 'ent_1',
+      periodo: '2026-06',
+      entidadId: 'ent_1',
+      usados: 9,
+      limite: 30,
+      veterinarios: {
+        vet1: { veterinarioId: 'vet1', usados: 4, limite: 5, entidadId: 'ent_1', veterinariaId: 'vetclin_1' },
+        vet2: { veterinarioId: 'vet2', usados: 5, limite: 5, entidadId: 'ent_1', veterinariaId: 'vetclin_2' },
+      },
+    });
+
+    const svc = new MetricasService(fb);
+
+    await expect(svc.resumen(vetV2, { hoy: new Date('2026-06-18T00:00:00Z') })).resolves.toMatchObject({
+      alcance: 'individual',
+      soapUsados: 4,
+      soapLimite: 5,
+      soapPorcentaje: 80,
+      consumoIaPorVeterinario: expect.arrayContaining([
+        expect.objectContaining({ veterinarioId: 'vet1', usados: 4, limite: 5 }),
+      ]),
+    });
+  });
 });
 
 describe('SystemJobsController security', () => {
@@ -721,6 +765,34 @@ describe('SystemJobsService', () => {
       ['dos-horas', 'cita_proximas_2h', undefined],
       ['no-asistio', 'cita_no_asistio', 'no_asistio'],
     ]);
+  });
+
+  it('planifica consumo V2 por veterinario dentro de doc consolidado', () => {
+    const eventos = planificarConsumoJobs(
+      [
+        {
+          id: 'ent_1_2026-06',
+          scopeId: 'ent_1',
+          periodo: '2026-06',
+          usados: 9,
+          limite: 30,
+          entidadId: 'ent_1',
+          planOwnerType: 'entidad',
+          planOwnerId: 'ent_1',
+          veterinarios: {
+            vet1: { veterinarioId: 'vet1', usados: 4, limite: 5, entidadId: 'ent_1', veterinariaId: 'vetclin_1' },
+            vet2: { veterinarioId: 'vet2', usados: 5, limite: 5, entidadId: 'ent_1', veterinariaId: 'vetclin_2' },
+          },
+        },
+      ],
+      new Date('2026-06-17T12:00:00Z'),
+    );
+
+    expect(eventos.map((e) => [e.kind, e.resourceId, e.destinatarioUid])).toEqual([
+      ['consumo_80', 'ent_1_2026-06:vet1', 'vet1'],
+      ['consumo_100', 'ent_1_2026-06:vet2', 'vet2'],
+    ]);
+    expect(eventos[0].meta).toMatchObject({ consumoDocId: 'ent_1_2026-06', vetKey: 'vet1' });
   });
 
   it('planifica invitaciones expiradas solo si siguen pendientes', () => {

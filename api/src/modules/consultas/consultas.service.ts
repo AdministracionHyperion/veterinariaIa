@@ -306,8 +306,9 @@ export class ConsultasService {
   private async notificarConsumo(user: AuthUser, c: EstadoConsumo): Promise<void> {
     if (c.limite <= 0) return;
     const umbral80 = Math.ceil(c.limite * 0.8);
-    const resourceId = consumoDocId(c.scopeId, c.periodo);
-    const resourcePath = `${COLLECTIONS.consumos}/${resourceId}`;
+    const consumoId = consumoDocId(c.scopeId, c.periodo);
+    const resourceId = c.veterinarioId ? `${consumoId}:${c.veterinarioId}` : consumoId;
+    const resourcePath = `${COLLECTIONS.consumos}/${consumoId}`;
     if (c.usados === c.limite) {
       const dedupeKey = jobEventKey('consumo_100', resourceId, c.periodo);
       await this.notificaciones.crear({

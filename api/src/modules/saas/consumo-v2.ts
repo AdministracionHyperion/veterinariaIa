@@ -1,4 +1,4 @@
-import type { AccountTypeV2, PlanOwnerTypeV2 } from '../../common/auth/auth-user.interface';
+import type { AccountTypeV2, AuthUser, PlanOwnerTypeV2 } from '../../common/auth/auth-user.interface';
 import { COLLECTIONS, consumoDocId } from '../../common/firebase/collections';
 
 export interface ConsumoScopeV2 {
@@ -39,6 +39,43 @@ export interface ConsumoPlanOwnerV2 {
     periodo: string;
     scopeId: string;
   };
+}
+
+export function consumoScopeFromAuthUserV2(user: AuthUser): ConsumoScopeV2 | null {
+  const accountType = user.accountType;
+  if (!accountType) return null;
+
+  const veterinarioPlanOwnerId = `vet_${user.uid}`;
+  const accountId =
+    user.accountId ??
+    (accountType === 'vet_individual'
+      ? user.planOwnerId ?? veterinarioPlanOwnerId
+      : accountType === 'veterinaria'
+        ? user.veterinariaId
+        : user.entidadId ?? user.orgId);
+  const planOwnerType = user.planOwnerType ?? inferPlanOwnerType(user);
+  const planOwnerId = user.planOwnerId ?? inferPlanOwnerId(user, planOwnerType, accountId);
+
+  if (!accountId || !planOwnerType || !planOwnerId) return null;
+
+  return {
+    accountType,
+    accountId,
+    entidadId: user.entidadId,
+    veterinariaId: user.veterinariaId,
+    veterinarioId: user.uid,
+    planOwnerType,
+    planOwnerId,
+  };
+}
+
+export function resolveConsumoPlanOwnerFromUserV2(user: AuthUser, periodo: string): ConsumoPlanOwnerV2 | null {
+  const scope = consumoScopeFromAuthUserV2(user);
+  return scope ? resolveConsumoPlanOwnerV2(scope, periodo) : null;
+}
+
+export function consumoVeterinarioKey(veterinarioId: string): string {
+  return veterinarioId.replace(/[^a-zA-Z0-9_-]/g, '_');
 }
 
 export function validateConsumoScopeV2(scope: ConsumoScopeV2): ConsumoScopeValidationV2 {
@@ -147,4 +184,24 @@ export function resolveConsumoPlanOwnerV2(scope: ConsumoScopeV2, periodo: string
 
 function isNonEmpty(value?: string): value is string {
   return typeof value === 'string' && value.trim().length > 0;
+}
+
+function inferPlanOwnerType(user: AuthUser): PlanOwnerTypeV2 | undefined {
+  if (user.accountType === 'vet_individual') return 'vet';
+  if (user.accountType === 'entidad') return 'entidad';
+  if (user.accountType === 'veterinaria') {
+    return user.entidadId ? 'entidad' : 'veterinaria';
+  }
+  return undefined;
+}
+
+function inferPlanOwnerId(
+  user: AuthUser,
+  planOwnerType: PlanOwnerTypeV2 | undefined,
+  accountId: string | undefined,
+): string | undefined {
+  if (planOwnerType === 'vet') return user.planOwnerId ?? `vet_${user.uid}`;
+  if (planOwnerType === 'veterinaria') return user.veterinariaId ?? accountId;
+  if (planOwnerType === 'entidad') return user.entidadId ?? user.orgId ?? accountId;
+  return undefined;
 }

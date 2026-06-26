@@ -758,6 +758,51 @@ describe('BackofficeService', () => {
     expect(consumos.map((c) => c.id).sort()).toEqual(['vet1_2026-06', 'vetFree_2026-06']);
   });
 
+  it('expone subconsumo V2 por veterinario desde doc consolidado de planOwner', async () => {
+    const { svc, fs } = build();
+    fs.store.delete(`${COLLECTIONS.consumos}/vet1_2026-06`);
+    fs.store.set(`${COLLECTIONS.consumos}/ent_1_2026-06`, {
+      scopeId: 'ent_1',
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+      periodo: '2026-06',
+      usados: 7,
+      limite: 30,
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+      veterinarios: {
+        vet1: {
+          veterinarioId: 'vet1',
+          usados: 4,
+          limite: 5,
+          entidadId: 'ent_1',
+          veterinariaId: 'vetclin_1',
+        },
+        free1: {
+          veterinarioId: 'free1',
+          usados: 3,
+          limite: 5,
+          entidadId: 'ent_1',
+          veterinariaId: null,
+        },
+      },
+    });
+
+    const consumosEntidad = await svc.listarConsumos(adminEntidad);
+    const consumosVeterinaria = await svc.listarConsumos(adminVeterinaria);
+
+    expect(consumosEntidad).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'ent_1_2026-06', usados: 7, limite: 30 }),
+        expect.objectContaining({ id: 'ent_1_2026-06:vet1', veterinarioId: 'vet1', usados: 4, limite: 5 }),
+        expect.objectContaining({ id: 'ent_1_2026-06:free1', veterinarioId: 'free1', usados: 3, limite: 5 }),
+      ]),
+    );
+    expect(consumosVeterinaria).toEqual([
+      expect.objectContaining({ id: 'ent_1_2026-06:vet1', veterinarioId: 'vet1', veterinariaId: 'vetclin_1' }),
+    ]);
+  });
+
   it('admin veterinaria edita perfil completo solo dentro de su veterinaria', async () => {
     const { svc, fs } = build();
 

@@ -210,7 +210,8 @@ export class MetricasService {
     return Boolean(
       this.str(data.veterinarioId) === user.uid ||
         this.str(data.scopeId) === user.uid ||
-        this.str(data.scopeId) === `vet_${user.uid}`,
+        this.str(data.scopeId) === `vet_${user.uid}` ||
+        Boolean(this.veterinariosConsumo(data).find((v) => v.veterinarioId === user.uid)),
     );
   }
 
@@ -290,8 +291,14 @@ export class MetricasService {
     porcentaje: number;
   }> {
     const consumosResumen = this.consumosParaResumen(user, alcance, consumos);
-    const usados = consumosResumen.reduce((acc, r) => acc + (this.num(r.data.usados) ?? 0), 0);
-    const limitePersistido = consumosResumen.reduce((acc, r) => acc + (this.num(r.data.limite) ?? 0), 0);
+    const usados = consumosResumen.reduce(
+      (acc, r) => acc + this.usadosConsumoParaResumen(user, alcance, r.data),
+      0,
+    );
+    const limitePersistido = consumosResumen.reduce(
+      (acc, r) => acc + this.limiteConsumoParaResumen(user, alcance, r.data),
+      0,
+    );
     const limite =
       limitePersistido > 0
         ? limitePersistido
@@ -361,6 +368,17 @@ export class MetricasService {
   private consumoPorVeterinario(consumos: Registro[]): ConsumoPorVeterinario[] {
     const grouped = new Map<string, { usados: number; limite: number; bloqueado: boolean }>();
     for (const { data } of consumos) {
+      const veterinarios = this.veterinariosConsumo(data);
+      if (veterinarios.length > 0) {
+        for (const vet of veterinarios) {
+          const current = grouped.get(vet.veterinarioId) ?? { usados: 0, limite: 0, bloqueado: false };
+          current.usados += vet.usados;
+          current.limite += vet.limite;
+          current.bloqueado = current.bloqueado || vet.bloqueado;
+          grouped.set(vet.veterinarioId, current);
+        }
+        continue;
+      }
       const id = this.str(data.veterinarioId) ?? this.str(data.scopeId) ?? 'sin_veterinario';
       const current = grouped.get(id) ?? { usados: 0, limite: 0, bloqueado: false };
       current.usados += this.num(data.usados) ?? 0;
@@ -429,5 +447,51 @@ export class MetricasService {
 
   private stringArray(value: unknown): string[] {
     return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  }
+
+  private usadosConsumoParaResumen(
+    user: AuthUser,
+    alcance: Metricas['alcance'],
+    data: Record<string, unknown>,
+  ): number {
+    if (alcance === 'individual') {
+      const vet = this.veterinariosConsumo(data).find((item) => item.veterinarioId === user.uid);
+      if (vet) return vet.usados;
+    }
+    return this.num(data.usados) ?? 0;
+  }
+
+  private limiteConsumoParaResumen(
+    user: AuthUser,
+    alcance: Metricas['alcance'],
+    data: Record<string, unknown>,
+  ): number {
+    if (alcance === 'individual') {
+      const vet = this.veterinariosConsumo(data).find((item) => item.veterinarioId === user.uid);
+      if (vet) return vet.limite;
+    }
+    return this.num(data.limite) ?? 0;
+  }
+
+  private veterinariosConsumo(
+    data: Record<string, unknown>,
+  ): Array<{ veterinarioId: string; usados: number; limite: number; bloqueado: boolean }> {
+    if (!data.veterinarios || typeof data.veterinarios !== 'object') return [];
+    return Object.values(data.veterinarios as Record<string, Record<string, unknown>>)
+      .map((item) => {
+        const veterinarioId = this.str(item.veterinarioId);
+        if (!veterinarioId) return null;
+        const usados = this.num(item.usados) ?? 0;
+        const limite = this.num(item.limite) ?? 0;
+        return {
+          veterinarioId,
+          usados,
+          limite,
+          bloqueado: item.bloqueado === true || (limite > 0 && usados >= limite),
+        };
+      })
+      .filter((item): item is { veterinarioId: string; usados: number; limite: number; bloqueado: boolean } =>
+        item !== null,
+      );
   }
 }

@@ -1,4 +1,5 @@
 import {
+  resolveConsumoPlanOwnerFromUserV2,
   resolveConsumoPlanOwnerV2,
   validateConsumoScopeV2,
 } from '../../src/modules/saas/consumo-v2';
@@ -163,5 +164,62 @@ describe('consumo-v2 planOwnerId', () => {
         PERIODO,
       ),
     ).toThrow('planOwnerId_required');
+  });
+
+  it('resuelve AuthUser vet vinculado a veterinaria bajo entidad hacia planOwner entidad', () => {
+    const consumo = resolveConsumoPlanOwnerFromUserV2(
+      {
+        uid: 'vet2',
+        v: 2,
+        role: 'veterinario',
+        accountType: 'veterinaria',
+        accountId: 'vetclin_2',
+        entidadId: 'ent_1',
+        veterinariaId: 'vetclin_2',
+        planOwnerType: 'entidad',
+        planOwnerId: 'ent_1',
+      },
+      PERIODO,
+    );
+
+    expect(consumo).toMatchObject({
+      scopeId: 'ent_1',
+      docId: 'ent_1_2026-06',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+      dimensions: expect.objectContaining({
+        accountType: 'veterinaria',
+        accountId: 'vetclin_2',
+        veterinariaId: 'vetclin_2',
+        veterinarioId: 'vet2',
+      }),
+    });
+  });
+
+  it('resuelve AuthUser freelance directo a entidad hacia plan maestro', () => {
+    const consumo = resolveConsumoPlanOwnerFromUserV2(
+      {
+        uid: 'free1',
+        v: 2,
+        role: 'veterinario',
+        accountType: 'entidad',
+        accountId: 'ent_1',
+        entidadId: 'ent_1',
+        planOwnerType: 'entidad',
+        planOwnerId: 'ent_1',
+        vinculoTipo: 'freelance',
+      },
+      PERIODO,
+    );
+
+    expect(consumo?.scopeId).toBe('ent_1');
+    expect(consumo?.dimensions).toMatchObject({
+      accountType: 'entidad',
+      accountId: 'ent_1',
+      entidadId: 'ent_1',
+      veterinarioId: 'free1',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+    });
   });
 });
