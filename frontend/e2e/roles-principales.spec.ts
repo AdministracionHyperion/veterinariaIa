@@ -102,7 +102,7 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
     await expect(navbar.getByRole('link', { name: /Suscripci[oó]n/i })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: /Soporte plataforma/i })).toHaveCount(0);
 
-    await expect(page.getByText('Rol legacy', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Rol sin centro operativo habilitado/i })).toBeVisible();
 
     // Deep-link clinico fail-closed: asistente legacy vuelve al dashboard sin acciones criticas.
     await page.goto('/pacientes/pac-e2e/consultas/cons-e2e-asistente');
@@ -116,7 +116,7 @@ test.describe('E2E roles principales canonicos (R118/R121)', () => {
     await loginAndMockMe(page, ME_ADMIN_ENTIDAD);
     const navbar = nav(page);
     await expect(navbar.getByRole('link', { name: 'Vista entidad', exact: true })).toBeVisible();
-    await expect(navbar.getByRole('link', { name: 'Sedes', exact: true })).toBeVisible();
+    await expect(navbar.getByRole('link', { name: /M.tricas/i })).toBeVisible();
     await expect(navbar.getByRole('link', { name: 'Brigadas', exact: true })).toBeVisible();
     await expect(navbar.getByRole('link', { name: 'Veterinarias', exact: true })).toHaveCount(0);
     await expect(navbar.getByRole('link', { name: 'Pacientes', exact: true })).toHaveCount(0);

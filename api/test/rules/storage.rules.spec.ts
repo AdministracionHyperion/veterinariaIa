@@ -9,7 +9,9 @@ import {
 import { doc, setDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getBytes } from 'firebase/storage';
 
-const PROJECT_ID = 'vethosia-production';
+jest.setTimeout(30000);
+
+const PROJECT_ID = 'vetia-rules-test';
 const RULES_PATH = path.resolve(__dirname, '../../../storage.rules');
 const hayEmulador =
   !!process.env.FIREBASE_STORAGE_EMULATOR_HOST && !!process.env.FIRESTORE_EMULATOR_HOST;

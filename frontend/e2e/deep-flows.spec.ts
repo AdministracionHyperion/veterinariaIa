@@ -159,10 +159,12 @@ test.describe('E2E profundos mockeados P1.7/P2', () => {
 
     await page.goto('/entidad');
     await expect(page.getByRole('heading', { name: /Vista entidad/i })).toBeVisible();
+    await page.getByRole('tab', { name: /Entidad.*Perfil/i }).click();
     await page.getByLabel('Nombre de la entidad').fill('Entidad E2E Editada');
     await page.getByRole('button', { name: /Guardar entidad/i }).click();
     await expect.poll(() => entidadPatch).toMatchObject({ nombre: 'Entidad E2E Editada' });
 
+    await page.getByRole('tab', { name: /Operaci.n.*Sedes/i }).click();
     await page.getByLabel('Nombre de nueva sede').fill('Sede Sur E2E');
     await page.getByLabel('Ciudad de nueva sede').fill('Cali');
     await page.getByRole('button', { name: /Crear sede/i }).click();

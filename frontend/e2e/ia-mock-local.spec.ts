@@ -36,7 +36,7 @@ test.describe('E2E flujo clínico crítico R117 (IA mock local)', () => {
 
     // 1) Login
     await loginE2E(page);
-    await expect(page.getByRole('heading', { name: /Hola, .*(consulta|SOAP|pacientes)/i })).toBeVisible({
+    await expect(page.getByRole('heading', { name: /consulta, SOAP y pacientes primero/i })).toBeVisible({
       timeout: 15_000,
     });
     await expect(page.getByRole('link', { name: /Consulta SOAP/i })).toBeVisible();
@@ -136,17 +136,18 @@ test.describe('E2E flujo clínico crítico R117 (IA mock local)', () => {
 
     await page.screenshot({ path: 'e2e-screenshots/04-email-mock.png', fullPage: true });
 
-    // 10) WhatsApp con PDF server-side (wa.me + URL /pdf/download en el mensaje)
-    const waPdfPromise = page.waitForResponse(
-      (r) => r.url().includes('/v1/consultas/') && r.url().endsWith('/pdf') && r.request().method() === 'POST',
+    // 10) WhatsApp auditado por API (internamente genera PDF server-side y devuelve wa.me)
+    const waApiPromise = page.waitForResponse(
+      (r) => r.url().includes('/v1/consultas/') && r.url().endsWith('/whatsapp') && r.request().method() === 'POST',
       { timeout: 30_000 },
     );
     const waPopupPromise = page.waitForEvent('popup', { timeout: 15_000 });
     await page.getByRole('button', { name: /^WhatsApp$/i }).click();
-    const waPdfApi = await waPdfPromise;
-    expect(waPdfApi.ok()).toBeTruthy();
-    const { url: waPdfUrl } = (await waPdfApi.json()) as { url: string };
-    expect(waPdfUrl).toContain('/pdf/download');
+    const waApi = await waApiPromise;
+    expect(waApi.ok()).toBeTruthy();
+    const { url: waUrl } = (await waApi.json()) as { url: string };
+    expect(waUrl).toMatch(/whatsapp\.com|wa\.me/);
+    expect(decodeURIComponent(waUrl)).toContain('/pdf/download');
 
     const waPopup = await waPopupPromise;
     expect(waPopup.url()).toMatch(/whatsapp\.com|wa\.me/);
