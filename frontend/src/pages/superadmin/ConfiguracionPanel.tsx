@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Badge, Button, Card, EmptyState, SectionHeader } from '../../components/ui/Primitives';
 import type {
   ActualizarSystemConfigInput,
+  SystemCatalogoVacunaBase,
   SystemConfigDefaults,
   SystemConfigPublicView,
 } from '../../features/plataforma/api';
@@ -22,7 +23,13 @@ export const ConfiguracionPanel: React.FC<ConfiguracionPanelProps> = ({
   const defaults = config?.defaults;
   const integrations = config?.integrations;
   const lastRun = integrations?.jobs.lastRun;
-  const formKey = config ? JSON.stringify({ defaults: config.defaults, operational: config.operational }) : 'empty';
+  const formKey = config
+    ? JSON.stringify({
+        defaults: config.defaults,
+        operational: config.operational,
+        catalogo: config.catalogoVacunasBase,
+      })
+    : 'empty';
 
   return (
     <div className="grid gap-5" data-testid="superadmin-configuracion-panel">
@@ -41,8 +48,10 @@ export const ConfiguracionPanel: React.FC<ConfiguracionPanelProps> = ({
         <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <ConfigTile label="Trial/gracia" value={`${defaults?.suscripcionDiasGracia ?? '-'} dias`} hint="Gracia logica para suscripciones." />
           <ConfigTile label="Alerta consumo" value={`${defaults?.consumoAlertaPorcentaje ?? '-'}%`} hint="Umbral operativo de alerta." />
+          <ConfigTile label="Audio" value={`${defaults?.duracionMaximaAudioMinutos ?? '-'} min`} hint="Duracion maxima por captura clinica." />
           <ConfigTile label="Citas" value={`${defaults?.citaProximaHoras ?? '-'}h / ${defaults?.citaDiaAnteriorHoras ?? '-'}h`} hint="Ventanas de recordatorio." />
           <ConfigTile label="Invitaciones" value={`${defaults?.invitacionTtlHoras ?? '-'}h`} hint="TTL operativo de enlaces." />
+          <ConfigTile label="Catalogo vacunas" value={`${config?.catalogoVacunasBase?.length ?? 0}`} hint="Base editable servida por API." />
         </div>
 
         {config ? (
@@ -50,6 +59,7 @@ export const ConfiguracionPanel: React.FC<ConfiguracionPanelProps> = ({
             key={formKey}
             defaults={config.defaults}
             schedulerDefault={config.operational?.schedulerAutoRunEnabled ?? false}
+            catalogoBase={config.catalogoVacunasBase ?? []}
             isSaving={isSaving}
             onSave={onSave}
           />
@@ -107,11 +117,14 @@ export const ConfiguracionPanel: React.FC<ConfiguracionPanelProps> = ({
 const ConfigForm: React.FC<{
   defaults: SystemConfigDefaults;
   schedulerDefault: boolean;
+  catalogoBase: SystemCatalogoVacunaBase[];
   isSaving?: boolean;
   onSave?: (input: ActualizarSystemConfigInput) => void;
-}> = ({ defaults, schedulerDefault, isSaving, onSave }) => {
+}> = ({ defaults, schedulerDefault, catalogoBase, isSaving, onSave }) => {
   const [draft, setDraft] = useState<SystemConfigDefaults>(defaults);
   const [schedulerAutoRunEnabled, setSchedulerAutoRunEnabled] = useState(schedulerDefault);
+  const [catalogoText, setCatalogoText] = useState(() => JSON.stringify(catalogoBase, null, 2));
+  const [catalogoError, setCatalogoError] = useState<string | null>(null);
 
   const setNumber = (key: keyof SystemConfigDefaults, value: string) => {
     const parsed = Number(value);
@@ -121,7 +134,21 @@ const ConfigForm: React.FC<{
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    onSave?.({ ...draft, schedulerAutoRunEnabled });
+    try {
+      const parsed = JSON.parse(catalogoText) as unknown;
+      if (!Array.isArray(parsed)) {
+        setCatalogoError('El catalogo debe ser un arreglo JSON.');
+        return;
+      }
+      setCatalogoError(null);
+      onSave?.({
+        ...draft,
+        schedulerAutoRunEnabled,
+        catalogoVacunasBase: parsed as SystemCatalogoVacunaBase[],
+      });
+    } catch {
+      setCatalogoError('JSON invalido en catalogo de vacunas.');
+    }
   };
 
   return (
@@ -131,11 +158,27 @@ const ConfigForm: React.FC<{
         <NumberField label="Dias de gracia" min={0} max={30} value={draft.suscripcionDiasGracia} onChange={(value) => setNumber('suscripcionDiasGracia', value)} />
         <NumberField label="Alerta consumo %" min={1} max={100} value={draft.consumoAlertaPorcentaje} onChange={(value) => setNumber('consumoAlertaPorcentaje', value)} />
         <NumberField label="Sesion inactiva h" min={1} max={168} value={draft.sesionInactivaHoras} onChange={(value) => setNumber('sesionInactivaHoras', value)} />
+        <NumberField label="Audio max min" min={1} max={180} value={draft.duracionMaximaAudioMinutos} onChange={(value) => setNumber('duracionMaximaAudioMinutos', value)} />
         <NumberField label="Cita proxima h" min={1} max={48} value={draft.citaProximaHoras} onChange={(value) => setNumber('citaProximaHoras', value)} />
         <NumberField label="No asistio desde h" min={1} max={168} value={draft.citaDiaAnteriorHoras} onChange={(value) => setNumber('citaDiaAnteriorHoras', value)} />
         <NumberField label="Ventana vacunas dias" min={1} max={365} value={draft.vacunasVentanaProximaDias} onChange={(value) => setNumber('vacunasVentanaProximaDias', value)} />
         <NumberField label="TTL invitacion h" min={1} max={168} value={draft.invitacionTtlHoras} onChange={(value) => setNumber('invitacionTtlHoras', value)} />
       </div>
+
+      <label className="grid gap-2 text-sm font-semibold text-[var(--text)]">
+        Catalogo base vacunas JSON
+        <textarea
+          aria-label="Catalogo base vacunas JSON"
+          className="min-h-44 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-mono text-xs outline-none focus:border-[var(--accent)]"
+          value={catalogoText}
+          onChange={(event) => setCatalogoText(event.target.value)}
+          spellCheck={false}
+        />
+        <span className="text-xs font-normal text-[var(--muted)]">
+          Campos requeridos: codigo, especie, nombre y descripcion. intervaloDias es opcional.
+        </span>
+        {catalogoError ? <span role="alert" className="text-xs text-[var(--danger)]">{catalogoError}</span> : null}
+      </label>
 
       <label className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4 text-sm">
         <input

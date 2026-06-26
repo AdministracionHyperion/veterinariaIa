@@ -6,9 +6,16 @@ import { itemStyle, lineStyle, listStyle, text } from './utils';
 
 export const PagosPanel: React.FC<{
   pagos: PagoLigero[];
+  suscripciones?: Array<Record<string, unknown>>;
   systemConfig?: SystemConfigPublicView;
-}> = ({ pagos, systemConfig }) => {
+}> = ({ pagos, suscripciones = [], systemConfig }) => {
   const wompi = systemConfig?.integrations.wompi;
+  const aprobados = pagos.filter((pago) => pago.status === 'APPROVED').length;
+  const pendientes = pagos.filter((pago) => pago.status === 'PENDING').length;
+  const rechazados = pagos.filter((pago) => pago.status === 'DECLINED' || pago.status === 'REJECTED').length;
+  const enCartera = suscripciones.filter((sub) =>
+    ['vencida', 'bloqueada_mora', 'bloqueado_fin_trial'].includes(String(sub.estado ?? sub.status ?? '')),
+  ).length;
   return (
     <div className="grid gap-5" data-testid="superadmin-pagos-panel">
       <Card className="premium-card">
@@ -33,6 +40,21 @@ export const PagosPanel: React.FC<{
             <p className="text-xs font-black uppercase tracking-[0.12em] text-[var(--muted)]">Base URL</p>
             <strong className="mt-1 block text-lg text-[var(--text)]">{wompi?.baseUrl ?? 'No reportada'}</strong>
             <p className="mt-1 text-sm text-[var(--muted)]">Estado informativo; no ejecuta cobros reales.</p>
+          </div>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+            <p className="text-xs font-black uppercase tracking-[0.12em] text-[var(--muted)]">Cartera</p>
+            <strong className="mt-1 block text-lg text-[var(--text)]">{enCartera} cuentas</strong>
+            <p className="mt-1 text-sm text-[var(--muted)]">Vencidas o bloqueadas por suscripcion.</p>
+          </div>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+            <p className="text-xs font-black uppercase tracking-[0.12em] text-[var(--muted)]">Conciliacion</p>
+            <strong className="mt-1 block text-lg text-[var(--text)]">{aprobados} ok / {pendientes} pendientes</strong>
+            <p className="mt-1 text-sm text-[var(--muted)]">{rechazados} rechazados registrados por webhook/mock.</p>
+          </div>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+            <p className="text-xs font-black uppercase tracking-[0.12em] text-[var(--muted)]">Recibos</p>
+            <strong className="mt-1 block text-lg text-[var(--text)]">{aprobados}</strong>
+            <p className="mt-1 text-sm text-[var(--muted)]">Eventos aprobados disponibles para recibo fase 1.</p>
           </div>
         </div>
       </Card>

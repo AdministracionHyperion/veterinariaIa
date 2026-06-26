@@ -19,8 +19,9 @@ import {
 import { PacientesService } from '../pacientes/pacientes.service';
 import { PacienteDoc } from '../pacientes/paciente.types';
 import { stripUndefinedFields } from '../../common/utils/strip-undefined-fields';
-import { buscarVacunaCatalogo, CATALOGO_VACUNAS_BASE } from './catalogo-vacunas';
+import { CATALOGO_VACUNAS_BASE, type VacunaCatalogoBase } from './catalogo-vacunas';
 import { NotificacionesService } from '../plataforma/notificaciones.service';
+import { SystemConfigService } from '../plataforma/system-config.service';
 
 export interface CrearVacunaInput {
   pacienteId: string;
@@ -60,6 +61,7 @@ export class VacunasService {
     private readonly repo: VacunasRepository,
     private readonly pacientes: PacientesService,
     private readonly notificaciones: NotificacionesService,
+    private readonly systemConfig?: SystemConfigService,
   ) {}
 
   // Devuelve la vacuna con su estado calculado (no se persiste el estado).
@@ -67,15 +69,16 @@ export class VacunasService {
     return { ...v, estado: calcularEstadoVacuna(v.proximaDosis, hoy) };
   }
 
-  catalogoBase(): typeof CATALOGO_VACUNAS_BASE {
-    return CATALOGO_VACUNAS_BASE;
+  async catalogoBase(): Promise<VacunaCatalogoBase[]> {
+    return this.catalogoParaUso();
   }
 
   async crear(input: CrearVacunaInput, user: AuthUser): Promise<VacunaDoc> {
     const paciente = await this.assertPacienteDelTenant(input.pacienteId, user);
     assertOperacionClinica(user, paciente);
+    const catalogo = await this.catalogoParaUso();
     const payload = stripUndefinedFields({
-      ...this.normalizarPayloadCreacion(input, paciente),
+      ...this.normalizarPayloadCreacion(input, paciente, catalogo),
       orgId: user.orgId,
       veterinarioId: user.uid,
       ...scopeClinicoParaCrearV2(user, paciente),
@@ -110,8 +113,9 @@ export class VacunasService {
     assertAcceso(user, v);
     const paciente = await this.assertPacienteDelTenant(v.pacienteId, user);
     assertOperacionClinica(user, paciente);
+    const catalogo = await this.catalogoParaUso();
     const payload = stripUndefinedFields(
-      this.normalizarPayloadActualizacion(v, campos, paciente),
+      this.normalizarPayloadActualizacion(v, campos, paciente, catalogo),
     ) as Partial<VacunaDoc>;
     await this.repo.actualizar(id, payload);
     const actualizada = this.conEstado({ ...v, ...payload });
@@ -132,8 +136,9 @@ export class VacunasService {
     if (v.pacienteId !== pacienteId) {
       throw new NotFoundException(`Vacuna ${vacunaId} no pertenece al paciente ${pacienteId}.`);
     }
+    const catalogo = await this.catalogoParaUso();
     const payload = stripUndefinedFields(
-      this.normalizarPayloadActualizacion(v, campos, paciente),
+      this.normalizarPayloadActualizacion(v, campos, paciente, catalogo),
     ) as Partial<VacunaDoc>;
     await this.repo.actualizar(vacunaId, payload);
     const actualizada = this.conEstado({ ...v, ...payload });
@@ -233,8 +238,9 @@ export class VacunasService {
   private normalizarPayloadCreacion(
     input: CrearVacunaInput,
     paciente: PacienteDoc,
+    catalogoBase: VacunaCatalogoBase[],
   ): Omit<VacunaDoc, 'id' | 'estado'> {
-    const catalogo = buscarVacunaCatalogo(input.catalogoCodigo);
+    const catalogo = this.buscarVacunaCatalogo(catalogoBase, input.catalogoCodigo);
     const nombre = this.nombreVacuna(input.nombre, catalogo?.nombre);
     const especie = input.especie ?? paciente.especie ?? catalogo?.especie;
     const intervaloDias = input.intervaloDias ?? catalogo?.intervaloDias;
@@ -261,8 +267,9 @@ export class VacunasService {
     actual: VacunaDoc,
     campos: Partial<CrearVacunaInput>,
     paciente: PacienteDoc,
+    catalogoBase: VacunaCatalogoBase[],
   ): Partial<VacunaDoc> {
-    const catalogo = buscarVacunaCatalogo(campos.catalogoCodigo ?? actual.catalogoCodigo);
+    const catalogo = this.buscarVacunaCatalogo(catalogoBase, campos.catalogoCodigo ?? actual.catalogoCodigo);
     const aplicada = campos.aplicada !== undefined ? this.fechaDia(campos.aplicada) : undefined;
     const intervaloDias = campos.intervaloDias ?? actual.intervaloDias ?? catalogo?.intervaloDias;
     const proximaDosis =
@@ -298,7 +305,7 @@ export class VacunasService {
     hoy: Date,
   ): Promise<VacunaDoc> {
     const fechaAplicada = this.fechaDia(input.aplicada) ?? fechaIsoDia(hoy);
-    const catalogo = buscarVacunaCatalogo(actual.catalogoCodigo);
+    const catalogo = this.buscarVacunaCatalogo(await this.catalogoParaUso(), actual.catalogoCodigo);
     const intervaloDias = input.intervaloDias ?? actual.intervaloDias ?? catalogo?.intervaloDias;
     const payload = stripUndefinedFields({
       aplicada: fechaAplicada,
@@ -361,5 +368,17 @@ export class VacunasService {
       cuerpo: `${v.nombre} esta ${estadoTexto}${v.proximaDosis ? ` desde/proxima ${v.proximaDosis}` : ''}.`,
       dedupeKey: `vacuna:${v.id}:${v.estado}:${v.proximaDosis ?? 'sin-fecha'}`,
     });
+  }
+
+  private async catalogoParaUso(): Promise<VacunaCatalogoBase[]> {
+    return this.systemConfig?.obtenerCatalogoVacunasBase() ?? CATALOGO_VACUNAS_BASE;
+  }
+
+  private buscarVacunaCatalogo(
+    catalogo: VacunaCatalogoBase[],
+    codigo?: string,
+  ): VacunaCatalogoBase | undefined {
+    if (!codigo) return undefined;
+    return catalogo.find((item) => item.codigo === codigo);
   }
 }

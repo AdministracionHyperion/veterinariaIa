@@ -6,6 +6,7 @@ import {
   actualizarVacuna,
   eliminarVacuna,
   marcarVacunaAplicada,
+  obtenerCatalogoVacunas,
   etiquetaEstadoVacuna,
   fechaVacuna,
   toDateInput,
@@ -16,7 +17,7 @@ import { puedeEliminar } from '../../lib/rbac';
 import { Card, Button, Badge, Skeleton } from '../../components/ui/Primitives';
 import { useConfirm } from '../../components/ui/FeedbackContext';
 import type { Paciente } from '../../types';
-import { etiquetaIntervalo, vacunasCatalogoPorEspecie } from './catalogo';
+import { etiquetaIntervalo } from './catalogo';
 
 const inputStyle: React.CSSProperties = {
   padding: 8,
@@ -42,7 +43,14 @@ const VacunasPanel: React.FC<{
   const [editId, setEditId] = useState<string | null>(null);
   const [editNombre, setEditNombre] = useState('');
   const [editProxima, setEditProxima] = useState('');
-  const catalogo = vacunasCatalogoPorEspecie(pacienteEspecie);
+  const catalogoQuery = useQuery({
+    queryKey: ['vacunas-catalogo'],
+    queryFn: obtenerCatalogoVacunas,
+    staleTime: 5 * 60 * 1000,
+  });
+  const catalogo = (catalogoQuery.data ?? []).filter(
+    (item) => pacienteEspecie && pacienteEspecie !== 'otro' && item.especie === pacienteEspecie,
+  );
 
   const vacunas = useQuery({
     queryKey: ['vacunas', pacienteId],

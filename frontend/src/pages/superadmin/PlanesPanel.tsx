@@ -8,9 +8,27 @@ export const PlanesPanel: React.FC<{
   planes: Plan[];
   draft: Omit<Plan, 'id'>;
   setDraft: React.Dispatch<React.SetStateAction<Omit<Plan, 'id'>>>;
+  editId: string | null;
+  editDraft: Omit<Plan, 'id'>;
+  setEditDraft: React.Dispatch<React.SetStateAction<Omit<Plan, 'id'>>>;
   onCreate: () => void;
+  onEditStart: (plan: Plan) => void;
+  onEditCancel: () => void;
+  onSave: (id: string, input: Omit<Plan, 'id'>) => void;
   actionState: SuperAdminActionState;
-}> = ({ planes, draft, setDraft, onCreate, actionState }) => (
+}> = ({
+  planes,
+  draft,
+  setDraft,
+  editId,
+  editDraft,
+  setEditDraft,
+  onCreate,
+  onEditStart,
+  onEditCancel,
+  onSave,
+  actionState,
+}) => (
   <div className="grid gap-5" data-testid="superadmin-planes-panel">
     <Card className="premium-card">
       <SectionHeader
@@ -50,6 +68,33 @@ export const PlanesPanel: React.FC<{
               <span>{plan.limiteHistoriasMes} SOAP/mes</span>
               <span>{plan.historiasGratisTrial} trial</span>
             </div>
+            {editId === plan.id ? (
+              <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-6">
+                <input aria-label={`Nombre plan ${plan.nombre}`} value={editDraft.nombre} onChange={(e) => setEditDraft((c) => ({ ...c, nombre: e.target.value }))} style={inputStyle} />
+                <input aria-label={`Precio mensual plan ${plan.nombre}`} type="number" value={editDraft.precioMensualCOP} onChange={(e) => setEditDraft((c) => ({ ...c, precioMensualCOP: Number(e.target.value) }))} style={inputStyle} />
+                <input aria-label={`Precio anual plan ${plan.nombre}`} type="number" value={editDraft.precioAnualCOP} onChange={(e) => setEditDraft((c) => ({ ...c, precioAnualCOP: Number(e.target.value) }))} style={inputStyle} />
+                <input aria-label={`Asientos plan ${plan.nombre}`} type="number" value={editDraft.asientosMax} onChange={(e) => setEditDraft((c) => ({ ...c, asientosMax: Number(e.target.value) }))} style={inputStyle} />
+                <input aria-label={`SOAP plan ${plan.nombre}`} type="number" value={editDraft.limiteHistoriasMes} onChange={(e) => setEditDraft((c) => ({ ...c, limiteHistoriasMes: Number(e.target.value) }))} style={inputStyle} />
+                <input aria-label={`Trial plan ${plan.nombre}`} type="number" value={editDraft.historiasGratisTrial} onChange={(e) => setEditDraft((c) => ({ ...c, historiasGratisTrial: Number(e.target.value) }))} style={inputStyle} />
+                <select aria-label={`Tipo plan ${plan.nombre}`} value={editDraft.tipo} onChange={(e) => setEditDraft((c) => ({ ...c, tipo: e.target.value as Plan['tipo'] }))} style={inputStyle}>
+                  <option value="individual">individual</option>
+                  <option value="entidad">entidad</option>
+                  <option value="ambos">ambos</option>
+                </select>
+                <select aria-label={`Estado plan ${plan.nombre}`} value={editDraft.activo ? 'activo' : 'inactivo'} onChange={(e) => setEditDraft((c) => ({ ...c, activo: e.target.value === 'activo' }))} style={inputStyle}>
+                  <option value="activo">activo</option>
+                  <option value="inactivo">inactivo</option>
+                </select>
+                <div className="flex gap-2 xl:col-span-4">
+                  <Button aria-label={`Guardar plan ${plan.nombre}`} onClick={() => onSave(plan.id, editDraft)} disabled={!editDraft.nombre.trim() || actionState.editarPlan}>Guardar plan</Button>
+                  <Button variant="ghost" onClick={onEditCancel}>Cancelar</Button>
+                </div>
+              </div>
+            ) : (
+              <Button variant="ghost" aria-label={`Editar plan ${plan.nombre}`} onClick={() => onEditStart(plan)}>
+                Editar plan
+              </Button>
+            )}
           </li>
         ))}
       </ul>

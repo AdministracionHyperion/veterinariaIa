@@ -9,6 +9,9 @@ const {
   mockUseMe,
   mockListarPlanes,
   mockCrearPlan,
+  mockActualizarPlan,
+  mockExtenderTrial,
+  mockCambiarEstadoSuscripcion,
   mockListarPagos,
   mockListarSolicitudesTecnicas,
   mockAprobarSolicitudTecnica,
@@ -30,6 +33,9 @@ const {
   mockUseMe: vi.fn(),
   mockListarPlanes: vi.fn(),
   mockCrearPlan: vi.fn(),
+  mockActualizarPlan: vi.fn(),
+  mockExtenderTrial: vi.fn(),
+  mockCambiarEstadoSuscripcion: vi.fn(),
   mockListarPagos: vi.fn(),
   mockListarSolicitudesTecnicas: vi.fn(),
   mockAprobarSolicitudTecnica: vi.fn(),
@@ -56,6 +62,9 @@ vi.mock('../features/tenant/hooks', () => ({
 vi.mock('../features/saas/api', () => ({
   listarPlanes: mockListarPlanes,
   crearPlan: mockCrearPlan,
+  actualizarPlan: mockActualizarPlan,
+  extenderTrial: mockExtenderTrial,
+  cambiarEstadoSuscripcion: mockCambiarEstadoSuscripcion,
   listarPagos: mockListarPagos,
 }));
 
@@ -116,6 +125,19 @@ describe('SuperAdmin', () => {
       },
     ]);
     mockCrearPlan.mockResolvedValue({ id: 'plan_new', nombre: 'Plan Nuevo' });
+    mockActualizarPlan.mockResolvedValue({
+      id: 'plan_pro',
+      nombre: 'Plan Pro Plus',
+      precioMensualCOP: 109000,
+      precioAnualCOP: 1090000,
+      asientosMax: 6,
+      limiteHistoriasMes: 100,
+      historiasGratisTrial: 12,
+      tipo: 'ambos',
+      activo: true,
+    });
+    mockExtenderTrial.mockResolvedValue({ id: 'sub1', estado: 'trial_activa' });
+    mockCambiarEstadoSuscripcion.mockResolvedValue({ id: 'sub1', estado: 'bloqueada_mora' });
     mockListarPagos.mockResolvedValue([
       { id: 'pay1', transactionId: 'tx1', reference: 'sub1', status: 'APPROVED', amountInCents: 9900000, currency: 'COP' },
     ]);
@@ -205,12 +227,22 @@ describe('SuperAdmin', () => {
         suscripcionDiasGracia: 5,
         consumoAlertaPorcentaje: 80,
         sesionInactivaHoras: 8,
+        duracionMaximaAudioMinutos: 10,
         citaProximaHoras: 2,
         citaDiaAnteriorHoras: 24,
         vacunasVentanaProximaDias: 30,
         invitacionTtlHoras: 48,
       },
       operational: { schedulerAutoRunEnabled: false },
+      catalogoVacunasBase: [
+        {
+          codigo: 'perro-rabia',
+          especie: 'perro',
+          nombre: 'Rabia',
+          intervaloDias: 365,
+          descripcion: 'Refuerzo anual.',
+        },
+      ],
       integrations: {
         email: { mode: 'disabled', realProviderConfigured: false, mockAllowed: true },
         whatsapp: { mode: 'safe_link_only', realApiEnabled: false },
@@ -268,6 +300,8 @@ describe('SuperAdmin', () => {
     expect(await screen.findByTestId('superadmin-entidades-panel')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/nombre entidad global/i), { target: { value: 'Entidad Global' } });
     fireEvent.change(screen.getByLabelText(/tipo entidad global/i), { target: { value: 'ong' } });
+    fireEvent.change(screen.getByLabelText(/nit entidad global/i), { target: { value: '900123456-7' } });
+    fireEvent.change(screen.getByLabelText(/razon social entidad global/i), { target: { value: 'Entidad Global SAS' } });
     fireEvent.change(screen.getByLabelText(/ciudad entidad global/i), { target: { value: 'Cali' } });
     fireEvent.change(screen.getByLabelText(/correo entidad global/i), { target: { value: 'global@entidad.test' } });
     fireEvent.click(screen.getByRole('button', { name: /^crear entidad$/i }));
@@ -276,6 +310,8 @@ describe('SuperAdmin', () => {
       expect(mockCrearEntidadBackoffice).toHaveBeenCalledWith(expect.objectContaining({
         nombre: 'Entidad Global',
         tipo: 'ong',
+        nit: '900123456-7',
+        razonSocial: 'Entidad Global SAS',
         ciudad: 'Cali',
         emailContacto: 'global@entidad.test',
         estado: 'activa',
@@ -284,9 +320,10 @@ describe('SuperAdmin', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /editar entidad entidad norte/i }));
     fireEvent.change(screen.getByLabelText(/nombre entidad entidad norte/i), { target: { value: 'Entidad Norte Editada' } });
+    fireEvent.change(screen.getByLabelText(/nit entidad entidad norte/i), { target: { value: '800999111-2' } });
     fireEvent.click(screen.getByRole('button', { name: /guardar entidad entidad norte/i }));
 
-    await waitFor(() => expect(mockActualizarEntidadGlobalBackoffice).toHaveBeenCalledWith('ent_1', expect.objectContaining({ nombre: 'Entidad Norte Editada' })));
+    await waitFor(() => expect(mockActualizarEntidadGlobalBackoffice).toHaveBeenCalledWith('ent_1', expect.objectContaining({ nombre: 'Entidad Norte Editada', nit: '800999111-2' })));
   });
 
   it('gestiona sedes globales con entidad destino explicita', async () => {
@@ -332,11 +369,18 @@ describe('SuperAdmin', () => {
     fireEvent.change(screen.getByLabelText(/nombre del plan/i), { target: { value: 'Plan Nuevo' } });
     fireEvent.click(screen.getByRole('button', { name: /^crear plan$/i }));
     await waitFor(() => expect(mockCrearPlan).toHaveBeenCalledWith(expect.objectContaining({ nombre: 'Plan Nuevo' })));
+    fireEvent.click(screen.getByRole('button', { name: /editar plan plan pro/i }));
+    fireEvent.change(screen.getByLabelText(/nombre plan plan pro/i), { target: { value: 'Plan Pro Plus' } });
+    fireEvent.click(screen.getByRole('button', { name: /guardar plan plan pro/i }));
+    await waitFor(() => expect(mockActualizarPlan).toHaveBeenCalledWith('plan_pro', expect.objectContaining({ nombre: 'Plan Pro Plus' })));
 
     cleanup();
     renderSuperAdmin('/suscripciones');
     expect(await screen.findByTestId('superadmin-suscripciones-panel')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /extender trial requiere acci[oó]n backend dedicada/i })).toBeDisabled();
+    fireEvent.click(await screen.findByRole('button', { name: /extender trial 7 dias/i }));
+    await waitFor(() => expect(mockExtenderTrial).toHaveBeenCalledWith('sub1', 7));
+    fireEvent.click(screen.getByRole('button', { name: /bloquear por mora/i }));
+    await waitFor(() => expect(mockCambiarEstadoSuscripcion).toHaveBeenCalledWith('sub1', 'bloqueada_mora'));
 
     cleanup();
     renderSuperAdmin('/admin?panel=pagos');
@@ -355,11 +399,17 @@ describe('SuperAdmin', () => {
     expect(await screen.findByText(/safe_link_only/i)).toBeInTheDocument();
     expect(screen.getByText(/MRR, dunning y DIAN/i)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/alerta consumo/i), { target: { value: '75' } });
+    fireEvent.change(screen.getByLabelText(/audio max min/i), { target: { value: '12' } });
     fireEvent.click(screen.getByLabelText(/scheduler auto-run declarado/i));
     fireEvent.click(screen.getByRole('button', { name: /guardar configuracion/i }));
     await waitFor(() => {
       expect(mockActualizarConfiguracionPlataforma).toHaveBeenCalledWith(
-        expect.objectContaining({ consumoAlertaPorcentaje: 75, schedulerAutoRunEnabled: true }),
+        expect.objectContaining({
+          consumoAlertaPorcentaje: 75,
+          duracionMaximaAudioMinutos: 12,
+          schedulerAutoRunEnabled: true,
+          catalogoVacunasBase: expect.any(Array),
+        }),
       );
     });
   });

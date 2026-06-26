@@ -15,6 +15,7 @@ vi.mock('./api', () => ({
   actualizarVacuna: vi.fn(),
   marcarVacunaAplicada: vi.fn(),
   eliminarVacuna: vi.fn(),
+  obtenerCatalogoVacunas: vi.fn(),
   etiquetaEstadoVacuna: (e?: string) =>
     e === 'vencida' ? 'Vencida' : e === 'proxima_a_vencer' ? 'Próxima' : 'Al día',
   fechaVacuna: (v: { aplicada?: string; proximaDosis?: string }) => v.aplicada ?? v.proximaDosis,
@@ -29,6 +30,7 @@ import {
   actualizarVacuna,
   marcarVacunaAplicada,
   eliminarVacuna,
+  obtenerCatalogoVacunas,
 } from './api';
 
 const vacunasMock = vi.mocked({
@@ -37,6 +39,7 @@ const vacunasMock = vi.mocked({
   actualizarVacuna,
   marcarVacunaAplicada,
   eliminarVacuna,
+  obtenerCatalogoVacunas,
 });
 
 function renderPanel(
@@ -83,6 +86,22 @@ describe('VacunasPanel', () => {
       aplicada: '2026-06-18',
     });
     vacunasMock.eliminarVacuna.mockResolvedValue(undefined);
+    vacunasMock.obtenerCatalogoVacunas.mockResolvedValue([
+      {
+        codigo: 'gato-triple-felina',
+        especie: 'gato',
+        nombre: 'Triple felina',
+        intervaloDias: 365,
+        descripcion: 'Rinotraqueitis, calicivirus y panleucopenia.',
+      },
+      {
+        codigo: 'perro-rabia',
+        especie: 'perro',
+        nombre: 'Rabia',
+        intervaloDias: 365,
+        descripcion: 'Refuerzo anual.',
+      },
+    ]);
     vi.stubGlobal('confirm', vi.fn(() => true));
   });
 

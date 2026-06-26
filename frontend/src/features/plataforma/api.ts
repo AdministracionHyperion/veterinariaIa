@@ -5,6 +5,7 @@ export interface SystemConfigDefaults {
   suscripcionDiasGracia: number;
   consumoAlertaPorcentaje: number;
   sesionInactivaHoras: number;
+  duracionMaximaAudioMinutos: number;
   citaProximaHoras: number;
   citaDiaAnteriorHoras: number;
   vacunasVentanaProximaDias: number;
@@ -15,7 +16,20 @@ export interface SystemOperationalConfig {
   schedulerAutoRunEnabled: boolean;
 }
 
-export type ActualizarSystemConfigInput = Partial<SystemConfigDefaults & SystemOperationalConfig>;
+export interface SystemCatalogoVacunaBase {
+  codigo: string;
+  especie: 'perro' | 'gato' | 'ave' | 'reptil' | 'otro' | string;
+  nombre: string;
+  intervaloDias?: number;
+  descripcion: string;
+}
+
+export type ActualizarSystemConfigInput = Partial<
+  SystemConfigDefaults &
+    SystemOperationalConfig & {
+      catalogoVacunasBase: SystemCatalogoVacunaBase[];
+    }
+>;
 
 export type Phase2CapabilityStatus =
   | 'safe_available'
@@ -35,6 +49,7 @@ export interface Phase2Capability {
 export interface SystemConfigPublicView {
   defaults: SystemConfigDefaults;
   operational: SystemOperationalConfig;
+  catalogoVacunasBase: SystemCatalogoVacunaBase[];
   integrations: {
     email: {
       mode: 'mock' | 'provider_configured' | 'disabled';

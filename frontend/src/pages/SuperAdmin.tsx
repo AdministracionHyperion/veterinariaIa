@@ -1,7 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { crearPlan, listarPagos, listarPlanes, type Plan } from '../features/saas/api';
+import {
+  actualizarPlan,
+  cambiarEstadoSuscripcion,
+  crearPlan,
+  extenderTrial,
+  listarPagos,
+  listarPlanes,
+  type Plan,
+} from '../features/saas/api';
 import { useMe } from '../features/tenant/hooks';
 import {
   aprobarSolicitudTecnica,
@@ -74,6 +82,10 @@ const entidadVacia: EntidadDraft = {
   telefono: '',
   emailContacto: '',
   logoUrl: '',
+  nit: '',
+  razonSocial: '',
+  direccionFiscal: '',
+  regimenFiscal: '',
   estado: 'activa',
 };
 
@@ -125,6 +137,8 @@ const SuperAdmin: React.FC = () => {
   const qc = useQueryClient();
 
   const [planDraft, setPlanDraft] = useState<Omit<Plan, 'id'>>(planVacio);
+  const [planEditId, setPlanEditId] = useState<string | null>(null);
+  const [planEditDraft, setPlanEditDraft] = useState<Omit<Plan, 'id'>>(planVacio);
   const [entidadNueva, setEntidadNueva] = useState<EntidadDraft>(entidadVacia);
   const [entidadEditId, setEntidadEditId] = useState<string | null>(null);
   const [entidadDraft, setEntidadDraft] = useState<EntidadDraft>(entidadVacia);
@@ -147,6 +161,14 @@ const SuperAdmin: React.FC = () => {
     mutationFn: () => crearPlan(planDraft),
     onSuccess: () => {
       setPlanDraft(planVacio);
+      qc.invalidateQueries({ queryKey: ['planes'] });
+      qc.invalidateQueries({ queryKey: ['backoffice-auditoria'] });
+    },
+  });
+  const editarPlanMutation = useMutation({
+    mutationFn: ({ id, input }: { id: string; input: Omit<Plan, 'id'> }) => actualizarPlan(id, input),
+    onSuccess: () => {
+      setPlanEditId(null);
       qc.invalidateQueries({ queryKey: ['planes'] });
       qc.invalidateQueries({ queryKey: ['backoffice-auditoria'] });
     },
@@ -199,6 +221,20 @@ const SuperAdmin: React.FC = () => {
       qc.invalidateQueries({ queryKey: ['backoffice-auditoria'] });
     },
   });
+  const cambiarEstadoSub = useMutation({
+    mutationFn: ({ id, estado }: { id: string; estado: string }) => cambiarEstadoSuscripcion(id, estado),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['backoffice-suscripciones'] });
+      qc.invalidateQueries({ queryKey: ['backoffice-auditoria'] });
+    },
+  });
+  const extenderTrialSub = useMutation({
+    mutationFn: (id: string) => extenderTrial(id, 7),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['backoffice-suscripciones'] });
+      qc.invalidateQueries({ queryKey: ['backoffice-auditoria'] });
+    },
+  });
   const actualizarConfig = useMutation({
     mutationFn: (input: ActualizarSystemConfigInput) => actualizarConfiguracionPlataforma(input),
     onSuccess: () => {
@@ -207,11 +243,11 @@ const SuperAdmin: React.FC = () => {
     },
   });
 
-  const entidadesData = entidades.data ?? [];
-  const veterinariasData = veterinarias.data ?? [];
-  const miembrosData = miembros.data ?? [];
-  const consumosData = consumos.data ?? [];
-  const veterinariosData = miembrosData.filter(isVeterinario);
+  const entidadesData = useMemo(() => entidades.data ?? [], [entidades.data]);
+  const veterinariasData = useMemo(() => veterinarias.data ?? [], [veterinarias.data]);
+  const miembrosData = useMemo(() => miembros.data ?? [], [miembros.data]);
+  const consumosData = useMemo(() => consumos.data ?? [], [consumos.data]);
+  const veterinariosData = useMemo(() => miembrosData.filter(isVeterinario), [miembrosData]);
 
   const relations = useMemo(() => {
     const entidadById = new Map<string, SuperAdminDataset['entidades'][number]>();
@@ -260,13 +296,30 @@ const SuperAdmin: React.FC = () => {
 
   const actionState = {
     crearPlan: crearPlanMutation.isPending,
+    editarPlan: editarPlanMutation.isPending,
     crearEntidad: crearEntidad.isPending,
     editarEntidad: editarEntidad.isPending,
     crearSede: crearSede.isPending,
     editarSede: editarSede.isPending,
     cambiarBloqueo: cambiarBloqueo.isPending,
     solicitudTecnica: aprobar.isPending || rechazar.isPending,
+    cambiarSuscripcion: cambiarEstadoSub.isPending,
+    extenderTrial: extenderTrialSub.isPending,
     actualizarConfig: actualizarConfig.isPending,
+  };
+
+  const iniciarEdicionPlan = (plan: Plan) => {
+    setPlanEditId(plan.id);
+    setPlanEditDraft({
+      nombre: plan.nombre,
+      precioMensualCOP: plan.precioMensualCOP,
+      precioAnualCOP: plan.precioAnualCOP,
+      asientosMax: plan.asientosMax,
+      limiteHistoriasMes: plan.limiteHistoriasMes,
+      historiasGratisTrial: plan.historiasGratisTrial,
+      tipo: plan.tipo,
+      activo: plan.activo,
+    });
   };
 
   const iniciarEdicionEntidad = (entidad: SuperAdminDataset['entidades'][number]) => {
@@ -328,11 +381,33 @@ const SuperAdmin: React.FC = () => {
       case 'usuarios':
         return <UsuariosPanel data={data} actionState={actionState} onToggleBloqueo={toggleBloqueo} />;
       case 'planes':
-        return <PlanesPanel planes={data.planes} draft={planDraft} setDraft={setPlanDraft} onCreate={() => crearPlanMutation.mutate()} actionState={actionState} />;
+        return (
+          <PlanesPanel
+            planes={data.planes}
+            draft={planDraft}
+            setDraft={setPlanDraft}
+            editId={planEditId}
+            editDraft={planEditDraft}
+            setEditDraft={setPlanEditDraft}
+            onCreate={() => crearPlanMutation.mutate()}
+            onEditStart={iniciarEdicionPlan}
+            onEditCancel={() => setPlanEditId(null)}
+            onSave={(id, input) => editarPlanMutation.mutate({ id, input })}
+            actionState={actionState}
+          />
+        );
       case 'suscripciones':
-        return <SuscripcionesPanel suscripciones={data.suscripciones} consumos={data.consumos} />;
+        return (
+          <SuscripcionesPanel
+            suscripciones={data.suscripciones}
+            consumos={data.consumos}
+            actionState={actionState}
+            onExtenderTrial={(id) => extenderTrialSub.mutate(id)}
+            onCambiarEstado={(id, estado) => cambiarEstadoSub.mutate({ id, estado })}
+          />
+        );
       case 'pagos':
-        return <PagosPanel pagos={data.pagos} systemConfig={data.systemConfig} />;
+        return <PagosPanel pagos={data.pagos} suscripciones={data.suscripciones} systemConfig={data.systemConfig} />;
       case 'auditoria':
         return <AuditoriaPanel eventos={data.auditoria} />;
       case 'configuracion':

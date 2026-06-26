@@ -7,7 +7,13 @@ vi.mock('../lib/apiClient', () => ({ apiClient: api }));
 
 import { listarCitas, crearCita, cambiarEstadoCita } from './citas/api';
 import { listarVacunasPaciente, crearVacuna, vacunasPendientes } from './vacunas/api';
-import { listarPlanes, extenderTrial, crearCheckout } from './saas/api';
+import {
+  actualizarPlan,
+  cambiarEstadoSuscripcion,
+  crearCheckout,
+  extenderTrial,
+  listarPlanes,
+} from './saas/api';
 import { crearInvitacion, aceptarInvitacion, listarMiembros, setBloqueoMiembro } from './tenant/api';
 
 describe('feature API layers (/v1)', () => {
@@ -38,12 +44,17 @@ describe('feature API layers (/v1)', () => {
     expect(await vacunasPendientes()).toBe(3);
   });
 
-  it('saas: planes, extender trial, checkout', async () => {
+  it('saas: planes, actualizar plan, suscripcion, checkout', async () => {
     api.get.mockResolvedValue({ data: [{ id: 'plan1' }] });
     expect(await listarPlanes()).toHaveLength(1);
+    api.patch.mockResolvedValue({ data: { id: 'plan1', nombre: 'Plan Pro' } });
+    await actualizarPlan('plan1', { nombre: 'Plan Pro', activo: false });
+    expect(api.patch).toHaveBeenCalledWith('/v1/planes/plan1', { nombre: 'Plan Pro', activo: false });
     api.post.mockResolvedValue({ data: { ok: true } });
     await extenderTrial('sub1', 10);
     expect(api.post).toHaveBeenCalledWith('/v1/suscripciones/sub1/extender-trial', { dias: 10 });
+    await cambiarEstadoSuscripcion('sub1', 'bloqueada_mora');
+    expect(api.patch).toHaveBeenCalledWith('/v1/suscripciones/sub1/estado', { estado: 'bloqueada_mora' });
     api.post.mockResolvedValueOnce({
       data: {
         reference: 'sub1',

@@ -93,6 +93,10 @@ export function entidadToDraft(entidad: BackofficeEntidad): EntidadDraft {
     telefono: entidad.telefono ?? '',
     emailContacto: entidad.emailContacto ?? '',
     logoUrl: entidad.logoUrl ?? '',
+    nit: entidad.nit ?? '',
+    razonSocial: entidad.razonSocial ?? '',
+    direccionFiscal: entidad.direccionFiscal ?? '',
+    regimenFiscal: entidad.regimenFiscal ?? '',
     estado: entidad.estado,
   };
 }
@@ -107,6 +111,10 @@ export function entidadPayload(input: EntidadDraft) {
     telefono: optionalText(input.telefono),
     emailContacto: optionalText(input.emailContacto),
     logoUrl: optionalText(input.logoUrl),
+    nit: optionalText(input.nit),
+    razonSocial: optionalText(input.razonSocial),
+    direccionFiscal: optionalText(input.direccionFiscal),
+    regimenFiscal: optionalText(input.regimenFiscal),
     estado: input.estado,
   };
 }

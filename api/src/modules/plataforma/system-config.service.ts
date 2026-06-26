@@ -4,15 +4,18 @@ import { FirebaseService } from '../../common/firebase/firebase.service';
 import { COLLECTIONS } from '../../common/firebase/collections';
 import { AuthUser } from '../../common/auth/auth-user.interface';
 import {
+  SYSTEM_CATALOG_CONFIG,
   SYSTEM_CONFIG,
   SYSTEM_CONFIG_DOC_ID,
   SYSTEM_CONFIG_KEYS,
   SYSTEM_OPERATIONAL_CONFIG,
+  SystemCatalogConfig,
   SystemConfig,
   SystemOperationalConfig,
 } from './system-config';
 import { AuditoriaService } from './auditoria.service';
 import { PHASE2_CAPABILITIES, Phase2Capability } from './phase2-capabilities';
+import type { VacunaCatalogoBase } from '../vacunas/catalogo-vacunas';
 
 export interface JobsLastRunStatus {
   ranAt?: string;
@@ -29,6 +32,7 @@ export interface JobsLastRunStatus {
 export interface SystemConfigPublicView {
   defaults: SystemConfig;
   operational: SystemOperationalConfig;
+  catalogoVacunasBase: VacunaCatalogoBase[];
   integrations: {
     email: {
       mode: 'mock' | 'provider_configured' | 'disabled';
@@ -58,6 +62,7 @@ export interface SystemConfigPublicView {
 }
 
 type SystemConfigStored = Partial<SystemConfig> &
+  Partial<SystemCatalogConfig> &
   Partial<SystemOperationalConfig> & {
     jobsLastRun?: JobsLastRunStatus;
   };
@@ -79,8 +84,13 @@ export class SystemConfigService {
     return this.mergeDefaults(stored);
   }
 
+  async obtenerCatalogoVacunasBase(): Promise<VacunaCatalogoBase[]> {
+    const stored = await this.leerPersistida();
+    return this.mergeCatalogo(stored).catalogoVacunasBase;
+  }
+
   async actualizar(
-    input: Partial<SystemConfig & SystemOperationalConfig>,
+    input: Partial<SystemConfig & SystemOperationalConfig & SystemCatalogConfig>,
     user: AuthUser,
   ): Promise<SystemConfigPublicView> {
     const payload = this.pickAllowed(input);
@@ -152,14 +162,18 @@ export class SystemConfigService {
   }
 
   private pickAllowed(
-    input: Partial<SystemConfig & SystemOperationalConfig>,
-  ): Partial<SystemConfig & SystemOperationalConfig> {
-    const payload: Partial<SystemConfig & SystemOperationalConfig> = {};
+    input: Partial<SystemConfig & SystemOperationalConfig & SystemCatalogConfig>,
+  ): Partial<SystemConfig & SystemOperationalConfig & SystemCatalogConfig> {
+    const payload: Partial<SystemConfig & SystemOperationalConfig & SystemCatalogConfig> = {};
     for (const key of SYSTEM_CONFIG_KEYS) {
       const value = input[key];
       if (typeof value === 'number' && Number.isFinite(value)) {
         payload[key] = value;
       }
+    }
+    const catalogo = this.normalizarCatalogo(input.catalogoVacunasBase);
+    if (catalogo) {
+      payload.catalogoVacunasBase = catalogo;
     }
     if (typeof input.schedulerAutoRunEnabled === 'boolean') {
       payload.schedulerAutoRunEnabled = input.schedulerAutoRunEnabled;
@@ -167,9 +181,49 @@ export class SystemConfigService {
     return payload;
   }
 
+  private mergeCatalogo(stored: SystemConfigStored): SystemCatalogConfig {
+    return {
+      catalogoVacunasBase:
+        this.normalizarCatalogo(stored.catalogoVacunasBase) ??
+        SYSTEM_CATALOG_CONFIG.catalogoVacunasBase,
+    };
+  }
+
+  private normalizarCatalogo(input: unknown): VacunaCatalogoBase[] | undefined {
+    if (!Array.isArray(input)) return undefined;
+    const especies = new Set(['perro', 'gato', 'ave', 'reptil', 'otro']);
+    const usados = new Set<string>();
+    const catalogo: VacunaCatalogoBase[] = [];
+    for (const item of input) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const record = item as Record<string, unknown>;
+      const codigo = typeof record.codigo === 'string' ? record.codigo.trim() : '';
+      const especie = typeof record.especie === 'string' ? record.especie.trim() : '';
+      const nombre = typeof record.nombre === 'string' ? record.nombre.trim() : '';
+      const descripcion = typeof record.descripcion === 'string' ? record.descripcion.trim() : '';
+      const intervalo = record.intervaloDias;
+      if (!codigo || usados.has(codigo) || !especies.has(especie) || !nombre || !descripcion) {
+        continue;
+      }
+      usados.add(codigo);
+      const out: VacunaCatalogoBase = {
+        codigo: codigo.slice(0, 80),
+        especie: especie as VacunaCatalogoBase['especie'],
+        nombre: nombre.slice(0, 120),
+        descripcion: descripcion.slice(0, 240),
+      };
+      if (typeof intervalo === 'number' && Number.isFinite(intervalo) && intervalo > 0) {
+        out.intervaloDias = Math.trunc(intervalo);
+      }
+      catalogo.push(out);
+    }
+    return catalogo.length > 0 ? catalogo : undefined;
+  }
+
   private toPublicView(stored: SystemConfigStored): SystemConfigPublicView {
     const defaults = this.mergeDefaults(stored);
     const operational = this.mergeOperational(stored);
+    const catalogo = this.mergeCatalogo(stored);
     const emailProviderConfigured = Boolean(
       process.env.SENDGRID_API_KEY ||
         (process.env.EMAIL_HOST && process.env.EMAIL_USER && process.env.EMAIL_PASS),
@@ -185,6 +239,7 @@ export class SystemConfigService {
     return {
       defaults,
       operational,
+      catalogoVacunasBase: catalogo.catalogoVacunasBase,
       integrations: {
         email: {
           mode: emailMock ? 'mock' : emailProviderConfigured ? 'provider_configured' : 'disabled',

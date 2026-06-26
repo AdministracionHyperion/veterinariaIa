@@ -220,11 +220,31 @@ Evidencia: `docs/qa/PDF_SCOPE_PHASE_5_ADMIN_SCOPE_20260626.md`.
 
 ### Fase 6 - P1: Super Admin, cobros, configuracion global y area tecnica
 
-Estado: PENDIENTE.
+Estado: PASS.
 
 Objetivo: completar backoffice operativo, area tecnica canonica, planes/precios, cartera/conciliacion, metricas globales, configuracion y logs.
 
 Commit esperado: `feat(superadmin): complete operational backoffice scope`.
+
+Cierre:
+
+- Super Admin edita entidades globales con NIT, razon social, direccion, pais, telefono, logo y datos fiscales.
+- Super Admin edita planes/precios/limites/asientos/trial/tipo/estado desde `/v1/planes/:id`.
+- Suscripciones ya no muestran acciones bloqueadas por placeholder: permiten extender trial, bloquear por mora y reactivar mediante `/v1/suscripciones`.
+- Pagos/cobros muestran cartera, conciliacion y recibos con datos locales de pagos/suscripciones sin tocar Wompi real.
+- Configuracion global incluye audio maximo, scheduler, umbrales, avisos y catalogo base de vacunas editable/auditado.
+- `/v1/vacunas/catalogo` y el panel clinico de vacunas consumen el catalogo efectivo de configuracion global.
+- Validaciones: API typecheck/lint/unit/build PASS; frontend typecheck/lint/tests PASS; `git diff --check` PASS.
+- `frontend npm run build`: `tsc`, guard comercial, Vite build y PWA PASS; `verify-prod-build` FAIL por env/flags production/Firebase ausentes. No se tocaron `.env`, secrets ni produccion.
+- Rules/emulator/E2E no se ejecutaron en Fase 6 porque no se modificaron reglas ni flujos E2E; quedan para Fase 8.
+
+Riesgos restantes:
+
+- `duracionMaximaAudioMinutos` esta editable/auditado, pero no se fuerza aun sobre grabaciones porque el contrato de audio no envia duracion real.
+- Conciliacion Wompi se limita a eventos/pagos locales y no consulta proveedor real por regla del loop.
+- Estados canonicos 1:1 de invitacion/vinculo y pruebas E2E de logs/retencion quedan para fases posteriores.
+
+Evidencia: `docs/qa/PDF_SCOPE_PHASE_6_SUPERADMIN_20260626.md`.
 
 ### Fase 7 - P1/P2: onboarding, perfil, notificaciones, metricas, dashboards y enmiendas
 
@@ -287,7 +307,7 @@ Rules/emuladores/E2E:
 | Fase 3 | PASS | `fix(clinical): enforce approve-only hc and server pdf flow` | `PDF_SCOPE_PHASE_3_CLINICAL_CORE_20260626.md` |
 | Fase 4 | PASS | `fix(security): close client rules and harden system jobs` | `PDF_SCOPE_PHASE_4_SECURITY_JOBS_20260626.md` |
 | Fase 5 | PASS | `feat(admin): complete veterinary and entity administration scope` | `PDF_SCOPE_PHASE_5_ADMIN_SCOPE_20260626.md` |
-| Fase 6 | PENDIENTE | Pendiente | - |
+| Fase 6 | PASS | `feat(superadmin): complete operational backoffice scope` | `PDF_SCOPE_PHASE_6_SUPERADMIN_20260626.md` |
 | Fase 7 | PENDIENTE | Pendiente | - |
 | Fase 8 | PENDIENTE | Pendiente | - |
 | Fase 9 | PENDIENTE | Pendiente | - |

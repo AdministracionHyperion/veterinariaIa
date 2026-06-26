@@ -91,6 +91,30 @@ function build() {
   return { svc, repo, pacientes, notificaciones };
 }
 
+function buildConCatalogoConfig() {
+  const repo = new FakeRepo();
+  const pacientes = new FakePacientes();
+  const notificaciones = { crear: jest.fn(async () => ({ id: 'n1' })) };
+  const systemConfig = {
+    obtenerCatalogoVacunasBase: jest.fn(async () => [
+      {
+        codigo: 'perro-rabia-custom',
+        especie: 'perro',
+        nombre: 'Rabia custom',
+        intervaloDias: 180,
+        descripcion: 'Refuerzo semestral custom.',
+      },
+    ]),
+  };
+  const svc = new VacunasService(
+    repo as unknown as VacunasRepository,
+    pacientes as unknown as PacientesService,
+    notificaciones as never,
+    systemConfig as never,
+  );
+  return { svc, repo, pacientes, notificaciones, systemConfig };
+}
+
 async function withSystemTime<T>(now: Date, action: () => Promise<T>): Promise<T> {
   jest.useFakeTimers();
   jest.setSystemTime(now);
@@ -128,6 +152,24 @@ describe('VacunasService', () => {
     expect(v.proximaDosis).toBe('2027-06-14');
     expect(v.aplicaciones).toEqual(['2026-06-14']);
     expect(v.estado).toBe('al_dia');
+  });
+
+  it('usa el catalogo editable de configuracion global para crear vacunas', async () => {
+    const { svc, systemConfig } = buildConCatalogoConfig();
+    const v = await svc.crear(
+      {
+        pacienteId: 'p1',
+        nombre: undefined as never,
+        catalogoCodigo: 'perro-rabia-custom',
+        aplicada: '2026-06-14',
+      },
+      user,
+    );
+
+    expect(systemConfig.obtenerCatalogoVacunasBase).toHaveBeenCalled();
+    expect(v.nombre).toBe('Rabia custom');
+    expect(v.intervaloDias).toBe(180);
+    expect(v.proximaDosis).toBe('2026-12-11');
   });
 
   it('crear rechaza paciente de otro tenant', async () => {

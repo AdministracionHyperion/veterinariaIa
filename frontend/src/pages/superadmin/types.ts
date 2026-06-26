@@ -29,6 +29,10 @@ export type EntidadDraft = {
   telefono: string;
   emailContacto: string;
   logoUrl: string;
+  nit: string;
+  razonSocial: string;
+  direccionFiscal: string;
+  regimenFiscal: string;
   estado: BackofficeEntidad['estado'];
 };
 
@@ -81,11 +85,14 @@ export interface SuperAdminLoadingState {
 
 export interface SuperAdminActionState {
   crearPlan?: boolean;
+  editarPlan?: boolean;
   crearEntidad?: boolean;
   editarEntidad?: boolean;
   crearSede?: boolean;
   editarSede?: boolean;
   cambiarBloqueo?: boolean;
   solicitudTecnica?: boolean;
+  cambiarSuscripcion?: boolean;
+  extenderTrial?: boolean;
   actualizarConfig?: boolean;
 }
