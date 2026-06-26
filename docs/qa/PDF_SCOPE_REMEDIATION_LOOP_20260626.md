@@ -1,0 +1,231 @@
+﻿# PDF Scope Remediation Loop - 2026-06-26
+
+Fuente principal: `C:\Users\pc\Downloads\Funcionalidades x rol (1).pdf`.
+
+Reporte base: `docs/qa/PDF_SCOPE_COMPLIANCE_AUDIT_20260626.md`.
+
+## Estado inicial
+
+| Item | Valor |
+|---|---|
+| Veredicto inicial | Cumple parcialmente |
+| Porcentaje inicial | 58% |
+| Rama base | `design/business-overview-visual-cleanup-vethos-20260621` |
+| Commit base | `5f5198f108dcf1d4c5029e64cb77f054de4f8457` |
+| Rama de trabajo | `codex/pdf-scope-compliance-loop-20260626` |
+| PDF existe | Si |
+| Reporte base existe | Si |
+| Deploy/push/merge | No ejecutados |
+| Produccion/secrets/.env | No tocados |
+
+Cambios preexistentes preservados y excluidos de commits del loop:
+
+- `docs/GUIA_DESPLIEGUE_PRODUCCION.md`
+- `.codex/`
+
+Nota de control: el reporte base `docs/qa/PDF_SCOPE_COMPLIANCE_AUDIT_20260626.md` estaba presente como artefacto QA local al iniciar este loop. Se mantiene como fuente obligatoria de backlog y se incluye en el commit inicial de QA para que la rama sea autocontenida.
+
+## Backlog por fase
+
+### Fase 0 - Preparacion y plan de ejecucion
+
+Estado: PASS.
+
+Objetivo: preparar rama local, confirmar insumos y convertir la auditoria en backlog ejecutable.
+
+Alcance:
+
+- Confirmar rama, commit, estado git, PDF y reporte base.
+- Crear rama `codex/pdf-scope-compliance-loop-20260626`.
+- Crear este archivo de control.
+- No modificar codigo funcional.
+- Commit local: `docs(qa): initialize pdf scope remediation loop`.
+
+Gate:
+
+- Rama correcta.
+- Reporte de loop creado.
+- Cambios preexistentes no incluidos.
+- Commit local creado con pathspec explicito.
+
+### Fase 1 - P0: frontend solo /v1 y cierre legacy
+
+Estado: PENDIENTE.
+
+P0 que cierra:
+
+- Frontend no cumple "solo /v1".
+- CRUD funcional de pacientes/consultas/brigadas puede caer a Firestore.
+- Aprobacion SOAP legacy no descuenta ni audita.
+- HC legacy por Cloud Function.
+- PDF cliente productivo.
+
+Archivos objetivo iniciales:
+
+- `frontend/src/lib/featureFlags.ts`
+- `frontend/src/features/pacientes/api.ts`
+- `frontend/src/features/consultas/data.ts`
+- `frontend/src/features/consultas/api.ts`
+- `frontend/src/features/consultas/hooks.ts`
+- `frontend/src/features/brigadas/api.ts`
+- `frontend/src/features/auth/hooks.tsx`
+- `frontend/src/pages/Perfil.tsx`
+- `frontend/src/pages/DetalleConsulta.tsx`
+- `frontend/src/lib/logoStorage.ts`
+- tests nuevos o actualizados en `frontend/src/**`
+
+Validaciones gate:
+
+- `npm run typecheck` en `frontend`
+- `npm run lint` en `frontend`
+- `npm run test:run` en `frontend`
+- `npm run build` en `frontend` si no requiere produccion
+- `rg` para confirmar que no hay writes funcionales legacy productivos
+
+Commit esperado: `fix(frontend): enforce v1 functional API paths`.
+
+### Fase 2 - P0: consumo/cobro v2 por cadena y plan owner
+
+Estado: PENDIENTE.
+
+P0 que cierra:
+
+- Consumo/cobro no sube de forma consistente por cadena.
+- `ConsumoService.scopeId()` usa scope legacy.
+- Aprobacion SOAP no usa resolver v2 en el servicio activo.
+
+Archivos objetivo iniciales:
+
+- `api/src/modules/saas/consumo.service.ts`
+- `api/src/modules/saas/consumo-v2.ts`
+- `api/src/modules/saas/pagos-plan-owner.ts`
+- `api/src/modules/saas/plan-limits.ts`
+- `api/src/modules/consultas/consultas.service.ts`
+- `api/src/modules/plataforma/system-jobs.service.ts`
+- `api/src/modules/plataforma/metricas.service.ts`
+- `api/src/modules/tenant/backoffice.service.ts`
+- tests en `api/test/unit/*consumo*`, `consultas.service.spec.ts`, `backoffice.service.spec.ts`, `plataforma.service.spec.ts`
+
+Validaciones gate:
+
+- `npm run typecheck` en `api`
+- `npm run lint` en `api`
+- `npm run test:unit` en `api`
+- `npm run build` en `api` si no requiere produccion
+
+Commit esperado: `fix(saas): connect v2 plan owner consumption chain`.
+
+### Fase 3 - P0: SOAP, Nro HC, PDF oficial y bloqueo read-only
+
+Estado: PENDIENTE.
+
+P0 que cierra:
+
+- Nro HC solo al aprobar.
+- PDF oficial server-side sin PDF cliente productivo.
+- Borrador no descuenta, aprobar descuenta exactamente 1.
+- Bloqueos por suscripcion/consumo en flujo clinico.
+- Functions legacy fuera del flujo productivo.
+
+Archivos objetivo iniciales:
+
+- `api/src/modules/consultas/*`
+- `api/src/modules/ia/*`
+- `frontend/src/features/consultas/*`
+- `frontend/src/pages/NuevaConsulta.tsx`
+- `frontend/src/pages/DetalleConsulta.tsx`
+- `functions/index.js`
+- `firestore.rules`
+- `storage.rules`
+
+Commit esperado: `fix(clinical): enforce approve-only hc and server pdf flow`.
+
+### Fase 4 - P0/P1: rules, auditoria y sistema automatico
+
+Estado: PENDIENTE.
+
+Objetivo: cerrar escrituras funcionales directas, harden storage, auditar disparadores y probar jobs internos idempotentes.
+
+Commit esperado: `fix(security): close client rules and harden system jobs`.
+
+### Fase 5 - P1: Admin Veterinaria y Admin Entidad
+
+Estado: PENDIENTE.
+
+Objetivo: completar sedes, equipo, plan heredado/propio, metricas, NIT/datos fiscales, freelancers, brigadas y consolidado.
+
+Commit esperado: `feat(admin): complete veterinary and entity administration scope`.
+
+### Fase 6 - P1: Super Admin, cobros, configuracion global y area tecnica
+
+Estado: PENDIENTE.
+
+Objetivo: completar backoffice operativo, area tecnica canonica, planes/precios, cartera/conciliacion, metricas globales, configuracion y logs.
+
+Commit esperado: `feat(superadmin): complete operational backoffice scope`.
+
+### Fase 7 - P1/P2: onboarding, perfil, notificaciones, metricas, dashboards y enmiendas
+
+Estado: PENDIENTE.
+
+Objetivo: cerrar experiencia transversal, email verification, inactividad, firma/foto, notificaciones con email transaccional, dashboards y enmiendas.
+
+Commit esperado: `feat(core): complete onboarding notifications dashboards and amendments`.
+
+### Fase 8 - E2E, emuladores, smoke multirol y regresion
+
+Estado: PENDIENTE.
+
+Objetivo: demostrar cumplimiento local sin produccion con tests, builds, rules/emulator si aplica, E2E/smoke multirol.
+
+Commit esperado: `test(qa): add multirole pdf scope smoke coverage`.
+
+### Fase 9 - Re-auditoria final contra PDF y cierre
+
+Estado: PENDIENTE.
+
+Objetivo: crear `docs/qa/PDF_SCOPE_COMPLIANCE_CLOSURE_20260626.md`, recalcular cumplimiento y cerrar loop.
+
+Commit esperado: `docs(qa): close pdf scope compliance remediation loop`.
+
+## Validaciones base por fase
+
+API:
+
+- `npm run typecheck`
+- `npm run lint`
+- `npm run test:unit`
+- `npm run build` si no requiere produccion
+
+Frontend:
+
+- `npm run typecheck`
+- `npm run lint`
+- `npm run test:run`
+- `npm run build` si no requiere produccion
+
+Repo:
+
+- `git diff --check`
+- `git status --short`
+- `rg` de restricciones de fase
+
+Rules/emuladores/E2E:
+
+- Solo si los scripts existen y corren local/emulator sin produccion.
+- Si no se ejecutan, documentar en cierre de fase.
+
+## Registro de fases
+
+| Fase | Estado | Commit | Evidencia |
+|---|---|---|---|
+| Fase 0 | PASS | `docs(qa): initialize pdf scope remediation loop` | `PDF_SCOPE_PHASE_0_PREPARATION_20260626.md` |
+| Fase 1 | PENDIENTE | Pendiente | - |
+| Fase 2 | PENDIENTE | Pendiente | - |
+| Fase 3 | PENDIENTE | Pendiente | - |
+| Fase 4 | PENDIENTE | Pendiente | - |
+| Fase 5 | PENDIENTE | Pendiente | - |
+| Fase 6 | PENDIENTE | Pendiente | - |
+| Fase 7 | PENDIENTE | Pendiente | - |
+| Fase 8 | PENDIENTE | Pendiente | - |
+| Fase 9 | PENDIENTE | Pendiente | - |
