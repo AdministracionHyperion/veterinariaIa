@@ -10,6 +10,7 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    testTimeout: 10000,
     css: false,
     // los e2e de Playwright viven fuera de src y los corre su propio runner
     exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**'],

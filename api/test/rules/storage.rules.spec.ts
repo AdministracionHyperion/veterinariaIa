@@ -6,11 +6,13 @@ import {
   initializeTestEnvironment,
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
+import { doc, setDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getBytes } from 'firebase/storage';
 
-const PROJECT_ID = 'vetia-storage-rules-test';
+const PROJECT_ID = 'vethosia-production';
 const RULES_PATH = path.resolve(__dirname, '../../../storage.rules');
-const hayEmulador = !!process.env.FIREBASE_STORAGE_EMULATOR_HOST;
+const hayEmulador =
+  !!process.env.FIREBASE_STORAGE_EMULATOR_HOST && !!process.env.FIRESTORE_EMULATOR_HOST;
 
 const describeIf = hayEmulador ? describe : describe.skip;
 
@@ -20,6 +22,22 @@ describeIf('storage.rules - aislamiento por tenant', () => {
   beforeAll(async () => {
     testEnv = await initializeTestEnvironment({
       projectId: PROJECT_ID,
+      firestore: {
+        rules: `
+          rules_version = '2';
+          service cloud.firestore {
+            match /databases/{database}/documents {
+              match /pacientes/{id} {
+                allow read: if request.auth != null;
+                allow write: if false;
+              }
+              match /{document=**} {
+                allow read, write: if false;
+              }
+            }
+          }
+        `,
+      },
       storage: { rules: fs.readFileSync(RULES_PATH, 'utf8') },
     });
   });
@@ -29,9 +47,15 @@ describeIf('storage.rules - aislamiento por tenant', () => {
   });
 
   beforeEach(async () => {
+    await testEnv.clearFirestore();
     await testEnv.clearStorage();
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
       const storage = ctx.storage();
+      await setDoc(doc(db, 'pacientes/pac1'), {
+        orgId: 'orgA',
+        veterinarioId: 'vetA',
+      });
       await uploadBytes(
         ref(storage, 'historiales/orgA/consulta-1.pdf'),
         new Uint8Array([37, 80, 68, 70]),
@@ -82,7 +106,7 @@ describeIf('storage.rules - aislamiento por tenant', () => {
 
   it('org-scoped: miembro de la org puede subir y leer', async () => {
     const storage = ctxOrg('vetA', 'orgA', 'vet').storage();
-    const objectRef = ref(storage, 'fotos-pacientes/orgA/pac1/foto-upload.png');
+    const objectRef = ref(storage, 'fotos-pacientes/orgA/pac1/foto.png');
     await assertSucceeds(
       uploadBytes(objectRef, png, { contentType: 'image/png' }),
     );
@@ -103,10 +127,26 @@ describeIf('storage.rules - aislamiento por tenant', () => {
     );
   });
 
-  it('legacy uid: dueño puede subir en ruta de dos segmentos', async () => {
+  it('org-scoped: no permite subir foto si el paciente no existe en la org', async () => {
+    const storage = ctxOrg('vetA', 'orgA', 'vet').storage();
+    const objectRef = ref(storage, 'fotos-pacientes/orgA/pac-inexistente/foto.png');
+    await assertFails(
+      uploadBytes(objectRef, png, { contentType: 'image/png' }),
+    );
+  });
+
+  it('org-scoped: no permite nombres arbitrarios ni svg', async () => {
+    const storage = ctxOrg('vetA', 'orgA', 'vet').storage();
+    const objectRef = ref(storage, 'fotos-pacientes/orgA/pac1/avatar.svg');
+    await assertFails(
+      uploadBytes(objectRef, png, { contentType: 'image/svg+xml' }),
+    );
+  });
+
+  it('legacy uid: no permite nuevas escrituras en ruta de dos segmentos', async () => {
     const storage = ctxOrg('vetA', 'orgA', 'vet').storage();
     const objectRef = ref(storage, 'fotos-pacientes/vetA/pac1');
-    await assertSucceeds(
+    await assertFails(
       uploadBytes(objectRef, png, { contentType: 'image/png' }),
     );
   });

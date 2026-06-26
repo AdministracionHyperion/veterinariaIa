@@ -43,19 +43,33 @@ service firebase.storage {
              && request.auth.token.orgId != null;
     }
 
-    function isPatientPhotoUpload() {
-      return request.resource.size < 10 * 1024 * 1024
-             && request.resource.contentType.matches('image/.*');
+    function patientBelongsToOrg(orgId, pacienteId) {
+      return firestore.exists(/databases/(default)/documents/pacientes/$(pacienteId))
+             && firestore.get(/databases/(default)/documents/pacientes/$(pacienteId)).data.orgId == orgId;
+    }
+
+    function isPatientPhotoName(fileName) {
+      return fileName.matches('foto\\.(jpg|jpeg|png|gif|webp|bmp|heic|heif)');
+    }
+
+    function isPatientPhotoUpload(fileName) {
+      return isPatientPhotoName(fileName)
+             && request.resource.size < 10 * 1024 * 1024
+             && request.resource.contentType.matches('image/(jpeg|jpg|png|gif|webp|bmp|heic|heif)');
     }
 
     function isSuperAdmin() {
-      return isSignedIn()
-             && (request.auth.token.role == 'superadmin'
-                 || request.auth.token.rol == 'superadmin');
+      return hasRole('superadmin');
     }
 
     function isLegacyAdmin() {
-      return request.auth.token.rol == 'admin';
+      return hasRole('admin');
+    }
+
+    function hasRole(roleName) {
+      return isSignedIn()
+             && ((('role' in request.auth.token) && request.auth.token.role == roleName)
+                 || (('rol' in request.auth.token) && request.auth.token.rol == roleName));
     }
 
     function isLogoUpload() {
@@ -66,30 +80,43 @@ service firebase.storage {
     function canManageEntidadLogo(entidadId) {
       return isSuperAdmin()
              || (isSignedIn()
-                 && (request.auth.token.role == 'admin_entidad' || isLegacyAdmin())
-                 && (request.auth.token.entidadId == entidadId
-                     || request.auth.token.accountId == entidadId
-                     || request.auth.token.orgId == entidadId));
+                 && (hasRole('admin_entidad') || isLegacyAdmin())
+                 && ((('entidadId' in request.auth.token)
+                      && request.auth.token.entidadId == entidadId)
+                     || (('accountId' in request.auth.token)
+                         && request.auth.token.accountId == entidadId)
+                     || (('orgId' in request.auth.token)
+                         && request.auth.token.orgId == entidadId)));
     }
 
     function canManageVeterinariaLogo(veterinariaId) {
       return isSuperAdmin()
              || (isSignedIn()
-                 && (request.auth.token.role == 'admin_veterinaria' || isLegacyAdmin())
-                 && (request.auth.token.veterinariaId == veterinariaId
-                     || request.auth.token.accountId == veterinariaId
-                     || request.auth.token.orgId == veterinariaId));
+                 && (hasRole('admin_veterinaria') || isLegacyAdmin())
+                 && ((('veterinariaId' in request.auth.token)
+                      && request.auth.token.veterinariaId == veterinariaId)
+                     || (('accountId' in request.auth.token)
+                         && request.auth.token.accountId == veterinariaId)
+                     || (('orgId' in request.auth.token)
+                         && request.auth.token.orgId == veterinariaId)));
     }
 
     // Fotos de pacientes (org-scoped): fotos-pacientes/{orgId}/{pacienteId}/{fileName}
     match /fotos-pacientes/{orgId}/{pacienteId}/{fileName} {
-      allow read: if hasOrgClaim() && tokenOrg() == orgId;
-      allow write: if hasOrgClaim() && tokenOrg() == orgId && isPatientPhotoUpload();
-      allow delete: if hasOrgClaim() && tokenOrg() == orgId;
+      allow read: if hasOrgClaim()
+                  && tokenOrg() == orgId
+                  && patientBelongsToOrg(orgId, pacienteId);
+      allow create, update: if hasOrgClaim()
+                            && tokenOrg() == orgId
+                            && patientBelongsToOrg(orgId, pacienteId)
+                            && isPatientPhotoUpload(fileName);
+      allow delete: if hasOrgClaim()
+                    && tokenOrg() == orgId
+                    && patientBelongsToOrg(orgId, pacienteId);
     }
 
     // Legacy uid-scoped (sin subcarpeta de archivo): fotos-pacientes/{uid}/{pacienteId}
-    // Compatibilidad con datos viejos; lectura tambien para miembros de la org del paciente.
+    // Compatibilidad de lectura con datos viejos; nuevas escrituras pasan por org-scoped.
     match /fotos-pacientes/{userId}/{pacienteId} {
       allow read: if isSignedIn() && (
         request.auth.uid == userId
@@ -97,10 +124,7 @@ service firebase.storage {
             && firestore.get(/databases/(default)/documents/pacientes/$(pacienteId)).data.orgId
                == tokenOrg())
       );
-      allow write: if isSignedIn()
-                   && request.auth.uid == userId
-                   && isPatientPhotoUpload();
-      allow delete: if isSignedIn() && request.auth.uid == userId;
+      allow write, delete: if false;
     }
 
     // Logos de cuentas: subida directa desde consola admin, con URL final persistida via API.

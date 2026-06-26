@@ -179,11 +179,23 @@ Evidencia: `docs/qa/PDF_SCOPE_PHASE_3_CLINICAL_CORE_20260626.md`.
 
 ### Fase 4 - P0/P1: rules, auditoria y sistema automatico
 
-Estado: PENDIENTE.
+Estado: PASS.
 
 Objetivo: cerrar escrituras funcionales directas, harden storage, auditar disparadores y probar jobs internos idempotentes.
 
 Commit esperado: `fix(security): close client rules and harden system jobs`.
+
+Cierre:
+
+- Firestore Rules cierran escrituras cliente para `pacientes`, `consultas`, `citas`, `vacunas`, `enmiendas` y `brigadas`; las lecturas tenant/vet quedan preservadas.
+- Storage Rules mantienen PDFs cliente bloqueados, cierran nuevas escrituras legacy en `fotos-pacientes/{uid}/{pacienteId}` y validan fotos org-scoped contra paciente existente, tenant, nombre y content-type.
+- Jobs internos `POST /v1/sistema/jobs/run` siguen protegidos por `WorkerGuard`; se verificaron disparadores de suscripciones, citas, vacunas, consumo 80/100/reset e invitaciones expiradas con tests unitarios e idempotencia.
+- Auditoria backend-only mantiene retencion >= 12 meses y cubre aprobacion SOAP, PDF/canales, pagos/webhooks, cambios SaaS, backoffice y area tecnica. Login/logout exhaustivo queda para Fase 7 con sesion/inactividad.
+- `frontend/vitest.config.ts` fija `testTimeout: 10000` para que `npm run test:run` sea reproducible en la suite jsdom completa.
+- Validaciones: API typecheck/lint/unit/build PASS; rules/emulator PASS; frontend typecheck/lint/tests PASS; `git diff --check` PASS.
+- `frontend npm run build` no se ejecuto porque el script exige verificacion live production/Firebase/API; no se inyectaron secrets ni se modifico `.env`.
+
+Evidencia: `docs/qa/PDF_SCOPE_PHASE_4_SECURITY_JOBS_20260626.md`.
 
 ### Fase 5 - P1: Admin Veterinaria y Admin Entidad
 
@@ -260,7 +272,7 @@ Rules/emuladores/E2E:
 | Fase 1 | PASS | `fix(frontend): enforce v1 functional API paths` | `PDF_SCOPE_PHASE_1_FRONTEND_V1_20260626.md` |
 | Fase 2 | PASS | `fix(saas): connect v2 plan owner consumption chain` | `PDF_SCOPE_PHASE_2_CONSUMPTION_CHAIN_20260626.md` |
 | Fase 3 | PASS | `fix(clinical): enforce approve-only hc and server pdf flow` | `PDF_SCOPE_PHASE_3_CLINICAL_CORE_20260626.md` |
-| Fase 4 | PENDIENTE | Pendiente | - |
+| Fase 4 | PASS | `fix(security): close client rules and harden system jobs` | `PDF_SCOPE_PHASE_4_SECURITY_JOBS_20260626.md` |
 | Fase 5 | PENDIENTE | Pendiente | - |
 | Fase 6 | PENDIENTE | Pendiente | - |
 | Fase 7 | PENDIENTE | Pendiente | - |
