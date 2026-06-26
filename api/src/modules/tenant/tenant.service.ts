@@ -44,6 +44,10 @@ export interface EntidadDoc {
   telefono?: string | null;
   emailContacto?: string | null;
   logoUrl?: string | null;
+  nit?: string | null;
+  razonSocial?: string | null;
+  direccionFiscal?: string | null;
+  regimenFiscal?: string | null;
   estado: 'activa' | 'inactiva';
   legacyOrgId?: string | null;
   planOwnerType: 'entidad';
@@ -61,6 +65,10 @@ export interface VeterinariaDoc {
   telefono?: string | null;
   emailContacto?: string | null;
   logoUrl?: string | null;
+  nit?: string | null;
+  razonSocial?: string | null;
+  direccionFiscal?: string | null;
+  regimenFiscal?: string | null;
   orgId?: string | null;
   legacyOrgId?: string | null;
   entidadId?: string | null;
@@ -82,6 +90,10 @@ export interface UpsertVeterinariaInput {
   telefono?: string | null;
   emailContacto?: string | null;
   logoUrl?: string | null;
+  nit?: string | null;
+  razonSocial?: string | null;
+  direccionFiscal?: string | null;
+  regimenFiscal?: string | null;
   orgId?: string | null;
   legacyOrgId?: string | null;
   entidadId?: string | null;
@@ -323,6 +335,10 @@ export class TenantService {
       telefono: input.telefono ?? undefined,
       emailContacto: input.emailContacto ?? undefined,
       logoUrl: input.logoUrl ?? undefined,
+      nit: input.nit ?? undefined,
+      razonSocial: input.razonSocial ?? undefined,
+      direccionFiscal: input.direccionFiscal ?? undefined,
+      regimenFiscal: input.regimenFiscal ?? undefined,
       orgId: input.orgId ?? input.legacyOrgId ?? undefined,
       legacyOrgId: input.legacyOrgId ?? input.orgId ?? undefined,
       entidadId: input.entidadId ?? undefined,
@@ -471,6 +487,10 @@ export class TenantService {
       telefono: str(data.telefono) ?? null,
       emailContacto: str(data.emailContacto) ?? str(data.email) ?? str(data.correo) ?? null,
       logoUrl: str(data.logoUrl) ?? str(data.logo) ?? null,
+      nit: str(data.nit) ?? null,
+      razonSocial: str(data.razonSocial) ?? null,
+      direccionFiscal: str(data.direccionFiscal) ?? null,
+      regimenFiscal: str(data.regimenFiscal) ?? null,
       orgId: str(data.orgId) ?? str(data.legacyOrgId) ?? null,
       legacyOrgId: str(data.legacyOrgId) ?? str(data.orgId) ?? null,
       entidadId: str(data.entidadId) ?? null,

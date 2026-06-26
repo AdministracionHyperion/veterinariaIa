@@ -41,6 +41,7 @@ export type AccionAuditada =
   | 'organizacion.editar'
   | 'veterinaria.crear'
   | 'veterinaria.editar'
+  | 'veterinaria.vincular_entidad'
   | 'brigada.crear'
   | 'brigada.editar'
   | 'brigada.atencion_crear'

@@ -54,6 +54,10 @@ const veterinariaFormInicial = {
   telefono: '',
   emailContacto: '',
   logoUrl: '',
+  nit: '',
+  razonSocial: '',
+  direccionFiscal: '',
+  regimenFiscal: '',
 };
 
 const AdminVeterinaria: React.FC = () => {
@@ -101,6 +105,10 @@ const AdminVeterinaria: React.FC = () => {
       telefono: data.telefono ?? '',
       emailContacto: data.emailContacto ?? '',
       logoUrl: data.logoUrl ?? '',
+      nit: data.nit ?? '',
+      razonSocial: data.razonSocial ?? '',
+      direccionFiscal: data.direccionFiscal ?? '',
+      regimenFiscal: data.regimenFiscal ?? '',
     });
   }, [veterinaria.data]);
 
@@ -134,6 +142,9 @@ const AdminVeterinaria: React.FC = () => {
         telefono: campoOpcional(formVeterinaria.telefono),
         emailContacto: campoOpcional(formVeterinaria.emailContacto),
         logoUrl: campoOpcional(formVeterinaria.logoUrl),
+        razonSocial: campoOpcional(formVeterinaria.razonSocial),
+        direccionFiscal: campoOpcional(formVeterinaria.direccionFiscal),
+        regimenFiscal: campoOpcional(formVeterinaria.regimenFiscal),
       });
     },
     onSuccess: () => {
@@ -308,6 +319,27 @@ const AdminVeterinaria: React.FC = () => {
                 value={formVeterinaria.logoUrl}
                 onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, logoUrl: value }))}
               />
+              <CampoClinica
+                label="NIT"
+                value={formVeterinaria.nit}
+                onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, nit: value }))}
+                disabled
+              />
+              <CampoClinica
+                label="Razon social"
+                value={formVeterinaria.razonSocial}
+                onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, razonSocial: value }))}
+              />
+              <CampoClinica
+                label="Direccion fiscal"
+                value={formVeterinaria.direccionFiscal}
+                onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, direccionFiscal: value }))}
+              />
+              <CampoClinica
+                label="Regimen fiscal"
+                value={formVeterinaria.regimenFiscal}
+                onChange={(value) => setFormVeterinaria((prev) => ({ ...prev, regimenFiscal: value }))}
+              />
               <label className="grid gap-1 text-sm font-semibold text-slate-700">
                 Subir logo
                 <input
@@ -405,6 +437,9 @@ const AdminVeterinaria: React.FC = () => {
                     {m.email ?? m.uid} - <strong>{m.role ?? m.rol}</strong>
                   </span>
                   <span className={estado.className}>{estado.label}</span>
+                  <span className="mt-1 block text-xs text-slate-500">
+                    Ultimo acceso {formatoUltimoAcceso(m.ultimoAcceso)}
+                  </span>
                 </div>
                 <Button
                   variant="ghost"
@@ -546,6 +581,7 @@ function CampoClinica({
   type = 'text',
   required = false,
   ariaLabel,
+  disabled = false,
 }: {
   label: string;
   ariaLabel?: string;
@@ -553,6 +589,7 @@ function CampoClinica({
   onChange: (value: string) => void;
   type?: string;
   required?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <label className="grid gap-1 text-sm font-semibold text-slate-700">
@@ -562,9 +599,14 @@ function CampoClinica({
         aria-label={ariaLabel ?? label}
         value={value}
         required={required}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none transition focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
+        className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal outline-none transition disabled:bg-slate-50 disabled:text-slate-500 focus:border-[#0F6E56] focus:ring-2 focus:ring-[#0F6E56]/15"
       />
     </label>
   );
+}
+
+function formatoUltimoAcceso(value?: string | null): string {
+  return value ? value.slice(0, 10) : 'sin registrar';
 }

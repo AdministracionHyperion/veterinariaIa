@@ -96,6 +96,10 @@ describe('AdminVeterinaria', () => {
       telefono: '+57 300 111 2233',
       emailContacto: 'contacto@clinicanorte.com',
       logoUrl: 'https://cdn.test/clinica-norte.png',
+      nit: '901111222-3',
+      razonSocial: 'Clinica Norte SAS',
+      direccionFiscal: 'Calle Fiscal 5',
+      regimenFiscal: 'Simplificado',
       estado: 'activa',
       planOwnerType: 'entidad',
       planOwnerId: 'ent_1',
@@ -113,6 +117,7 @@ describe('AdminVeterinaria', () => {
         role: 'veterinario',
         veterinariaId: 'vetclin_1',
         estado: 'activo',
+        ultimoAcceso: '2026-06-18T00:00:00.000Z',
         bloqueado: false,
       },
     ]);
@@ -172,7 +177,10 @@ describe('AdminVeterinaria', () => {
     expect(screen.getByDisplayValue('+57 300 111 2233')).toBeInTheDocument();
     expect(screen.getByDisplayValue('contacto@clinicanorte.com')).toBeInTheDocument();
     expect(screen.getByDisplayValue('https://cdn.test/clinica-norte.png')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('901111222-3')).toBeDisabled();
+    expect(screen.getByDisplayValue('Clinica Norte SAS')).toBeInTheDocument();
     expect(await screen.findByText(/vet1@clinica\.com/)).toBeInTheDocument();
+    expect(screen.getByText(/Ultimo acceso 2026-06-18/i)).toBeInTheDocument();
     expect(screen.getByText('Activo')).toBeInTheDocument();
     expect(screen.getByText(/Consolidado cl[ií]nica/i)).toBeInTheDocument();
     expect(screen.getAllByText('4/10').length).toBeGreaterThan(0);
@@ -208,6 +216,9 @@ describe('AdminVeterinaria', () => {
         telefono: '+57 300 111 2233',
         emailContacto: 'contacto@clinicanorte.com',
         logoUrl: null,
+        razonSocial: 'Clinica Norte SAS',
+        direccionFiscal: 'Calle Fiscal 5',
+        regimenFiscal: 'Simplificado',
       });
     });
   });

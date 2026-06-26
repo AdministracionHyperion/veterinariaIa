@@ -22,6 +22,10 @@ export interface BackofficeEntidad {
   telefono?: string | null;
   emailContacto?: string | null;
   logoUrl?: string | null;
+  nit?: string | null;
+  razonSocial?: string | null;
+  direccionFiscal?: string | null;
+  regimenFiscal?: string | null;
   estado: 'activa' | 'inactiva';
   legacyOrgId?: string | null;
   planOwnerType?: 'entidad';
@@ -37,6 +41,10 @@ export interface BackofficeVeterinaria {
   telefono?: string | null;
   emailContacto?: string | null;
   logoUrl?: string | null;
+  nit?: string | null;
+  razonSocial?: string | null;
+  direccionFiscal?: string | null;
+  regimenFiscal?: string | null;
   orgId?: string | null;
   legacyOrgId?: string | null;
   entidadId?: string | null;
@@ -51,6 +59,7 @@ export interface BackofficeMiembro {
   id: string;
   uid: string;
   email?: string | null;
+  ultimoAcceso?: string | null;
   orgId?: string;
   rol: 'superadmin' | 'admin' | 'vet' | 'asistente';
   role?: 'superadmin' | 'admin_entidad' | 'admin_veterinaria' | 'veterinario';
@@ -92,7 +101,19 @@ export interface BackofficeAuditoria {
 export type BackofficeEntidadInput = Partial<
   Pick<
     BackofficeEntidad,
-    'nombre' | 'tipo' | 'direccion' | 'ciudad' | 'pais' | 'telefono' | 'emailContacto' | 'logoUrl' | 'estado'
+    | 'nombre'
+    | 'tipo'
+    | 'nit'
+    | 'razonSocial'
+    | 'direccionFiscal'
+    | 'regimenFiscal'
+    | 'direccion'
+    | 'ciudad'
+    | 'pais'
+    | 'telefono'
+    | 'emailContacto'
+    | 'logoUrl'
+    | 'estado'
   >
 >;
 
@@ -130,7 +151,19 @@ export const actualizarEntidadBackoffice = async (
   input: Partial<
     Pick<
       BackofficeEntidad,
-      'nombre' | 'tipo' | 'direccion' | 'ciudad' | 'pais' | 'telefono' | 'emailContacto' | 'logoUrl' | 'estado'
+      | 'nombre'
+      | 'tipo'
+      | 'nit'
+      | 'razonSocial'
+      | 'direccionFiscal'
+      | 'regimenFiscal'
+      | 'direccion'
+      | 'ciudad'
+      | 'pais'
+      | 'telefono'
+      | 'emailContacto'
+      | 'logoUrl'
+      | 'estado'
     >
   >,
 ): Promise<BackofficeEntidad | null> => {
@@ -152,6 +185,10 @@ export const crearVeterinariaBackoffice = async (input: {
   telefono?: string | null;
   emailContacto?: string | null;
   logoUrl?: string | null;
+  nit?: string | null;
+  razonSocial?: string | null;
+  direccionFiscal?: string | null;
+  regimenFiscal?: string | null;
   planOwnerType?: 'veterinaria' | 'entidad';
 }): Promise<BackofficeVeterinaria> => {
   const res = await apiClient.post<BackofficeVeterinaria>('/v1/backoffice/veterinarias', input);
@@ -168,11 +205,33 @@ export const actualizarVeterinariaBackoffice = async (
   input: Partial<
     Pick<
       BackofficeVeterinaria,
-      'nombre' | 'direccion' | 'ciudad' | 'pais' | 'telefono' | 'emailContacto' | 'logoUrl' | 'estado'
+      | 'nombre'
+      | 'nit'
+      | 'razonSocial'
+      | 'direccionFiscal'
+      | 'regimenFiscal'
+      | 'direccion'
+      | 'ciudad'
+      | 'pais'
+      | 'telefono'
+      | 'emailContacto'
+      | 'logoUrl'
+      | 'estado'
     >
   >,
 ): Promise<BackofficeVeterinaria> => {
   const res = await apiClient.patch<BackofficeVeterinaria>(`/v1/backoffice/veterinarias/${id}`, input);
+  return res.data;
+};
+
+export const vincularVeterinariaExistenteBackoffice = async (
+  id: string,
+  input: { entidadId?: string } = {},
+): Promise<BackofficeVeterinaria> => {
+  const res = await apiClient.post<BackofficeVeterinaria>(
+    `/v1/backoffice/veterinarias/${id}/vincular-entidad`,
+    input,
+  );
   return res.data;
 };
 

@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { validate } from 'class-validator';
 import { AuthUser } from '../../src/common/auth/auth-user.interface';
 import { COLLECTIONS } from '../../src/common/firebase/collections';
@@ -10,6 +10,7 @@ import {
   ActualizarVeterinariaBackofficeDto,
   CrearEntidadBackofficeDto,
   CrearVeterinariaBackofficeDto,
+  VincularVeterinariaExistenteDto,
 } from '../../src/modules/tenant/dto/backoffice.dto';
 import { TenantService } from '../../src/modules/tenant/tenant.service';
 import { fakeFirebase } from './saas.fakes';
@@ -80,6 +81,10 @@ function build() {
     telefono: '+57 300 100 2000',
     emailContacto: 'contacto@entidadnorte.com',
     logoUrl: 'https://cdn.test/entidad-norte.png',
+    nit: '900123456-7',
+    razonSocial: 'Entidad Norte SAS',
+    direccionFiscal: 'Avenida Fiscal 10',
+    regimenFiscal: 'Responsable IVA',
     estado: 'activa',
     planOwnerId: 'ent_1',
   });
@@ -96,6 +101,10 @@ function build() {
     telefono: '+57 300 111 2233',
     emailContacto: 'contacto@clinicanorte.com',
     logoUrl: 'https://cdn.test/clinica-norte.png',
+    nit: '901111222-3',
+    razonSocial: 'Clinica Norte SAS',
+    direccionFiscal: 'Calle Fiscal 5',
+    regimenFiscal: 'Simplificado',
     orgId: 'orgA',
     legacyOrgId: 'orgA',
     entidadId: 'ent_1',
@@ -154,6 +163,7 @@ function build() {
     planOwnerType: 'entidad',
     planOwnerId: 'ent_1',
     estado: 'activo',
+    ultimoAcceso: '2026-06-18T00:00:00.000Z',
   });
   fs.store.set(`${COLLECTIONS.miembros}/m_vet2`, {
     uid: 'vet2',
@@ -245,6 +255,9 @@ describe('BackofficeService', () => {
     );
     const miembros = await svc.listarMiembros(adminVeterinaria);
     expect(miembros.map((m) => m.id)).not.toContain('m_vet2');
+    expect(miembros.find((m) => m.id === 'm_vet1')).toMatchObject({
+      ultimoAcceso: '2026-06-18T00:00:00.000Z',
+    });
   });
 
   it('admin entidad ve solo su cadena', async () => {
@@ -533,6 +546,10 @@ describe('BackofficeService', () => {
         telefono: '+57 301 333 4455',
         emailContacto: 'operaciones@entidadnorte.com',
         logoUrl: null,
+        nit: '900999888-1',
+        razonSocial: 'Entidad Norte Operaciones SAS',
+        direccionFiscal: 'Carrera Fiscal 8',
+        regimenFiscal: 'Gran contribuyente',
       }),
     ).resolves.toMatchObject({
       id: 'ent_1',
@@ -544,6 +561,10 @@ describe('BackofficeService', () => {
       telefono: '+57 301 333 4455',
       emailContacto: 'operaciones@entidadnorte.com',
       logoUrl: null,
+      nit: '900999888-1',
+      razonSocial: 'Entidad Norte Operaciones SAS',
+      direccionFiscal: 'Carrera Fiscal 8',
+      regimenFiscal: 'Gran contribuyente',
     });
 
     expect(fs.store.get(`${COLLECTIONS.entidades}/ent_1`)).toMatchObject({
@@ -555,6 +576,10 @@ describe('BackofficeService', () => {
       telefono: '+57 301 333 4455',
       emailContacto: 'operaciones@entidadnorte.com',
       logoUrl: null,
+      nit: '900999888-1',
+      razonSocial: 'Entidad Norte Operaciones SAS',
+      direccionFiscal: 'Carrera Fiscal 8',
+      regimenFiscal: 'Gran contribuyente',
     });
     expect([...fs.store.values()].some((v) => v.accion === 'organizacion.editar')).toBe(true);
   });
@@ -611,6 +636,8 @@ describe('BackofficeService', () => {
       pais: 'Colombia',
       telefono: '+57 302 444 5566',
       emailContacto: 'centro@entidadnorte.com',
+      nit: '901333444-5',
+      razonSocial: 'Clinica Centro SAS',
       planOwnerType: 'entidad',
     });
 
@@ -621,6 +648,8 @@ describe('BackofficeService', () => {
       pais: 'Colombia',
       telefono: '+57 302 444 5566',
       emailContacto: 'centro@entidadnorte.com',
+      nit: '901333444-5',
+      razonSocial: 'Clinica Centro SAS',
       entidadId: 'ent_1',
       planOwnerType: 'entidad',
       planOwnerId: 'ent_1',
@@ -631,18 +660,60 @@ describe('BackofficeService', () => {
         nombre: 'Clinica Centro 24h',
         ciudad: 'Barranquilla',
         estado: 'inactiva',
+        razonSocial: 'Clinica Centro 24h SAS',
+        direccionFiscal: 'Calle Fiscal Centro',
       }),
     ).resolves.toMatchObject({
       id: 'vetclin_3',
       nombre: 'Clinica Centro 24h',
       ciudad: 'Barranquilla',
       estado: 'inactiva',
+      razonSocial: 'Clinica Centro 24h SAS',
+      direccionFiscal: 'Calle Fiscal Centro',
     });
     expect(fs.store.get(`${COLLECTIONS.veterinarias}/vetclin_3`)).toMatchObject({
       nombre: 'Clinica Centro 24h',
       ciudad: 'Barranquilla',
       estado: 'inactiva',
+      razonSocial: 'Clinica Centro 24h SAS',
+      direccionFiscal: 'Calle Fiscal Centro',
     });
+  });
+
+  it('admin entidad vincula una veterinaria existente y hereda plan maestro', async () => {
+    const { svc, fs } = build();
+    fs.store.set(`${COLLECTIONS.veterinarias}/vetclin_ind`, {
+      nombre: 'Clinica Independiente',
+      orgId: 'orgInd',
+      legacyOrgId: 'orgInd',
+      planOwnerType: 'veterinaria',
+      planOwnerId: 'vetclin_ind',
+      accountId: 'vetclin_ind',
+      estado: 'activa',
+    });
+
+    await expect(svc.vincularVeterinariaExistente(adminEntidad, 'vetclin_ind', {})).resolves.toMatchObject({
+      id: 'vetclin_ind',
+      entidadId: 'ent_1',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+    });
+    expect(fs.store.get(`${COLLECTIONS.veterinarias}/vetclin_ind`)).toMatchObject({
+      entidadId: 'ent_1',
+      planOwnerType: 'entidad',
+      planOwnerId: 'ent_1',
+    });
+    expect([...fs.store.values()].some((v) => v.accion === 'veterinaria.vincular_entidad')).toBe(true);
+
+    await expect(
+      svc.vincularVeterinariaExistente(adminEntidad, 'vetclin_2', {}),
+    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      svc.vincularVeterinariaExistente(adminEntidad, 'vetclin_ind', { entidadId: 'ent_2' }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      svc.vincularVeterinariaExistente(veterinario, 'vetclin_ind', {}),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('valida email de contacto en DTO de creacion de sede', async () => {
@@ -815,6 +886,9 @@ describe('BackofficeService', () => {
         telefono: '+57 301 222 3344',
         emailContacto: 'operaciones@clinicanorte.com',
         logoUrl: null,
+        razonSocial: 'Clinica Norte Operaciones SAS',
+        direccionFiscal: 'Carrera Fiscal Norte',
+        regimenFiscal: 'Comun',
       }),
     ).resolves.toMatchObject({
       id: 'vetclin_1',
@@ -825,6 +899,9 @@ describe('BackofficeService', () => {
       telefono: '+57 301 222 3344',
       emailContacto: 'operaciones@clinicanorte.com',
       logoUrl: null,
+      razonSocial: 'Clinica Norte Operaciones SAS',
+      direccionFiscal: 'Carrera Fiscal Norte',
+      regimenFiscal: 'Comun',
     });
 
     expect(fs.store.get(`${COLLECTIONS.veterinarias}/vetclin_1`)).toMatchObject({
@@ -835,8 +912,15 @@ describe('BackofficeService', () => {
       telefono: '+57 301 222 3344',
       emailContacto: 'operaciones@clinicanorte.com',
       logoUrl: null,
+      razonSocial: 'Clinica Norte Operaciones SAS',
+      direccionFiscal: 'Carrera Fiscal Norte',
+      regimenFiscal: 'Comun',
     });
     expect([...fs.store.values()].some((v) => v.accion === 'veterinaria.editar')).toBe(true);
+
+    await expect(
+      svc.actualizarVeterinaria(adminVeterinaria, 'vetclin_1', { nit: '901999888-1' }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
 
     await expect(
       svc.actualizarVeterinaria(adminVeterinaria, 'vetclin_2', { nombre: 'Clinica Ajena' }),
@@ -856,6 +940,20 @@ describe('BackofficeService', () => {
       direccion: 'Calle 1',
       emailContacto: null,
       logoUrl: null,
+    });
+    await expect(validate(valid)).resolves.toHaveLength(0);
+  });
+
+  it('valida DTO de vinculacion de veterinaria existente', async () => {
+    const invalid = Object.assign(new VincularVeterinariaExistenteDto(), {
+      entidadId: 'x'.repeat(121),
+    });
+    await expect(validate(invalid)).resolves.toEqual(
+      expect.arrayContaining([expect.objectContaining({ property: 'entidadId' })]),
+    );
+
+    const valid = Object.assign(new VincularVeterinariaExistenteDto(), {
+      entidadId: 'ent_1',
     });
     await expect(validate(valid)).resolves.toHaveLength(0);
   });

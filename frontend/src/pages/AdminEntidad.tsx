@@ -27,6 +27,7 @@ import {
   listarVeterinariasBackoffice,
   obtenerEntidadBackoffice,
   setBloqueoMiembroBackoffice,
+  vincularVeterinariaExistenteBackoffice,
   type BackofficeConsumo,
   type BackofficeEntidad,
   type BackofficeMiembro,
@@ -57,6 +58,10 @@ type EntidadForm = {
   telefono: string;
   emailContacto: string;
   logoUrl: string;
+  nit: string;
+  razonSocial: string;
+  direccionFiscal: string;
+  regimenFiscal: string;
 };
 
 type SedeForm = {
@@ -120,8 +125,13 @@ const AdminEntidad: React.FC = () => {
     telefono: '',
     emailContacto: '',
     logoUrl: '',
+    nit: '',
+    razonSocial: '',
+    direccionFiscal: '',
+    regimenFiscal: '',
   });
   const [nuevaSede, setNuevaSede] = useState({ nombre: '', ciudad: '' });
+  const [sedeExistenteId, setSedeExistenteId] = useState('');
   const [sedesForm, setSedesForm] = useState<Record<string, SedeForm>>({});
   const [emailsSede, setEmailsSede] = useState<Record<string, string>>({});
   const [emailFreelance, setEmailFreelance] = useState('');
@@ -168,6 +178,10 @@ const AdminEntidad: React.FC = () => {
       telefono: textOrEmpty(entidad.data.telefono),
       emailContacto: textOrEmpty(entidad.data.emailContacto),
       logoUrl: textOrEmpty(entidad.data.logoUrl),
+      nit: textOrEmpty(entidad.data.nit),
+      razonSocial: textOrEmpty(entidad.data.razonSocial),
+      direccionFiscal: textOrEmpty(entidad.data.direccionFiscal),
+      regimenFiscal: textOrEmpty(entidad.data.regimenFiscal),
     });
   }, [entidad.data]);
 
@@ -217,6 +231,10 @@ const AdminEntidad: React.FC = () => {
         telefono: nullableText(formEntidad.telefono),
         emailContacto: nullableText(formEntidad.emailContacto),
         logoUrl: nullableText(formEntidad.logoUrl),
+        nit: nullableText(formEntidad.nit),
+        razonSocial: nullableText(formEntidad.razonSocial),
+        direccionFiscal: nullableText(formEntidad.direccionFiscal),
+        regimenFiscal: nullableText(formEntidad.regimenFiscal),
       }),
     onSuccess: () => {
       setError('');
@@ -267,6 +285,17 @@ const AdminEntidad: React.FC = () => {
       qc.invalidateQueries({ queryKey: ['backoffice-veterinarias', scopeKey] });
     },
     onError: (e) => setError(getErrorMessage(e, 'No se pudo guardar la sede.')),
+  });
+
+  const vincularSedeExistente = useMutation({
+    mutationFn: () =>
+      vincularVeterinariaExistenteBackoffice(sedeExistenteId.trim(), entidadId ? { entidadId } : {}),
+    onSuccess: () => {
+      setSedeExistenteId('');
+      setError('');
+      qc.invalidateQueries({ queryKey: ['backoffice-veterinarias', scopeKey] });
+    },
+    onError: (e) => setError(getErrorMessage(e, 'No se pudo vincular la sede existente.')),
   });
 
   const invitarSede = useMutation({
@@ -500,6 +529,8 @@ const AdminEntidad: React.FC = () => {
               </div>
               <div className="mt-5 grid gap-3">
                 <EntityFact label="Tipo" value={formEntidad.tipo || 'Sin clasificar'} />
+                <EntityFact label="NIT" value={formEntidad.nit || 'Sin NIT'} />
+                <EntityFact label="Razon social" value={formEntidad.razonSocial || 'Sin razon social'} />
                 <EntityFact label="Contacto" value={formEntidad.emailContacto || 'Sin correo'} />
                 <EntityFact label="Teléfono" value={formEntidad.telefono || 'Sin teléfono'} />
               </div>
@@ -534,6 +565,30 @@ const AdminEntidad: React.FC = () => {
                     ))}
                   </select>
                 </label>
+                <CampoEntidad
+                  label="NIT"
+                  ariaLabel="NIT de la entidad"
+                  value={formEntidad.nit}
+                  onChange={(value) => setFormEntidad((actual) => ({ ...actual, nit: value }))}
+                />
+                <CampoEntidad
+                  label="Razon social"
+                  ariaLabel="Razon social de la entidad"
+                  value={formEntidad.razonSocial}
+                  onChange={(value) => setFormEntidad((actual) => ({ ...actual, razonSocial: value }))}
+                />
+                <CampoEntidad
+                  label="Direccion fiscal"
+                  ariaLabel="Direccion fiscal de la entidad"
+                  value={formEntidad.direccionFiscal}
+                  onChange={(value) => setFormEntidad((actual) => ({ ...actual, direccionFiscal: value }))}
+                />
+                <CampoEntidad
+                  label="Regimen fiscal"
+                  ariaLabel="Regimen fiscal de la entidad"
+                  value={formEntidad.regimenFiscal}
+                  onChange={(value) => setFormEntidad((actual) => ({ ...actual, regimenFiscal: value }))}
+                />
                 <CampoEntidad
                   label="Dirección principal"
                   ariaLabel="Direccion principal"
@@ -628,6 +683,24 @@ const AdminEntidad: React.FC = () => {
             <PlusCircle className="h-4 w-4" />
             Crear sede
           </Button>
+          </div>
+          <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <input
+              aria-label="ID de sede existente"
+              placeholder="ID de veterinaria existente"
+              value={sedeExistenteId}
+              onChange={(e) => setSedeExistenteId(e.target.value)}
+              className={inputClass}
+            />
+            <Button
+              className="min-h-11"
+              variant="ghost"
+              onClick={() => vincularSedeExistente.mutate()}
+              disabled={demoSession || !sedeExistenteId.trim() || vincularSedeExistente.isPending}
+              title={demoSession ? DEMO_ACTION_HINT : undefined}
+            >
+              Vincular sede existente
+            </Button>
           </div>
         </div>
         {(veterinarias.data ?? []).length === 0 && !veterinarias.isLoading && (

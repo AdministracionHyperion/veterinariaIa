@@ -12,6 +12,7 @@ const {
   mockActualizarEntidadBackoffice,
   mockCrearVeterinariaBackoffice,
   mockActualizarVeterinariaBackoffice,
+  mockVincularVeterinariaExistenteBackoffice,
   mockListarVeterinariasBackoffice,
   mockListarMiembrosBackoffice,
   mockListarConsumosBackoffice,
@@ -26,6 +27,7 @@ const {
   mockActualizarEntidadBackoffice: vi.fn(),
   mockCrearVeterinariaBackoffice: vi.fn(),
   mockActualizarVeterinariaBackoffice: vi.fn(),
+  mockVincularVeterinariaExistenteBackoffice: vi.fn(),
   mockListarVeterinariasBackoffice: vi.fn(),
   mockListarMiembrosBackoffice: vi.fn(),
   mockListarConsumosBackoffice: vi.fn(),
@@ -48,6 +50,7 @@ vi.mock('../features/backoffice/api', () => ({
   actualizarEntidadBackoffice: mockActualizarEntidadBackoffice,
   crearVeterinariaBackoffice: mockCrearVeterinariaBackoffice,
   actualizarVeterinariaBackoffice: mockActualizarVeterinariaBackoffice,
+  vincularVeterinariaExistenteBackoffice: mockVincularVeterinariaExistenteBackoffice,
   listarVeterinariasBackoffice: mockListarVeterinariasBackoffice,
   listarMiembrosBackoffice: mockListarMiembrosBackoffice,
   listarConsumosBackoffice: mockListarConsumosBackoffice,
@@ -100,6 +103,10 @@ describe('AdminEntidad', () => {
       telefono: '+57 300 100 2000',
       emailContacto: 'contacto@entidadnorte.com',
       logoUrl: 'https://cdn.test/entidad.png',
+      nit: '900123456-7',
+      razonSocial: 'Entidad Norte SAS',
+      direccionFiscal: 'Avenida Fiscal 10',
+      regimenFiscal: 'Responsable IVA',
       estado: 'activa',
       planOwnerId: 'ent_1',
     });
@@ -111,6 +118,7 @@ describe('AdminEntidad', () => {
       estado: 'activa',
     });
     mockActualizarVeterinariaBackoffice.mockResolvedValue({ id: 'vetclin_1', nombre: 'Clinica Norte Editada' });
+    mockVincularVeterinariaExistenteBackoffice.mockResolvedValue({ id: 'vetclin_existente', nombre: 'Sede existente' });
     mockListarVeterinariasBackoffice.mockResolvedValue([
       {
         id: 'vetclin_1',
@@ -254,8 +262,28 @@ describe('AdminEntidad', () => {
           telefono: '+57 300 100 2000',
           emailContacto: 'operaciones@entidadnorte.com',
           logoUrl: 'https://cdn.test/entidad.png',
+          nit: '900123456-7',
+          razonSocial: 'Entidad Norte SAS',
+          direccionFiscal: 'Avenida Fiscal 10',
+          regimenFiscal: 'Responsable IVA',
         }),
       );
+    });
+  });
+
+  it('vincula una sede existente a la entidad activa', async () => {
+    renderAdminEntidad();
+
+    fireEvent.click(await screen.findByRole('tab', { name: /sedes/i }));
+    fireEvent.change(screen.getByLabelText('ID de sede existente'), {
+      target: { value: 'vetclin_existente' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /vincular sede existente/i }));
+
+    await waitFor(() => {
+      expect(mockVincularVeterinariaExistenteBackoffice).toHaveBeenCalledWith('vetclin_existente', {
+        entidadId: 'ent_1',
+      });
     });
   });
 

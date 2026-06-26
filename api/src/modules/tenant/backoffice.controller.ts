@@ -7,6 +7,7 @@ import {
   ActualizarVeterinariaBackofficeDto,
   CrearEntidadBackofficeDto,
   CrearVeterinariaBackofficeDto,
+  VincularVeterinariaExistenteDto,
 } from './dto/backoffice.dto';
 import { BackofficeService } from './backoffice.service';
 
@@ -70,6 +71,15 @@ export class BackofficeController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.backoffice.actualizarVeterinaria(user, id, dto);
+  }
+
+  @Post('veterinarias/:id/vincular-entidad')
+  vincularVeterinariaExistente(
+    @Param('id') id: string,
+    @Body() dto: VincularVeterinariaExistenteDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.backoffice.vincularVeterinariaExistente(user, id, dto);
   }
 
   @Get('miembros')

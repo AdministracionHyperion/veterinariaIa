@@ -36,6 +36,20 @@ export interface ConsolidadoVeterinaria {
   citasProgramadas: number;
 }
 
+export interface CensoAnimal {
+  total: number;
+  porEspecie: ConteoPorClave[];
+  porCiudad: ConteoPorClave[];
+}
+
+export interface BrigadasMetricas {
+  planificadas: number;
+  enCurso: number;
+  finalizadas: number;
+  atenciones: number;
+  pacientesUnicos: number;
+}
+
 export interface Metricas {
   alcance: 'global' | 'entidad' | 'veterinaria' | 'individual';
   periodo: { desde?: string; hasta?: string; consumo: string };
@@ -63,6 +77,10 @@ export interface Metricas {
   distribucionEspecies: ConteoPorClave[];
   consumoIaPorVeterinario: ConsumoPorVeterinario[];
   consolidadoVeterinarias: ConsolidadoVeterinaria[];
+  coberturaTerritorial: ConteoPorClave[];
+  vacunacionPorZona: ConteoPorClave[];
+  censoAnimal: CensoAnimal;
+  brigadas: BrigadasMetricas;
 }
 
 export interface PeriodoMetricas {
@@ -83,13 +101,16 @@ export class MetricasService {
   async resumen(user: AuthUser, periodo: PeriodoMetricas = {}): Promise<Metricas> {
     const alcance = this.alcanceDe(user);
     const consumoPeriodo = periodoActual(periodo.hoy ?? new Date());
-    const [pacientesAll, consultasAll, citasAll, vacunasAll, consumosAll] = await Promise.all([
-      this.listarColeccion(COLLECTIONS.pacientes),
-      this.listarColeccion(COLLECTIONS.consultas),
-      this.listarColeccion(COLLECTIONS.citas),
-      this.listarColeccion(COLLECTIONS.vacunas),
-      this.listarColeccion(COLLECTIONS.consumos),
-    ]);
+    const [pacientesAll, consultasAll, citasAll, vacunasAll, consumosAll, brigadasAll, atencionesBrigadaAll] =
+      await Promise.all([
+        this.listarColeccion(COLLECTIONS.pacientes),
+        this.listarColeccion(COLLECTIONS.consultas),
+        this.listarColeccion(COLLECTIONS.citas),
+        this.listarColeccion(COLLECTIONS.vacunas),
+        this.listarColeccion(COLLECTIONS.consumos),
+        this.listarColeccion(COLLECTIONS.brigadas),
+        this.listarColeccion(COLLECTIONS.brigadaAtenciones),
+      ]);
 
     const pacientes = pacientesAll.filter((r) => this.visiblePara(user, alcance, r.data));
     const consultas = consultasAll
@@ -105,6 +126,12 @@ export class MetricasService {
     const consumos = consumosAll
       .filter((r) => this.visibleConsumo(user, alcance, r.data))
       .filter((r) => this.str(r.data.periodo) === consumoPeriodo || !this.str(r.data.periodo));
+    const brigadas = brigadasAll
+      .filter((r) => this.visiblePara(user, alcance, r.data))
+      .filter((r) => this.enPeriodo(r.data, periodo));
+    const atencionesBrigada = atencionesBrigadaAll
+      .filter((r) => this.visiblePara(user, alcance, r.data))
+      .filter((r) => this.enPeriodo(r.data, periodo));
 
     const consultasAprobadas = consultas.filter((r) => r.data.estado === 'aprobada');
     const soapGenerados = consultas.filter((r) => this.tieneSoap(r.data)).length;
@@ -140,6 +167,10 @@ export class MetricasService {
       distribucionEspecies: this.distribucionEspecies(pacientes),
       consumoIaPorVeterinario: this.consumoPorVeterinario(consumos),
       consolidadoVeterinarias: this.consolidadoVeterinarias(pacientes, consultas, vacunas, citas),
+      coberturaTerritorial: this.coberturaTerritorial([...pacientes, ...citas, ...brigadas]),
+      vacunacionPorZona: this.vacunacionPorZona(vacunas, pacientes),
+      censoAnimal: this.censoAnimal(pacientes),
+      brigadas: this.resumenBrigadas(brigadas, atencionesBrigada),
     };
   }
 
@@ -365,6 +396,81 @@ export class MetricasService {
     return this.topCounts(counts, 12);
   }
 
+  private censoAnimal(pacientes: Registro[]): CensoAnimal {
+    const porCiudad = new Map<string, number>();
+    for (const paciente of pacientes) {
+      const ciudad = this.ciudadDe(paciente.data) ?? 'sin_ciudad';
+      porCiudad.set(ciudad, (porCiudad.get(ciudad) ?? 0) + 1);
+    }
+    return {
+      total: pacientes.length,
+      porEspecie: this.distribucionEspecies(pacientes),
+      porCiudad: this.topCounts(porCiudad, 12),
+    };
+  }
+
+  private coberturaTerritorial(registros: Registro[]): ConteoPorClave[] {
+    const counts = new Map<string, number>();
+    for (const { data } of registros) {
+      const ciudad = this.ciudadDe(data);
+      if (!ciudad) continue;
+      counts.set(ciudad, (counts.get(ciudad) ?? 0) + 1);
+    }
+    return this.topCounts(counts, 12);
+  }
+
+  private vacunacionPorZona(vacunas: Registro[], pacientes: Registro[]): ConteoPorClave[] {
+    const pacientesPorId = new Map(pacientes.map((p) => [p.id, p.data] as const));
+    const counts = new Map<string, number>();
+    for (const { data } of vacunas) {
+      const pacienteId = this.str(data.pacienteId);
+      const ciudad = this.ciudadDe(data) ?? (pacienteId ? this.ciudadDe(pacientesPorId.get(pacienteId)) : undefined);
+      const clave = ciudad ?? 'sin_ciudad';
+      counts.set(clave, (counts.get(clave) ?? 0) + 1);
+    }
+    return this.topCounts(counts, 12);
+  }
+
+  private resumenBrigadas(brigadas: Registro[], atenciones: Registro[]): BrigadasMetricas {
+    const atencionesPorBrigada = new Map<string, Registro[]>();
+    for (const atencion of atenciones) {
+      const brigadaId = this.str(atencion.data.brigadaId) ?? 'sin_brigada';
+      const actuales = atencionesPorBrigada.get(brigadaId) ?? [];
+      actuales.push(atencion);
+      atencionesPorBrigada.set(brigadaId, actuales);
+    }
+
+    let atencionesTotal = 0;
+    const pacientes = new Set<string>();
+    for (const brigada of brigadas) {
+      const registradas = atencionesPorBrigada.get(brigada.id) ?? [];
+      if (registradas.length > 0) {
+        atencionesTotal += registradas.length;
+      } else {
+        atencionesTotal +=
+          this.num(brigada.data.totalAtenciones) ??
+          this.num(brigada.data.atencionesCount) ??
+          this.num(brigada.data.totalConsultas) ??
+          0;
+      }
+      for (const pacienteId of this.stringArray(brigada.data.pacienteIds)) {
+        pacientes.add(pacienteId);
+      }
+    }
+    for (const atencion of atenciones) {
+      const pacienteId = this.str(atencion.data.pacienteId);
+      if (pacienteId) pacientes.add(pacienteId);
+    }
+
+    return {
+      planificadas: brigadas.filter((r) => r.data.estado === 'planificada').length,
+      enCurso: brigadas.filter((r) => r.data.estado === 'en_curso').length,
+      finalizadas: brigadas.filter((r) => r.data.estado === 'finalizada').length,
+      atenciones: atencionesTotal,
+      pacientesUnicos: pacientes.size,
+    };
+  }
+
   private consumoPorVeterinario(consumos: Registro[]): ConsumoPorVeterinario[] {
     const grouped = new Map<string, { usados: number; limite: number; bloqueado: boolean }>();
     for (const { data } of consumos) {
@@ -428,6 +534,20 @@ export class MetricasService {
 
   private scopeVeterinaria(data: Record<string, unknown>): string | undefined {
     return this.str(data.veterinariaId) ?? this.str(data.accountId) ?? this.str(data.orgId);
+  }
+
+  private ciudadDe(data: Record<string, unknown> | undefined): string | undefined {
+    if (!data) return undefined;
+    const ubicacion = data.ubicacion && typeof data.ubicacion === 'object'
+      ? (data.ubicacion as Record<string, unknown>)
+      : undefined;
+    return (
+      this.str(data.ciudad) ??
+      this.str(data.municipio) ??
+      this.str(data.zona) ??
+      this.str(ubicacion?.ciudad) ??
+      this.str(ubicacion?.municipio)
+    );
   }
 
   private topCounts(counts: Map<string, number>, limit: number): ConteoPorClave[] {

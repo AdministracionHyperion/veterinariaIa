@@ -199,11 +199,24 @@ Evidencia: `docs/qa/PDF_SCOPE_PHASE_4_SECURITY_JOBS_20260626.md`.
 
 ### Fase 5 - P1: Admin Veterinaria y Admin Entidad
 
-Estado: PENDIENTE.
+Estado: PASS.
 
 Objetivo: completar sedes, equipo, plan heredado/propio, metricas, NIT/datos fiscales, freelancers, brigadas y consolidado.
 
 Commit esperado: `feat(admin): complete veterinary and entity administration scope`.
+
+Cierre:
+
+- Admin Veterinaria expone datos fiscales de la clinica; NIT queda visible pero no editable para roles no superadmin; razon social, direccion fiscal y regimen fiscal se guardan por `/v1/backoffice`.
+- Admin Veterinaria muestra ultimo acceso de miembros cuando existe, mantiene activar/desactivar con bloqueo self-disable y conserva consumo por veterinario/scope.
+- Admin Entidad guarda NIT y datos fiscales de la entidad, crea sedes y ahora vincula veterinarias existentes mediante `POST /v1/backoffice/veterinarias/:id/vincular-entidad`.
+- Vincular sede existente migra `planOwnerType/planOwnerId` a entidad, hereda plan maestro, audita `veterinaria.vincular_entidad` y bloquea cross-tenant.
+- Metricas agregan cobertura territorial, vacunacion por zona, censo animal y resumen de brigadas/atenciones desde colecciones reales, respetando scope por entidad/veterinaria.
+- Validaciones: API typecheck/lint/unit/build PASS; frontend typecheck/lint/tests PASS; `git diff --check` PASS.
+- `frontend npm run build` no se ejecuto porque el script incluye verificacion live production/Firebase/API; no se inyectaron secrets ni se modifico `.env`.
+- Rules/emulator/E2E no se ejecutaron en Fase 5 porque no se modificaron reglas ni flujos E2E; quedan para Fase 8.
+
+Evidencia: `docs/qa/PDF_SCOPE_PHASE_5_ADMIN_SCOPE_20260626.md`.
 
 ### Fase 6 - P1: Super Admin, cobros, configuracion global y area tecnica
 
@@ -273,7 +286,7 @@ Rules/emuladores/E2E:
 | Fase 2 | PASS | `fix(saas): connect v2 plan owner consumption chain` | `PDF_SCOPE_PHASE_2_CONSUMPTION_CHAIN_20260626.md` |
 | Fase 3 | PASS | `fix(clinical): enforce approve-only hc and server pdf flow` | `PDF_SCOPE_PHASE_3_CLINICAL_CORE_20260626.md` |
 | Fase 4 | PASS | `fix(security): close client rules and harden system jobs` | `PDF_SCOPE_PHASE_4_SECURITY_JOBS_20260626.md` |
-| Fase 5 | PENDIENTE | Pendiente | - |
+| Fase 5 | PASS | `feat(admin): complete veterinary and entity administration scope` | `PDF_SCOPE_PHASE_5_ADMIN_SCOPE_20260626.md` |
 | Fase 6 | PENDIENTE | Pendiente | - |
 | Fase 7 | PENDIENTE | Pendiente | - |
 | Fase 8 | PENDIENTE | Pendiente | - |

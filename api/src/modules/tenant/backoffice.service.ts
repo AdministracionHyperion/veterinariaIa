@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { AuthUser, Rol, RolV2 } from '../../common/auth/auth-user.interface';
 import { COLLECTIONS, periodoActual } from '../../common/firebase/collections';
@@ -11,6 +17,7 @@ import {
   ActualizarVeterinariaBackofficeDto,
   CrearEntidadBackofficeDto,
   CrearVeterinariaBackofficeDto,
+  VincularVeterinariaExistenteDto,
 } from './dto/backoffice.dto';
 
 export type BackofficeRol = 'superadmin' | 'admin_entidad' | 'admin_veterinaria' | 'veterinario';
@@ -29,6 +36,7 @@ export interface BackofficeMiembro extends MiembroDoc {
   id: string;
   bloqueado: boolean;
   email?: string | null;
+  ultimoAcceso?: string | null;
 }
 
 export interface BackofficeConsumo {
@@ -91,6 +99,10 @@ export class BackofficeService {
     const payload = stripUndefined({
       nombre: dto.nombre,
       tipo: dto.tipo,
+      nit: dto.nit,
+      razonSocial: dto.razonSocial,
+      direccionFiscal: dto.direccionFiscal,
+      regimenFiscal: dto.regimenFiscal,
       direccion: dto.direccion,
       ciudad: dto.ciudad,
       pais: dto.pais,
@@ -132,6 +144,10 @@ export class BackofficeService {
     const payload = stripUndefined({
       nombre: dto.nombre,
       tipo: dto.tipo,
+      nit: dto.nit,
+      razonSocial: dto.razonSocial,
+      direccionFiscal: dto.direccionFiscal,
+      regimenFiscal: dto.regimenFiscal,
       direccion: dto.direccion,
       ciudad: dto.ciudad,
       pais: dto.pais,
@@ -172,6 +188,10 @@ export class BackofficeService {
       id: snap.id,
       nombre: str(data.nombre) ?? 'Entidad',
       tipo: parseTipoEntidad(data.tipo) ?? null,
+      nit: str(data.nit) ?? null,
+      razonSocial: str(data.razonSocial) ?? null,
+      direccionFiscal: str(data.direccionFiscal) ?? null,
+      regimenFiscal: str(data.regimenFiscal) ?? null,
       direccion: str(data.direccion) ?? null,
       ciudad: str(data.ciudad) ?? null,
       pais: str(data.pais) ?? null,
@@ -195,6 +215,10 @@ export class BackofficeService {
     const payload = stripUndefined({
       nombre: dto.nombre,
       tipo: dto.tipo,
+      nit: dto.nit,
+      razonSocial: dto.razonSocial,
+      direccionFiscal: dto.direccionFiscal,
+      regimenFiscal: dto.regimenFiscal,
       direccion: dto.direccion,
       ciudad: dto.ciudad,
       pais: dto.pais,
@@ -274,6 +298,10 @@ export class BackofficeService {
       telefono: dto.telefono,
       emailContacto: dto.emailContacto,
       logoUrl: dto.logoUrl,
+      nit: dto.nit,
+      razonSocial: dto.razonSocial,
+      direccionFiscal: dto.direccionFiscal,
+      regimenFiscal: dto.regimenFiscal,
       entidadId: entidadId ?? null,
       orgId: rol === 'superadmin' ? entidadDestino?.legacyOrgId ?? null : user.orgId ?? null,
       legacyOrgId: rol === 'superadmin' ? entidadDestino?.legacyOrgId ?? null : user.orgId ?? null,
@@ -299,8 +327,16 @@ export class BackofficeService {
     const actual = await this.tenant.obtenerVeterinaria(id);
     if (!actual) throw new NotFoundException('Veterinaria no encontrada.');
     this.assertPuedeOperarVeterinaria(user, actual);
+    const rol = this.rolCanonico(user);
+    if (rol !== 'superadmin' && dto.nit !== undefined && (dto.nit ?? null) !== (actual.nit ?? null)) {
+      throw new ForbiddenException('Solo Super Admin puede modificar el NIT de una veterinaria.');
+    }
     const payload = stripUndefined({
       nombre: dto.nombre,
+      nit: rol === 'superadmin' ? dto.nit : undefined,
+      razonSocial: dto.razonSocial,
+      direccionFiscal: dto.direccionFiscal,
+      regimenFiscal: dto.regimenFiscal,
       direccion: dto.direccion,
       ciudad: dto.ciudad,
       pais: dto.pais,
@@ -320,6 +356,59 @@ export class BackofficeService {
         meta: { entidadId: actual.entidadId ?? null },
       });
     }
+    const updated = await this.tenant.obtenerVeterinaria(id);
+    if (!updated) throw new NotFoundException('Veterinaria no encontrada.');
+    return updated;
+  }
+
+  async vincularVeterinariaExistente(
+    user: AuthUser,
+    id: string,
+    dto: VincularVeterinariaExistenteDto = {},
+  ): Promise<VeterinariaDoc> {
+    const rol = this.rolCanonico(user);
+    if (rol !== 'admin_entidad' && rol !== 'superadmin') {
+      throw new ForbiddenException('Tu rol no permite vincular veterinarias existentes.');
+    }
+
+    const entidadId = rol === 'superadmin' ? dto.entidadId : user.entidadId ?? user.orgId ?? undefined;
+    if (!entidadId) {
+      throw new BadRequestException('Vincular una sede existente requiere entidadId objetivo.');
+    }
+    if (rol === 'admin_entidad' && dto.entidadId && dto.entidadId !== entidadId) {
+      throw new ForbiddenException('No puedes vincular sedes a otra entidad.');
+    }
+
+    const actual = await this.tenant.obtenerVeterinaria(id);
+    if (!actual) throw new NotFoundException('Veterinaria no encontrada.');
+    if (actual.entidadId && actual.entidadId !== entidadId) {
+      throw new ConflictException('La veterinaria ya pertenece a otra entidad.');
+    }
+
+    let entidadDestino = await this.obtenerEntidadPorId(entidadId);
+    if (!entidadDestino && rol === 'admin_entidad') {
+      entidadDestino = await this.obtenerEntidadActual(user);
+    }
+    if (!entidadDestino) throw new NotFoundException('Entidad objetivo no encontrada.');
+
+    const legacyOrgId = entidadDestino.legacyOrgId ?? user.orgId ?? actual.legacyOrgId ?? actual.orgId ?? null;
+    const payload = stripUndefined({
+      entidadId,
+      orgId: actual.orgId ?? legacyOrgId ?? undefined,
+      legacyOrgId: actual.legacyOrgId ?? legacyOrgId ?? undefined,
+      planOwnerType: 'entidad' as const,
+      planOwnerId: entidadId,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    await this.firebase.firestore.collection(COLLECTIONS.veterinarias).doc(id).set(payload, { merge: true });
+    await this.auditoria.registrar({
+      accion: 'veterinaria.vincular_entidad',
+      actorUid: user.uid,
+      orgId: user.orgId ?? legacyOrgId,
+      recurso: id,
+      meta: { entidadId },
+    });
+
     const updated = await this.tenant.obtenerVeterinaria(id);
     if (!updated) throw new NotFoundException('Veterinaria no encontrada.');
     return updated;
@@ -563,6 +652,10 @@ export class BackofficeService {
       id: doc.id,
       nombre: str(data.nombre) ?? 'Entidad',
       tipo: parseTipoEntidad(data.tipo) ?? null,
+      nit: str(data.nit) ?? null,
+      razonSocial: str(data.razonSocial) ?? null,
+      direccionFiscal: str(data.direccionFiscal) ?? null,
+      regimenFiscal: str(data.regimenFiscal) ?? null,
       direccion: str(data.direccion) ?? null,
       ciudad: str(data.ciudad) ?? null,
       pais: str(data.pais) ?? null,
@@ -592,6 +685,10 @@ export class BackofficeService {
       telefono: str(data.telefono) ?? null,
       emailContacto: str(data.emailContacto) ?? str(data.email) ?? str(data.correo) ?? null,
       logoUrl: str(data.logoUrl) ?? str(data.logo) ?? null,
+      nit: str(data.nit) ?? null,
+      razonSocial: str(data.razonSocial) ?? null,
+      direccionFiscal: str(data.direccionFiscal) ?? null,
+      regimenFiscal: str(data.regimenFiscal) ?? null,
       orgId: str(data.orgId) ?? str(data.legacyOrgId) ?? null,
       legacyOrgId: str(data.legacyOrgId) ?? str(data.orgId) ?? null,
       entidadId: str(data.entidadId) ?? null,
@@ -619,6 +716,12 @@ export class BackofficeService {
       orgId: str(data.orgId),
       rol,
       role: parseRolV2(data.role),
+      ultimoAcceso:
+        fechaIso(data.ultimoAcceso) ??
+        fechaIso(data.lastLoginAt) ??
+        fechaIso(data.lastSignInTime) ??
+        fechaIso(data.ultimoAccesoEn) ??
+        null,
       accountType: parseAccountType(data.accountType),
       accountId: str(data.accountId),
       entidadId: str(data.entidadId),
@@ -697,6 +800,19 @@ function str(value: unknown): string | undefined {
 
 function num(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function fechaIso(value: unknown): string | undefined {
+  if (typeof value === 'string' && value.trim().length > 0) return value;
+  if (value instanceof Date) return value.toISOString();
+  if (value && typeof value === 'object') {
+    const maybeTimestamp = value as { toDate?: () => Date };
+    if (typeof maybeTimestamp.toDate === 'function') {
+      const date = maybeTimestamp.toDate();
+      if (date instanceof Date && !Number.isNaN(date.getTime())) return date.toISOString();
+    }
+  }
+  return undefined;
 }
 
 function parseRol(value: unknown): Rol | undefined {

@@ -549,6 +549,132 @@ describe('MetricasService', () => {
     });
   });
 
+  it('calcula cobertura, censo, vacunacion por zona y brigadas por scope de entidad', async () => {
+    const { fb, fs } = fakeFirebase();
+    const adminEnt: AuthUser = {
+      uid: 'adminEnt',
+      orgId: 'orgA',
+      rol: 'admin',
+      role: 'admin_entidad',
+      accountType: 'entidad',
+      accountId: 'ent_1',
+      entidadId: 'ent_1',
+    };
+
+    fs.store.set('pacientes/p1', {
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+      veterinariaId: 'vetclin_1',
+      especie: 'perro',
+      ciudad: 'Bogota',
+    });
+    fs.store.set('pacientes/p2', {
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+      veterinariaId: 'vetclin_2',
+      especie: 'gato',
+      ciudad: 'Cali',
+    });
+    fs.store.set('pacientes/p3', {
+      orgId: 'orgA',
+      entidadId: 'ent_2',
+      veterinariaId: 'vetclin_3',
+      especie: 'ave',
+      ciudad: 'Bogota',
+    });
+    fs.store.set('vacunas/v1', {
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+      veterinariaId: 'vetclin_1',
+      pacienteId: 'p1',
+      proximaDosis: '2999-01-01',
+    });
+    fs.store.set('vacunas/v2', {
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+      veterinariaId: 'vetclin_2',
+      pacienteId: 'p2',
+      proximaDosis: '2999-01-01',
+    });
+    fs.store.set('brigadas/b1', {
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+      estado: 'planificada',
+      fecha: '2026-06-20T10:00:00Z',
+      ubicacion: { ciudad: 'Bogota' },
+    });
+    fs.store.set('brigadas/b2', {
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+      estado: 'en_curso',
+      fecha: '2026-06-21T10:00:00Z',
+      ubicacion: { ciudad: 'Cali' },
+    });
+    fs.store.set('brigadas/b3', {
+      orgId: 'orgA',
+      entidadId: 'ent_2',
+      estado: 'finalizada',
+      fecha: '2026-06-21T10:00:00Z',
+      ubicacion: { ciudad: 'Medellin' },
+    });
+    fs.store.set('brigadaAtenciones/a1', {
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+      brigadaId: 'b1',
+      pacienteId: 'p1',
+      veterinarioId: 'vet1',
+      fechaHora: '2026-06-20T10:30:00Z',
+    });
+    fs.store.set('brigadaAtenciones/a2', {
+      orgId: 'orgA',
+      entidadId: 'ent_1',
+      brigadaId: 'b2',
+      pacienteId: 'p2',
+      veterinarioId: 'vet2',
+      fechaHora: '2026-06-21T10:30:00Z',
+    });
+    fs.store.set('brigadaAtenciones/a3', {
+      orgId: 'orgA',
+      entidadId: 'ent_2',
+      brigadaId: 'b3',
+      pacienteId: 'p3',
+      veterinarioId: 'vet3',
+      fechaHora: '2026-06-21T10:30:00Z',
+    });
+
+    const svc = new MetricasService(fb);
+
+    await expect(svc.resumen(adminEnt, { hoy: new Date('2026-06-18T00:00:00Z') })).resolves.toMatchObject({
+      alcance: 'entidad',
+      censoAnimal: {
+        total: 2,
+        porEspecie: expect.arrayContaining([
+          { clave: 'perro', total: 1 },
+          { clave: 'gato', total: 1 },
+        ]),
+        porCiudad: expect.arrayContaining([
+          { clave: 'Bogota', total: 1 },
+          { clave: 'Cali', total: 1 },
+        ]),
+      },
+      vacunacionPorZona: expect.arrayContaining([
+        { clave: 'Bogota', total: 1 },
+        { clave: 'Cali', total: 1 },
+      ]),
+      coberturaTerritorial: expect.arrayContaining([
+        { clave: 'Bogota', total: 2 },
+        { clave: 'Cali', total: 2 },
+      ]),
+      brigadas: {
+        planificadas: 1,
+        enCurso: 1,
+        finalizadas: 0,
+        atenciones: 2,
+        pacientesUnicos: 2,
+      },
+    });
+  });
+
   it('resuelve el limite de SOAP desde suscripcion cuando consumo legacy no tiene limite', async () => {
     const { fb, fs } = fakeFirebase();
     fs.store.set('consultas/c1', {

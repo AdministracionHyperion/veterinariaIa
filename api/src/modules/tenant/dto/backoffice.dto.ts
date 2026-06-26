@@ -15,6 +15,26 @@ export class CrearEntidadBackofficeDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(40)
+  nit?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  razonSocial?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  direccionFiscal?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  regimenFiscal?: string | null;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(180)
   direccion?: string | null;
 
@@ -58,6 +78,26 @@ export class ActualizarEntidadBackofficeDto {
   @IsOptional()
   @IsIn(TIPOS_ENTIDAD)
   tipo?: TipoEntidad | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  nit?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  razonSocial?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  direccionFiscal?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  regimenFiscal?: string | null;
 
   @IsOptional()
   @IsString()
@@ -116,6 +156,26 @@ export class CrearVeterinariaBackofficeDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(40)
+  nit?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  razonSocial?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  direccionFiscal?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  regimenFiscal?: string | null;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(180)
   direccion?: string | null;
 
@@ -154,6 +214,26 @@ export class ActualizarVeterinariaBackofficeDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(40)
+  nit?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  razonSocial?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  direccionFiscal?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  regimenFiscal?: string | null;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(180)
   direccion?: string | null;
 
@@ -185,4 +265,11 @@ export class ActualizarVeterinariaBackofficeDto {
   @IsOptional()
   @IsIn(['activa', 'inactiva'])
   estado?: 'activa' | 'inactiva';
+}
+
+export class VincularVeterinariaExistenteDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  entidadId?: string;
 }
